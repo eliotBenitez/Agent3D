@@ -8,6 +8,7 @@ import hashlib
 import json
 import math
 import struct
+from copy import deepcopy
 from pathlib import Path
 
 _COMP_FMT = {
@@ -872,6 +873,9 @@ def write_scene_glb(objs_list, out_glb, extra_gltf=None, extra_bin=b"", preserve
         "buffers": [{"byteLength": 0}],
     }
     animations = []
+    images = []
+    textures = []
+    samplers = []
     node_idx_by_name = {}
     buf = bytearray()
 
@@ -964,8 +968,33 @@ def write_scene_glb(objs_list, out_glb, extra_gltf=None, extra_bin=b"", preserve
         if mo.uvs:
             attrs["TEXCOORD_0"] = add_vec2_acc(mo.uvs)
         idx_acc = add_indices_acc(mo.faces)
+        mat_out = deepcopy(mo.mat)
+        pbr_bundle = getattr(mo, "pbr_bundle", None)
+        if pbr_bundle:
+            sampler_base = len(samplers)
+            samplers.extend(deepcopy(pbr_bundle.get("samplers") or []))
+            img_base = len(images)
+            for img in pbr_bundle.get("images") or []:
+                bv_i = add_bv(img["bytes"], target=None)
+                images.append({"bufferView": bv_i, "mimeType": img["mimeType"]})
+            tex_base = len(textures)
+            for tex in pbr_bundle.get("textures") or []:
+                nt = deepcopy(tex)
+                if "source" in nt:
+                    nt["source"] += img_base
+                if "sampler" in nt:
+                    nt["sampler"] += sampler_base
+                textures.append(nt)
+            pbr_cfg = mat_out.get("pbrMetallicRoughness")
+            if isinstance(pbr_cfg, dict):
+                for slot in ("baseColorTexture", "metallicRoughnessTexture"):
+                    if isinstance(pbr_cfg.get(slot), dict) and "index" in pbr_cfg[slot]:
+                        pbr_cfg[slot]["index"] += tex_base
+            for slot in ("normalTexture", "occlusionTexture", "emissiveTexture"):
+                if isinstance(mat_out.get(slot), dict) and "index" in mat_out[slot]:
+                    mat_out[slot]["index"] += tex_base
         mat_i = len(gltf["materials"])
-        gltf["materials"].append(mo.mat)
+        gltf["materials"].append(mat_out)
 
         prim = {"attributes": attrs, "indices": idx_acc, "material": mat_i}
         mesh_dict = {"name": mo.name, "primitives": [prim]}
@@ -1131,6 +1160,19 @@ def write_scene_glb(objs_list, out_glb, extra_gltf=None, extra_bin=b"", preserve
                 ],
             })
 
+    if images:
+        gltf["images"] = images
+    if textures:
+        gltf["textures"] = textures
+    if samplers:
+        gltf["samplers"] = samplers
+    used_exts = sorted({
+        ext_name
+        for m in gltf.get("materials") or []
+        for ext_name in (m.get("extensions") or {}).keys()
+    })
+    if used_exts:
+        gltf["extensionsUsed"] = used_exts
     if animations:
         gltf["animations"] = animations
     gltf["buffers"][0]["byteLength"] = len(buf)

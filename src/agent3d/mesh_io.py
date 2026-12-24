@@ -1,7 +1,9 @@
 """Safe mesh importers (.obj, .stl, .glb) and GLB material builder with strict bounds."""
 
+import base64
 import re
 import struct
+from copy import deepcopy
 
 from agent3d.desk import require
 from agent3d.glb_tools import _weld_mesh, _world_matrices, extract_mesh_zup, read_glb
@@ -9,6 +11,8 @@ from agent3d.materials import resolve_material
 
 MAX_IMPORT_VERTS = 250_000
 MAX_IMPORT_FACES = 500_000
+MAX_IMPORT_IMAGE_BYTES = 16_000_000
+_DATA_URI_RE = re.compile(r"^data:([^;,]+);base64,(.+)$", re.DOTALL)
 
 
 def srgb_hex_to_linear_rgba(hx):
@@ -168,15 +172,138 @@ def parse_stl(path):
     return wverts, wfaces, []
 
 
-def parse_glb_merged(path):
-    """Merge all mesh nodes from a GLB into a single Z-up (verts, faces, uvs) tuple."""
+def _iter_mat_texture_refs(mat):
+    """Yield every textureInfo dict attached to a glTF 2.0 material."""
+    pbr = mat.get("pbrMetallicRoughness")
+    if isinstance(pbr, dict):
+        for slot in ("baseColorTexture", "metallicRoughnessTexture"):
+            if isinstance(pbr.get(slot), dict) and "index" in pbr[slot]:
+                yield pbr[slot]
+    for slot in ("normalTexture", "occlusionTexture", "emissiveTexture"):
+        if isinstance(mat.get(slot), dict) and "index" in mat[slot]:
+            yield mat[slot]
+
+
+def _extract_image_bytes(gltf, bin_bytes, img_idx):
+    images = gltf.get("images") or []
+    require(0 <= img_idx < len(images), f"Invalid glTF image index: {img_idx}")
+    img = images[img_idx]
+    if "bufferView" in img:
+        bvs = gltf.get("bufferViews") or []
+        bv_idx = img["bufferView"]
+        require(0 <= bv_idx < len(bvs), f"Invalid glTF bufferView index: {bv_idx}")
+        bv = bvs[bv_idx]
+        off = int(bv.get("byteOffset", 0))
+        ln = int(bv.get("byteLength", 0))
+        require(0 <= off and ln > 0 and off + ln <= len(bin_bytes), "Image bufferView out of bounds")
+        mime = str(img.get("mimeType") or "application/octet-stream")
+        return mime, bytes(bin_bytes[off : off + ln])
+    uri = img.get("uri")
+    if isinstance(uri, str):
+        m = _DATA_URI_RE.fullmatch(uri.strip())
+        require(m is not None, "External image URIs in GLB are not allowed; embed images or use data URIs")
+        mime = m.group(1) or str(img.get("mimeType") or "application/octet-stream")
+        raw = base64.b64decode(m.group(2), validate=True)
+        require(len(raw) > 0, "Empty data URI image in GLB")
+        return mime, raw
+    raise ValueError(f"Unsupported glTF image definition at index {img_idx}")
+
+
+def _extract_pbr_bundle(gltf, bin_bytes, mat_idx):
+    """Extract a self-contained PBR material + embedded images/textures/samplers bundle."""
+    mats = gltf.get("materials") or []
+    if mat_idx is None or not (0 <= mat_idx < len(mats)):
+        return None
+    src_mat = deepcopy(mats[mat_idx])
+    tex_refs = list(_iter_mat_texture_refs(src_mat))
+    if not tex_refs:
+        return None
+
+    src_textures = gltf.get("textures") or []
+    src_samplers = gltf.get("samplers") or []
+    tex_map = {}
+    img_map = {}
+    samp_map = {}
+    local_textures = []
+    local_images = []
+    local_samplers = []
+    total_bytes = 0
+
+    for ref in tex_refs:
+        old_ti = int(ref["index"])
+        if old_ti not in tex_map:
+            require(0 <= old_ti < len(src_textures), f"Invalid glTF texture index: {old_ti}")
+            src_tex = src_textures[old_ti]
+            new_tex = {}
+            if "source" in src_tex:
+                old_ii = int(src_tex["source"])
+                if old_ii not in img_map:
+                    mime, raw = _extract_image_bytes(gltf, bin_bytes, old_ii)
+                    total_bytes += len(raw)
+                    require(
+                        total_bytes <= MAX_IMPORT_IMAGE_BYTES,
+                        f"GLB embedded textures exceed limit ({MAX_IMPORT_IMAGE_BYTES} bytes)",
+                    )
+                    img_map[old_ii] = len(local_images)
+                    local_images.append({"mimeType": mime, "bytes": raw})
+                new_tex["source"] = img_map[old_ii]
+            if "sampler" in src_tex:
+                old_si = int(src_tex["sampler"])
+                require(0 <= old_si < len(src_samplers), f"Invalid glTF sampler index: {old_si}")
+                if old_si not in samp_map:
+                    samp_map[old_si] = len(local_samplers)
+                    local_samplers.append(deepcopy(src_samplers[old_si]))
+                new_tex["sampler"] = samp_map[old_si]
+            tex_map[old_ti] = len(local_textures)
+            local_textures.append(new_tex)
+        ref["index"] = tex_map[old_ti]
+
+    return {
+        "material": src_mat,
+        "textures": local_textures,
+        "samplers": local_samplers,
+        "images": local_images,
+    }
+
+
+def merge_imported_material(name, imp, pbr_bundle):
+    """Build material dict for an imported mesh, preserving embedded PBR texture slots."""
+    if not pbr_bundle:
+        return build_mat_dict(name, imp)
+    mat = deepcopy(pbr_bundle["material"])
+    mat["name"] = f"m_{name}"
+    if any(k in imp and imp[k] is not None for k in ("material", "color", "metallic")):
+        override = build_mat_dict(name, imp)
+        pbr_dst = mat.setdefault("pbrMetallicRoughness", {})
+        pbr_src = override.get("pbrMetallicRoughness") or {}
+        for factor in ("baseColorFactor", "metallicFactor", "roughnessFactor"):
+            if factor in pbr_src:
+                pbr_dst[factor] = pbr_src[factor]
+        if "emissiveFactor" in override:
+            mat["emissiveFactor"] = override["emissiveFactor"]
+        if "extensions" in override:
+            mat.setdefault("extensions", {}).update(override["extensions"])
+    return mat
+
+
+def parse_glb_merged_with_pbr(path):
+    """Merge all mesh nodes from a GLB into Z-up (verts, faces, uvs, pbr_bundle)."""
     gltf, bin_bytes = read_glb(path)
     wms = _world_matrices(gltf)
     verts, faces, uvs = [], [], []
     has_uv = False
+    first_mat_idx = None
+    meshes = gltf.get("meshes") or []
     for ni, node in enumerate(gltf.get("nodes") or []):
         if "mesh" not in node:
             continue
+        if first_mat_idx is None:
+            mi = node["mesh"]
+            if 0 <= mi < len(meshes):
+                for prim in meshes[mi].get("primitives") or []:
+                    if "material" in prim:
+                        first_mat_idx = prim["material"]
+                        break
         info = extract_mesh_zup(gltf, bin_bytes, ni, wms[ni])
         require(len(verts) + len(info["verts"]) <= MAX_IMPORT_VERTS, f"GLB exceeds max vertex limit ({MAX_IMPORT_VERTS})")
         require(len(faces) + len(info["faces"]) <= MAX_IMPORT_FACES, f"GLB exceeds max face limit ({MAX_IMPORT_FACES})")
@@ -188,4 +315,11 @@ def parse_glb_merged(path):
             uvs.extend(info["uvs"])
         else:
             uvs.extend([(0.0, 0.0)] * len(info["verts"]))
-    return verts, faces, uvs if has_uv else []
+    pbr_bundle = _extract_pbr_bundle(gltf, bin_bytes, first_mat_idx)
+    return verts, faces, uvs if has_uv else [], pbr_bundle
+
+
+def parse_glb_merged(path):
+    """Merge all mesh nodes from a GLB into a single Z-up (verts, faces, uvs) tuple."""
+    verts, faces, uvs, _pbr = parse_glb_merged_with_pbr(path)
+    return verts, faces, uvs

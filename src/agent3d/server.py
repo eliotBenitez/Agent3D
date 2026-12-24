@@ -44,6 +44,7 @@ def assembly(
         "add_asset",
         "generate_mesh",
         "faces",
+        "catalog",
         "diff",
         "preview",
         "render_video",
@@ -55,7 +56,7 @@ def assembly(
     data: dict | None = None,
     expected: int | None = None,
 ) -> dict:
-    """Edit a parametric or hybrid glTF assembly in metres using Python + Bob. mode=solid supports procedural shapes, curated studio assets (add_asset), mesh imports (glb/obj/stl via import_mesh with base64 content+filename), pluggable text-to-mesh generation (generate_mesh via offline procedural or MESH_GEN_URL gateway), and mesh-stage ops (uv_unwrap, edit: subdivide/smooth/bevel/decimate/remesh/solidify/extrude_region, sculpt: inflate/grab/smooth/flatten/pinch, shape_key, rigid_body, cloth via blender_op). Also supports material (PBR presets/shaders/lighting), region (local CSG), animate (keyframes/rigs/IK/jiggle), render_photo (PNG), render_video (GIF/MP4), diff (reference discrepancy), faces, preview, query, verify, rollback. Writes require expected revision (0 for new)."""
+    """Edit a parametric or hybrid glTF assembly in metres using Python + Bob. Call action='catalog' first (no expected required) to discover all PBR material presets, studio lighting presets, procedural assets, import formats, and mesh generators. mode=solid supports procedural shapes, curated studio assets (add_asset), mesh imports (glb/obj/stl via import_mesh with local 'path' — preferred to save tokens — or base64 'content'+'filename'; embedded GLB PBR textures are preserved), optional mesh generation gateway (generate_mesh via offline procedural or MESH_GEN_URL), and mesh-stage ops (uv_unwrap, edit: subdivide/smooth/bevel/decimate/remesh/solidify/extrude_region, sculpt: inflate/grab/smooth/flatten/pinch, shape_key, rigid_body, cloth via blender_op). Also supports material (PBR presets/shaders/lighting), region (local CSG), animate (keyframes/rigs/IK/jiggle), render_photo (PNG), render_video (GIF/MP4), diff (reference discrepancy), faces, preview, query, verify, rollback. Writes require expected revision (0 for new)."""
     try:
         return execute_scene(project, action, data, expected, worker, actor="MCP")
     except (ValueError, RuntimeError, OSError) as exc:

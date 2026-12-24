@@ -28,7 +28,13 @@ from agent3d.glb_tools import (
     read_glb,
     write_scene_glb,
 )
-from agent3d.mesh_io import build_mat_dict, parse_glb_merged, parse_obj, parse_stl
+from agent3d.mesh_io import (
+    build_mat_dict,
+    merge_imported_material,
+    parse_glb_merged_with_pbr,
+    parse_obj,
+    parse_stl,
+)
 from agent3d.physics import run_cloth, run_rigid_body
 
 
@@ -84,7 +90,7 @@ def _neighbors(n_verts, faces):
 
 
 class _MeshObj:
-    def __init__(self, name, verts, faces, mat_dict, uvs=None, extras=None, shape_keys=None):
+    def __init__(self, name, verts, faces, mat_dict, uvs=None, extras=None, shape_keys=None, pbr_bundle=None):
         self.name = name
         self.verts = [tuple(v) for v in verts]
         self.faces = [tuple(f) for f in faces]
@@ -92,6 +98,7 @@ class _MeshObj:
         self.uvs = list(uvs) if uvs else []
         self.extras = dict(extras or {})
         self.shape_keys = dict(shape_keys or {})
+        self.pbr_bundle = pbr_bundle
         self.sk_values = {}
         self.sk_anims = {}
         self.translation = (0.0, 0.0, 0.0)
@@ -408,12 +415,16 @@ def run_mesh_stage(root, doc, base_glb, out_glb):
         require(asset_path.parent == assets_root and asset_path.exists(), f"Missing asset for import {name}")
         require(_sha256(asset_path) == imp["sha256"], f"Damaged asset for import {name}")
         ext = asset_path.suffix.lower()
+        pbr_bundle = None
         if ext == ".obj":
             verts, faces, uvs = parse_obj(asset_path)
+            mat_imp = build_mat_dict(name, imp)
         elif ext == ".stl":
             verts, faces, uvs = parse_stl(asset_path)
+            mat_imp = build_mat_dict(name, imp)
         elif ext == ".glb":
-            verts, faces, uvs = parse_glb_merged(asset_path)
+            verts, faces, uvs, pbr_bundle = parse_glb_merged_with_pbr(asset_path)
+            mat_imp = merge_imported_material(name, imp, pbr_bundle)
         else:
             raise ValueError(f"Unsupported format {ext}")
         require(bool(faces), f"No mesh found in import {name}")
@@ -424,7 +435,7 @@ def run_mesh_stage(root, doc, base_glb, out_glb):
             verts = [(v[0] * sx, v[1] * sy, v[2] * sz) for v in verts]
         rq = _euler_xyz_deg_to_quat(*imp["rotate"]) if "rotate" in imp else (1.0, 0.0, 0.0, 0.0)
         tr = tuple(imp["at"]) if "at" in imp else (0.0, 0.0, 0.0)
-        mo_imp = _MeshObj("p_" + name, verts, faces, build_mat_dict(name, imp), uvs=uvs)
+        mo_imp = _MeshObj("p_" + name, verts, faces, mat_imp, uvs=uvs, pbr_bundle=pbr_bundle)
         mo_imp.translation = tr
         mo_imp.rotation = rq
         objs[name] = mo_imp

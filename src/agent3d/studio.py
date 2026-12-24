@@ -454,6 +454,7 @@ class Studio(BaseHTTPRequestHandler):
                     "add_asset",
                     "generate_mesh",
                     "faces",
+                    "catalog",
                     "restore",
                     "verify",
                     "preview",

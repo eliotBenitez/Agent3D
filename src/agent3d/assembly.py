@@ -21,9 +21,9 @@ from agent3d.hybrid import (
     store_mesh_asset,
     validate_hybrid,
 )
-from agent3d.assets import apply_add_asset
-from agent3d.materials import apply_material_op, render_photo
-from agent3d.mesh_gateway import generate_mesh_bytes
+from agent3d.assets import apply_add_asset, list_assets
+from agent3d.materials import apply_material_op, list_presets, render_photo
+from agent3d.mesh_gateway import generate_mesh_bytes, list_mesh_generators
 from agent3d.mesh_stage import run_mesh_stage
 from agent3d.multiview import analyze_discrepancies, normalize_references
 from agent3d.solid import apply_region_op, compile_bob_scene, compile_doc, make_resolvers
@@ -238,6 +238,18 @@ def compute_diff(path, ref_map, geometry, tmp):
 
 
 def execute_scene(project, action, data=None, expected=None, engine=None, actor="CLI"):
+    if action == "catalog":
+        presets = list_presets()
+        return {
+            "materials": sorted(presets["materials"].keys()),
+            "material_presets": presets["materials"],
+            "scenes": sorted(presets["scenes"].keys()),
+            "scene_presets": presets["scenes"],
+            "assets": list_assets(),
+            "mesh_generators": list_mesh_generators(),
+            "import_formats": ["glb", "obj", "stl"],
+            "pbr_textures_preserved": True,
+        }
     root = Path(project).resolve()
     root.mkdir(exist_ok=True, parents=True)
     head = root / "assembly.json"
@@ -448,10 +460,23 @@ def execute_scene(project, action, data=None, expected=None, engine=None, actor=
                 isinstance(data, dict) and doc.get("mode") == "solid",
                 "Импорт мешей доступен только в режиме solid",
             )
-            raw_b64 = data.get("content", "")
-            require(isinstance(raw_b64, str) and raw_b64, "Missing base64 content")
-            raw_bytes = base64.b64decode(raw_b64, validate=True)
-            filename = data.get("filename", "mesh.glb")
+            p_str = data.get("path")
+            if p_str is not None:
+                require(isinstance(p_str, str) and bool(p_str.strip()), "Invalid path")
+                mp = Path(p_str).expanduser().resolve()
+                require(mp.is_file(), f"Mesh file not found: {mp}")
+                size = mp.stat().st_size
+                require(
+                    0 < size <= 16_000_000,
+                    "Размер файла меша должен быть от 1 байта до 16 МБ",
+                )
+                raw_bytes = mp.read_bytes()
+                filename = data.get("filename") or mp.name
+            else:
+                raw_b64 = data.get("content", "")
+                require(isinstance(raw_b64, str) and raw_b64, "Provide path or base64 content")
+                raw_bytes = base64.b64decode(raw_b64, validate=True)
+                filename = data.get("filename", "mesh.glb")
             asset = store_mesh_asset(root, filename, raw_bytes)
             existing = set(doc.get("objects") or {}) | set(doc.get("imports") or {})
             obj_id = data.get("id")
@@ -605,6 +630,7 @@ def main():
             "add_asset",
             "generate_mesh",
             "faces",
+            "catalog",
             "diff",
             "preview",
             "render_video",
