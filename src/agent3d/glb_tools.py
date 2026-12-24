@@ -789,6 +789,62 @@ def select_faces(glb_path, args):
     }
 
 
+def _export_glb_tex_to_png(gltf, bin_bytes, tex_idx, dest_path, channel=None):
+    """Extract an embedded glTF texture to a PNG file for Bob path tracing."""
+    import base64
+    from io import BytesIO
+
+    textures = gltf.get("textures") or []
+    images = gltf.get("images") or []
+    if not isinstance(tex_idx, int) or not (0 <= tex_idx < len(textures)):
+        return None
+    img_idx = textures[tex_idx].get("source")
+    if not isinstance(img_idx, int) or not (0 <= img_idx < len(images)):
+        return None
+    img = images[img_idx]
+    mime = str(img.get("mimeType") or "").lower()
+    raw = None
+    if "bufferView" in img:
+        bvs = gltf.get("bufferViews") or []
+        bv_idx = img["bufferView"]
+        if not isinstance(bv_idx, int) or not (0 <= bv_idx < len(bvs)):
+            return None
+        bv = bvs[bv_idx]
+        off = int(bv.get("byteOffset", 0))
+        ln = int(bv.get("byteLength", 0))
+        if off < 0 or ln <= 0 or off + ln > len(bin_bytes):
+            return None
+        raw = bytes(bin_bytes[off : off + ln])
+    elif isinstance(img.get("uri"), str) and img["uri"].strip().startswith("data:"):
+        uri = img["uri"].strip()
+        if ";base64," not in uri:
+            return None
+        header, b64 = uri.split(";base64,", 1)
+        mime = header[5:].split(";", 1)[0].lower() or mime
+        try:
+            raw = base64.b64decode(b64, validate=True)
+        except ValueError:
+            return None
+    if not raw:
+        return None
+
+    dest_path = Path(dest_path)
+    if channel is not None:
+        from PIL import Image
+
+        with Image.open(BytesIO(raw)) as im:
+            ch = im.convert("RGB").split()[channel]
+            ch.save(dest_path, format="PNG")
+    elif mime == "image/png" and raw[:4] == b"\x89PNG":
+        dest_path.write_bytes(raw)
+    else:
+        from PIL import Image
+
+        with Image.open(BytesIO(raw)) as im:
+            im.save(dest_path, format="PNG")
+    return str(dest_path)
+
+
 def export_glb_to_obj_dir(glb_path, out_dir, prefix=None):
     """Export mesh nodes from GLB to individual Z-up OBJ files with sanitized identifiers."""
     from agent3d.bob_common import sanitize_bob_ident
@@ -797,6 +853,8 @@ def export_glb_to_obj_dir(glb_path, out_dir, prefix=None):
     out_dir.mkdir(parents=True, exist_ok=True)
     gltf, bin_bytes = read_glb(glb_path)
     wms = _world_matrices(gltf)
+    meshes = gltf.get("meshes") or []
+    mats = gltf.get("materials") or []
     meta = {}
     all_pts = []
     for ni, node in enumerate(gltf.get("nodes") or []):
@@ -827,7 +885,7 @@ def export_glb_to_obj_dir(glb_path, out_dir, prefix=None):
         xs, ys, zs = zip(*verts)
         all_pts.extend(verts)
         m = info["mat"]
-        meta[safe_nm] = {
+        entry = {
             "obj": str(obj_path),
             "node_name": raw_nm,
             "color": linear_to_srgb_hex(m["rgba"]),
@@ -841,6 +899,39 @@ def export_glb_to_obj_dir(glb_path, out_dir, prefix=None):
             "bounds": [[min(xs), min(ys), min(zs)], [max(xs), max(ys), max(zs)]],
             "node_idx": ni,
         }
+        mi = node.get("mesh")
+        if isinstance(mi, int) and 0 <= mi < len(meshes):
+            prims = meshes[mi].get("primitives") or []
+            mat_idx = prims[0].get("material") if prims else None
+            if isinstance(mat_idx, int) and 0 <= mat_idx < len(mats):
+                gmat = mats[mat_idx]
+                pbr = gmat.get("pbrMetallicRoughness") or {}
+                bc_tex = pbr.get("baseColorTexture")
+                if isinstance(bc_tex, dict) and "index" in bc_tex:
+                    tex_path = _export_glb_tex_to_png(
+                        gltf, bin_bytes, bc_tex["index"], out_dir / f"{safe_nm}_albedo.png"
+                    )
+                    if tex_path:
+                        entry["texture"] = tex_path
+                nrm_tex = gmat.get("normalTexture")
+                if isinstance(nrm_tex, dict) and "index" in nrm_tex:
+                    nrm_path = _export_glb_tex_to_png(
+                        gltf, bin_bytes, nrm_tex["index"], out_dir / f"{safe_nm}_normal.png"
+                    )
+                    if nrm_path:
+                        entry["normal_tex"] = nrm_path
+                mr_tex = pbr.get("metallicRoughnessTexture")
+                if isinstance(mr_tex, dict) and "index" in mr_tex:
+                    mr_path = _export_glb_tex_to_png(
+                        gltf,
+                        bin_bytes,
+                        mr_tex["index"],
+                        out_dir / f"{safe_nm}_rough.png",
+                        channel=1,
+                    )
+                    if mr_path:
+                        entry["rough_tex"] = mr_path
+        meta[safe_nm] = entry
     return meta, all_pts, gltf, bin_bytes
 
 

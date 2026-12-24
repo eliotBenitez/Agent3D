@@ -49,7 +49,7 @@ def format_bob_mat(name, cfg):
             v = str(cfg[k])
             require(bool(HEX_COLOR_RE.fullmatch(v)), f"Invalid {k} hex: {v!r}")
             parts.append(f'{k}="{v}"')
-    for k in ("shader", "texture"):
+    for k in ("shader", "texture", "normal_tex", "rough_tex"):
         if k in cfg and cfg[k] is not None:
             v = str(cfg[k])
             require(bool(_SAFE_STR_VALUE_RE.fullmatch(v)), f"Unsafe characters in {k}: {v!r}")

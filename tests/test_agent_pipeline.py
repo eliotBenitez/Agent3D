@@ -21,7 +21,7 @@ from mcp.client.stdio import stdio_client
 from PIL import Image
 
 from agent3d.assembly import Engine, execute_scene
-from agent3d.glb_tools import read_glb, write_glb
+from agent3d.glb_tools import export_glb_to_obj_dir, read_glb, write_glb
 
 
 def _make_png(rgb: tuple[int, int, int]) -> bytes:
@@ -291,6 +291,66 @@ class TestAgentPipeline(unittest.TestCase):
                     self.assertEqual(_extract_image_from_glb(gltf, bin_bytes, albedo_idx), pngs["albedo"])
 
         asyncio.run(run())
+
+    def test_render_photo_displays_imported_glb_pbr_texture(self):
+        engine = Engine()
+        try:
+            with tempfile.TemporaryDirectory() as td:
+                td_p = Path(td)
+                glb = td_p / "red_prop.glb"
+                _make_textured_cube_glb(glb, (235, 30, 30), (128, 128, 255))
+
+                root = td_p / "proj"
+                base_doc = {
+                    "mode": "solid",
+                    "params": {},
+                    "objects": {
+                        "floor": {
+                            "shape": ["box", 0.5, 0.5, 0.02],
+                            "at": [0.0, 0.0, -0.01],
+                            "material": {"preset": "concrete"},
+                        }
+                    },
+                }
+                execute_scene(root, "apply", base_doc, 0, engine)
+                res2 = execute_scene(
+                    root,
+                    "import_mesh",
+                    {"path": str(glb), "id": "red_cube", "at": [0.0, 0.0, 0.08]},
+                    1,
+                    engine,
+                )
+                execute_scene(
+                    root,
+                    "material",
+                    {"scene_preset": "studio"},
+                    2,
+                    engine,
+                )
+                rev_glb = root / res2["file"]
+
+                meta, _pts, _g, _b = export_glb_to_obj_dir(rev_glb, td_p / "exp", prefix="p_")
+                self.assertIn("texture", meta["p_red_cube"])
+                self.assertIn("normal_tex", meta["p_red_cube"])
+                self.assertTrue(Path(meta["p_red_cube"]["texture"]).is_file())
+                self.assertTrue(Path(meta["p_red_cube"]["normal_tex"]).is_file())
+
+                photo = execute_scene(
+                    root,
+                    "render_photo",
+                    {"size": "320x240", "spp": 8},
+                    engine=engine,
+                )
+                with Image.open(photo["file"]) as im:
+                    pixels = list(im.convert("RGB").get_flattened_data())
+                red_dominant = sum(1 for r, g, b in pixels if r > 120 and r - g > 60 and r - b > 60)
+                self.assertGreater(
+                    red_dominant,
+                    500,
+                    f"Expected strongly red textured pixels in render_photo output, found {red_dominant}",
+                )
+        finally:
+            engine.close()
 
 
 if __name__ == "__main__":
