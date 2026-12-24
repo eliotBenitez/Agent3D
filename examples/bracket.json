@@ -1,0 +1,39 @@
+{
+  "mode": "solid",
+  "params": {
+    "base_w": 0.24,
+    "base_d": 0.16,
+    "wall_h": 0.18
+  },
+  "objects": {
+    "bracket": {
+      "shape": ["box", "$base_w", "$base_d", 0.032],
+      "at": [0, 0, 0.016],
+      "color": "#4f7fa3",
+      "metallic": 0.55,
+      "ops": [
+        {
+          "op": "add",
+          "shape": ["box", 0.044, "$base_d", "$wall_h"],
+          "at": [-0.098, 0, 0.074]
+        },
+        {
+          "op": "add",
+          "shape": ["box", 0.11, 0.034, 0.08],
+          "at": [-0.04, -0.063, 0.046]
+        },
+        {
+          "op": "cut",
+          "shape": ["cylinder", 0.028, 0.09],
+          "at": [-0.098, 0.01, 0.115],
+          "rotate": [0, 90, 0]
+        },
+        {
+          "op": "cut",
+          "shape": ["cylinder", 0.026, 0.09],
+          "at": [0.055, 0.01, 0.0]
+        }
+      ]
+    }
+  }
+}

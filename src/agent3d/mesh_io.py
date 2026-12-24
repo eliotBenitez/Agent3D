@@ -1,0 +1,191 @@
+"""Safe mesh importers (.obj, .stl, .glb) and GLB material builder with strict bounds."""
+
+import re
+import struct
+
+from agent3d.desk import require
+from agent3d.glb_tools import _weld_mesh, _world_matrices, extract_mesh_zup, read_glb
+from agent3d.materials import resolve_material
+
+MAX_IMPORT_VERTS = 250_000
+MAX_IMPORT_FACES = 500_000
+
+
+def srgb_hex_to_linear_rgba(hx):
+    hx = hx.lstrip("#")
+    out = []
+    for i in (0, 2, 4):
+        v = int(hx[i : i + 2], 16) / 255.0
+        lin = v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4
+        out.append(lin)
+    return [out[0], out[1], out[2], 1.0]
+
+
+def build_mat_dict(name, item):
+    from agent3d.solid import make_resolvers
+
+    num_fn, _ = make_resolvers({})
+    cfg = resolve_material(item, num_fn)
+    color = cfg.get("color", "#8fa4b8")
+    metallic = float(cfg.get("metallic", 0.1))
+    roughness = float(cfg.get("roughness", 0.36))
+    m = {
+        "name": f"m_{name}",
+        "pbrMetallicRoughness": {
+            "baseColorFactor": srgb_hex_to_linear_rgba(color),
+            "metallicFactor": metallic,
+            "roughnessFactor": roughness,
+        },
+    }
+    exts = {}
+    if "transmission" in cfg and float(cfg["transmission"]) > 0:
+        exts["KHR_materials_transmission"] = {"transmissionFactor": float(cfg["transmission"])}
+    if "ior" in cfg:
+        exts["KHR_materials_ior"] = {"ior": float(cfg["ior"])}
+    if "clearcoat" in cfg and float(cfg["clearcoat"]) > 0:
+        exts["KHR_materials_clearcoat"] = {"clearcoatFactor": float(cfg["clearcoat"])}
+    if "emissive" in cfg:
+        ef = srgb_hex_to_linear_rgba(cfg["emissive"])[:3]
+        m["emissiveFactor"] = ef
+        if "emission" in cfg:
+            exts["KHR_materials_emissive_strength"] = {"emissiveStrength": float(cfg["emission"])}
+    if exts:
+        m["extensions"] = exts
+    return m
+
+
+def parse_obj(path):
+    """Parse .obj stripping mtllib directives; enforces strict bounds and vertex/face limits."""
+    verts = []
+    vts = []
+    faces = []
+    face_uvs = {}
+    for line_no, line in enumerate(path.read_text(errors="ignore").splitlines(), start=1):
+        s = line.strip()
+        if not s or s.startswith("#") or re.match(r"^mtllib\b", s, re.IGNORECASE):
+            continue
+        if s.startswith("v "):
+            p = s.split()
+            require(len(p) >= 4, f"Malformed OBJ vertex at line {line_no}")
+            try:
+                vx, vy, vz = float(p[1]), float(p[2]), float(p[3])
+            except ValueError as exc:
+                raise ValueError(f"Malformed OBJ vertex coordinate at line {line_no}") from exc
+            require(len(verts) < MAX_IMPORT_VERTS, f"OBJ exceeds max vertex limit ({MAX_IMPORT_VERTS})")
+            verts.append((vx, vy, vz))
+        elif s.startswith("vt "):
+            p = s.split()
+            require(len(p) >= 3, f"Malformed OBJ texcoord at line {line_no}")
+            try:
+                u, v = float(p[1]), float(p[2])
+            except ValueError as exc:
+                raise ValueError(f"Malformed OBJ texcoord at line {line_no}") from exc
+            vts.append((u, v))
+        elif s.startswith("f "):
+            toks = s.split()[1:]
+            require(len(toks) >= 3, f"Malformed OBJ face at line {line_no}")
+            poly = []
+            poly_uv = []
+            for tok in toks:
+                parts = tok.split("/")
+                try:
+                    raw_vi = int(parts[0])
+                except ValueError as exc:
+                    raise ValueError(f"Malformed OBJ face index at line {line_no}") from exc
+                vi = raw_vi - 1 if raw_vi > 0 else len(verts) + raw_vi
+                require(0 <= vi < len(verts), f"OBJ vertex index out of range at line {line_no}")
+                poly.append(vi)
+                if len(parts) > 1 and parts[1]:
+                    try:
+                        raw_ti = int(parts[1])
+                    except ValueError as exc:
+                        raise ValueError(f"Malformed OBJ UV index at line {line_no}") from exc
+                    ti = raw_ti - 1 if raw_ti > 0 else len(vts) + raw_ti
+                    require(0 <= ti < len(vts), f"OBJ UV index out of range at line {line_no}")
+                    poly_uv.append(vts[ti])
+                else:
+                    poly_uv.append(None)
+            for k in range(1, len(poly) - 1):
+                require(len(faces) < MAX_IMPORT_FACES, f"OBJ exceeds max face limit ({MAX_IMPORT_FACES})")
+                faces.append((poly[0], poly[k], poly[k + 1]))
+                for vi, uv in ((poly[0], poly_uv[0]), (poly[k], poly_uv[k]), (poly[k + 1], poly_uv[k + 1])):
+                    if uv is not None and vi not in face_uvs:
+                        face_uvs[vi] = uv
+    uvs = [face_uvs.get(i, (0.0, 0.0)) for i in range(len(verts))] if face_uvs else []
+    return verts, faces, uvs
+
+
+def parse_stl(path):
+    """Parse ASCII or binary STL with strict header/buffer length validation."""
+    raw = path.read_bytes()
+    require(len(raw) > 0, "Empty STL file")
+    verts = []
+    faces = []
+
+    is_ascii = False
+    if raw[:5].lower() == b"solid":
+        if len(raw) >= 84:
+            n_tri = struct.unpack_from("<I", raw, 80)[0]
+            if 84 + n_tri * 50 != len(raw):
+                is_ascii = True
+        else:
+            is_ascii = True
+
+    if is_ascii:
+        cur = []
+        for line_no, line in enumerate(raw.decode(errors="ignore").splitlines(), start=1):
+            s = line.strip()
+            if s.startswith("vertex "):
+                p = s.split()
+                require(len(p) >= 4, f"Malformed STL vertex at line {line_no}")
+                try:
+                    pt = (float(p[1]), float(p[2]), float(p[3]))
+                except ValueError as exc:
+                    raise ValueError(f"Malformed STL vertex coordinate at line {line_no}") from exc
+                cur.append(pt)
+                if len(cur) == 3:
+                    require(len(faces) < MAX_IMPORT_FACES, f"STL exceeds max face limit ({MAX_IMPORT_FACES})")
+                    off = len(verts)
+                    verts.extend(cur)
+                    faces.append((off, off + 1, off + 2))
+                    cur = []
+    else:
+        require(len(raw) >= 84, "Truncated binary STL header")
+        n_tri = struct.unpack_from("<I", raw, 80)[0]
+        require(0 < n_tri <= MAX_IMPORT_FACES, f"Binary STL triangle count out of bounds: {n_tri}")
+        require(84 + n_tri * 50 <= len(raw), "Truncated binary STL buffer")
+        off_b = 84
+        for _ in range(n_tri):
+            v0 = struct.unpack_from("<3f", raw, off_b + 12)
+            v1 = struct.unpack_from("<3f", raw, off_b + 24)
+            v2 = struct.unpack_from("<3f", raw, off_b + 36)
+            off = len(verts)
+            verts.extend([v0, v1, v2])
+            faces.append((off, off + 1, off + 2))
+            off_b += 50
+
+    wverts, wfaces = _weld_mesh(verts, faces, tol=1e-6)
+    return wverts, wfaces, []
+
+
+def parse_glb_merged(path):
+    """Merge all mesh nodes from a GLB into a single Z-up (verts, faces, uvs) tuple."""
+    gltf, bin_bytes = read_glb(path)
+    wms = _world_matrices(gltf)
+    verts, faces, uvs = [], [], []
+    has_uv = False
+    for ni, node in enumerate(gltf.get("nodes") or []):
+        if "mesh" not in node:
+            continue
+        info = extract_mesh_zup(gltf, bin_bytes, ni, wms[ni])
+        require(len(verts) + len(info["verts"]) <= MAX_IMPORT_VERTS, f"GLB exceeds max vertex limit ({MAX_IMPORT_VERTS})")
+        require(len(faces) + len(info["faces"]) <= MAX_IMPORT_FACES, f"GLB exceeds max face limit ({MAX_IMPORT_FACES})")
+        off = len(verts)
+        verts.extend(info["verts"])
+        faces.extend((off + a, off + b, off + c) for a, b, c in info["faces"])
+        if info["uvs"]:
+            has_uv = True
+            uvs.extend(info["uvs"])
+        else:
+            uvs.extend([(0.0, 0.0)] * len(info["verts"]))
+    return verts, faces, uvs if has_uv else []

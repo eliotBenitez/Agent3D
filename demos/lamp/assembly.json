@@ -1,0 +1,153 @@
+[
+  {
+    "revision": 1,
+    "file": "assembly-001.glb",
+    "sha256": "b7e7d14ce2f33e8ab03a096d9431b8808e05a07b103775324685da60b9c4bc7d",
+    "changed": [
+      "cap",
+      "foot",
+      "shade",
+      "stem"
+    ],
+    "contacts": {
+      "foot/floor": 0.0,
+      "stem/foot": -2.0816681711721685e-17,
+      "shade/stem": 0.0,
+      "cap/shade": 0.0
+    },
+    "pid": 236833,
+    "reused_geometry": false,
+    "spec": {
+      "params": {
+        "stem": 0.55
+      },
+      "objects": {
+        "foot": {
+          "shape": "cylinder",
+          "size": [
+            0.38,
+            0.38,
+            0.042
+          ],
+          "color": "#213e45"
+        },
+        "stem": {
+          "on": [
+            "foot"
+          ],
+          "shape": "cylinder",
+          "size": [
+            0.035,
+            0.035,
+            "$stem"
+          ],
+          "color": "#bd803a"
+        },
+        "shade": {
+          "on": [
+            "stem"
+          ],
+          "shape": "cylinder",
+          "size": [
+            0.46,
+            0.46,
+            0.24
+          ],
+          "color": "#ecad52",
+          "group": "head"
+        },
+        "cap": {
+          "on": [
+            "shade"
+          ],
+          "shape": "cylinder",
+          "size": [
+            0.065,
+            0.065,
+            0.028
+          ],
+          "color": "#213e45",
+          "group": "head"
+        }
+      }
+    },
+    "action": "apply",
+    "actor": "CLI",
+    "memory": ""
+  },
+  {
+    "revision": 2,
+    "file": "assembly-002.glb",
+    "sha256": "7f63c5969179bc488df488305c1ca775a72aaae0b8b11c4434ac528052f6e1fa",
+    "changed": [
+      "cap",
+      "shade",
+      "stem"
+    ],
+    "contacts": {
+      "foot/floor": 0.0,
+      "stem/foot": -2.0816681711721685e-17,
+      "shade/stem": 0.0,
+      "cap/shade": 0.0
+    },
+    "pid": 236833,
+    "reused_geometry": false,
+    "spec": {
+      "params": {
+        "stem": 0.76
+      },
+      "objects": {
+        "foot": {
+          "shape": "cylinder",
+          "size": [
+            0.38,
+            0.38,
+            0.042
+          ],
+          "color": "#213e45"
+        },
+        "stem": {
+          "on": [
+            "foot"
+          ],
+          "shape": "cylinder",
+          "size": [
+            0.035,
+            0.035,
+            "$stem"
+          ],
+          "color": "#bd803a"
+        },
+        "shade": {
+          "on": [
+            "stem"
+          ],
+          "shape": "cylinder",
+          "size": [
+            0.46,
+            0.46,
+            0.24
+          ],
+          "color": "#ecad52",
+          "group": "head"
+        },
+        "cap": {
+          "on": [
+            "shade"
+          ],
+          "shape": "cylinder",
+          "size": [
+            0.065,
+            0.065,
+            0.028
+          ],
+          "color": "#213e45",
+          "group": "head"
+        }
+      }
+    },
+    "action": "apply",
+    "actor": "CLI",
+    "memory": ""
+  }
+]

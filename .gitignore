@@ -1,0 +1,10 @@
+.venv/
+.runtime/
+__pycache__/
+.ruff_cache/
+*.pyc
+*.egg-info/
+projects/
+tests.log
+v0*.png
+v10.png

@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "agent3d"
+version = "2.0.0"
+description = "Transactional, verified parametric 3D studio and MCP engine powered by Python and Bob."
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "mcp==2.4.1",
+    "pillow==13.0.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "playwright==1.66.1",
+]
+
+[project.scripts]
+agent3d-studio = "agent3d.studio:main"
+agent3d-mcp = "agent3d.server:main"
+agent3d-assembly = "agent3d.assembly:main"
+agent3d-desk = "agent3d.desk:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]

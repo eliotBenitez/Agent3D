@@ -1,0 +1,95 @@
+{
+  "mode": "solid",
+  "params": {},
+  "scene": {
+    "world": {
+      "top": "#242e3b",
+      "horizon": "#4b5a6e",
+      "bottom": "#191d24",
+      "strength": 0.85
+    },
+    "lights": [
+      {
+        "kind": "area",
+        "at": [-1.8, -2.0, 2.5],
+        "look": [0, 0, 0.25],
+        "power": 260,
+        "size": 1.3,
+        "color": "#fff5e4"
+      },
+      {
+        "kind": "area",
+        "at": [2.0, 1.4, 1.6],
+        "look": [0, 0, 0.25],
+        "power": 130,
+        "size": 1.0,
+        "color": "#c9e6ff"
+      }
+    ],
+    "camera": {
+      "at": [1.45, -1.9, 1.05],
+      "look": [0, 0, 0.24],
+      "fov": 36
+    },
+    "render": {
+      "photo": false,
+      "tonemap": "aces",
+      "spp": 24
+    }
+  },
+  "objects": {
+    "floor": {
+      "shape": ["box", 1.45, 0.9, 0.06],
+      "at": [0, 0, -0.03],
+      "material": {"preset": "walnut"}
+    },
+    "drop_box": {
+      "shape": ["box", 0.16, 0.16, 0.16],
+      "at": [0.0, -0.05, 0.68],
+      "rotate": [12, 18, 25],
+      "ops": [{"op": "bevel", "edges": "all", "width": 0.012, "segments": 3}],
+      "material": {"preset": "copper"}
+    },
+    "pedestal": {
+      "shape": ["sphere", 0.16],
+      "at": [0.38, 0.0, 0.16],
+      "material": {"preset": "brass"}
+    },
+    "drape": {
+      "shape": ["box", 0.56, 0.56, 0.008],
+      "at": [0.38, 0.0, 0.44],
+      "material": {"preset": "fabric", "color": "#5b89c4"}
+    },
+    "sculpt_orb": {
+      "shape": ["sphere", 0.16],
+      "at": [-0.4, 0.0, 0.16],
+      "material": {"preset": "clay"}
+    }
+  },
+  "blender_ops": [
+    {"op": "edit", "id": "sculpt_orb", "kind": "subdivide", "cuts": 1, "smoothness": 0.5},
+    {"op": "uv_unwrap", "id": "sculpt_orb", "method": "smart"},
+    {"op": "sculpt", "id": "sculpt_orb", "brush": "inflate", "at": [-0.4, -0.14, 0.24], "radius": 0.14, "strength": 0.55},
+    {"op": "shape_key", "id": "sculpt_orb", "name": "Expand", "kind": "inflate", "strength": 0.45, "value": 0.0},
+    {"op": "shape_key", "id": "sculpt_orb", "name": "Peak", "kind": "grab", "at": [-0.4, 0.0, 0.32], "radius": 0.16, "delta": [0, 0, 0.14], "value": 0.0},
+    {
+      "op": "rigid_body",
+      "active": [{"id": "drop_box", "mass": 1.2, "restitution": 0.55, "friction": 0.45}],
+      "passive": ["floor"],
+      "frames": 48,
+      "fps": 24
+    },
+    {
+      "op": "cloth",
+      "id": "drape",
+      "colliders": ["pedestal", "floor"],
+      "frames": 36,
+      "fps": 24,
+      "subdivide": 6,
+      "mode": "animate",
+      "samples": 6,
+      "mass": 0.3,
+      "stiffness": 15.0
+    }
+  ]
+}

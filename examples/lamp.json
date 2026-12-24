@@ -1,0 +1,9 @@
+{
+  "params":{"stem":0.55},
+  "objects":{
+    "foot":{"shape":"cylinder","size":[0.38,0.38,0.042],"color":"#213e45"},
+    "stem":{"on":["foot"],"shape":"cylinder","size":[0.035,0.035,"$stem"],"color":"#bd803a"},
+    "shade":{"on":["stem"],"shape":"cylinder","size":[0.46,0.46,0.24],"color":"#ecad52","group":"head"},
+    "cap":{"on":["shade"],"shape":"cylinder","size":[0.065,0.065,0.028],"color":"#213e45","group":"head"}
+  }
+}

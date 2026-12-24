@@ -1,0 +1,1147 @@
+{
+  "mode": "solid",
+  "params": {},
+  "objects": {
+    "plinth_base": {
+      "shape": [
+        "box",
+        9.4,
+        6.8,
+        0.32
+      ],
+      "at": [
+        0,
+        0,
+        0.0
+      ],
+      "ops": [
+        {
+          "op": "bevel",
+          "width": 0.08,
+          "segments": 3,
+          "edges": "all"
+        }
+      ],
+      "material": {
+        "color": "#111423",
+        "metallic": 0.42,
+        "roughness": 0.42
+      }
+    },
+    "plinth_lip": {
+      "shape": [
+        "box",
+        9.24,
+        6.64,
+        0.1
+      ],
+      "at": [
+        0,
+        0,
+        0.18
+      ],
+      "ops": [
+        {
+          "op": "bevel",
+          "width": 0.03,
+          "segments": 2,
+          "edges": "all"
+        }
+      ],
+      "material": {
+        "color": "#24273a",
+        "metallic": 0.55,
+        "roughness": 0.32
+      }
+    },
+    "house_wall_1": {
+      "shape": [
+        "box",
+        0.8892,
+        0.7295999999999999,
+        0.8428
+      ],
+      "at": [
+        -2.5308,
+        0.9808,
+        0.611
+      ],
+      "material": {
+        "color": "#dfd8ca",
+        "roughness": 0.58
+      }
+    },
+    "house_roof_1": {
+      "shape": [
+        "extrude",
+        [
+          [
+            -0.45599999999999996,
+            0
+          ],
+          [
+            0.45599999999999996,
+            0
+          ],
+          [
+            0,
+            0.36479999999999996
+          ]
+        ],
+        1.0488
+      ],
+      "at": [
+        -3.0552,
+        0.9808,
+        0.9924
+      ],
+      "rotate": [
+        90,
+        0,
+        90
+      ],
+      "material": {
+        "color": "#6b99eb",
+        "metallic": 0.42,
+        "roughness": 0.26,
+        "clearcoat": 0.35
+      }
+    },
+    "house_win_1": {
+      "shape": [
+        "box",
+        0.18239999999999998,
+        0.03,
+        0.22799999999999998
+      ],
+      "at": [
+        -2.5308,
+        0.5989,
+        0.7241
+      ],
+      "material": {
+        "color": "#ffcf72",
+        "emissive": "#ffad3d",
+        "emission": 3.8
+      }
+    },
+    "house_wall_2": {
+      "shape": [
+        "box",
+        1.0488,
+        0.8435999999999999,
+        1.0252
+      ],
+      "at": [
+        -0.969,
+        1.2544,
+        1.0106
+      ],
+      "material": {
+        "color": "#d2cec4",
+        "roughness": 0.58
+      }
+    },
+    "house_roof_2": {
+      "shape": [
+        "extrude",
+        [
+          [
+            -0.513,
+            0
+          ],
+          [
+            0.513,
+            0
+          ],
+          [
+            0,
+            0.36479999999999996
+          ]
+        ],
+        1.2084
+      ],
+      "at": [
+        -1.5732,
+        1.2544,
+        1.4832
+      ],
+      "rotate": [
+        90,
+        0,
+        90
+      ],
+      "material": {
+        "color": "#5582d6",
+        "metallic": 0.42,
+        "roughness": 0.26,
+        "clearcoat": 0.35
+      }
+    },
+    "house_win_2": {
+      "shape": [
+        "box",
+        0.18239999999999998,
+        0.03,
+        0.22799999999999998
+      ],
+      "at": [
+        -0.969,
+        0.8155,
+        1.1201
+      ],
+      "material": {
+        "color": "#ffcf72",
+        "emissive": "#ffad3d",
+        "emission": 3.8
+      }
+    },
+    "house_wall_3": {
+      "shape": [
+        "box",
+        0.9119999999999999,
+        0.7524,
+        0.9111999999999999
+      ],
+      "at": [
+        0.627,
+        0.9352,
+        1.1619
+      ],
+      "material": {
+        "color": "#e2dccf",
+        "roughness": 0.58
+      }
+    },
+    "house_roof_3": {
+      "shape": [
+        "extrude",
+        [
+          [
+            -0.4674,
+            0
+          ],
+          [
+            0.4674,
+            0
+          ],
+          [
+            0,
+            0.36479999999999996
+          ]
+        ],
+        1.0715999999999999
+      ],
+      "at": [
+        0.0912,
+        0.9352,
+        1.5775
+      ],
+      "rotate": [
+        90,
+        0,
+        90
+      ],
+      "material": {
+        "color": "#7ca4ed",
+        "metallic": 0.42,
+        "roughness": 0.26,
+        "clearcoat": 0.35
+      }
+    },
+    "house_win_3": {
+      "shape": [
+        "box",
+        0.18239999999999998,
+        0.03,
+        0.22799999999999998
+      ],
+      "at": [
+        0.627,
+        0.5419,
+        1.2736
+      ],
+      "material": {
+        "color": "#ffcf72",
+        "emissive": "#ffad3d",
+        "emission": 3.8
+      }
+    },
+    "house_wall_4": {
+      "shape": [
+        "box",
+        1.0943999999999998,
+        0.8664,
+        1.0707999999999998
+      ],
+      "at": [
+        2.2116,
+        1.2088,
+        1.1218
+      ],
+      "material": {
+        "color": "#d0cbc0",
+        "roughness": 0.58
+      }
+    },
+    "house_roof_4": {
+      "shape": [
+        "extrude",
+        [
+          [
+            -0.5244,
+            0
+          ],
+          [
+            0.5244,
+            0
+          ],
+          [
+            0,
+            0.36479999999999996
+          ]
+        ],
+        1.254
+      ],
+      "at": [
+        1.5846,
+        1.2088,
+        1.6172
+      ],
+      "rotate": [
+        90,
+        0,
+        90
+      ],
+      "material": {
+        "color": "#5f8ee3",
+        "metallic": 0.42,
+        "roughness": 0.26,
+        "clearcoat": 0.35
+      }
+    },
+    "house_win_4": {
+      "shape": [
+        "box",
+        0.18239999999999998,
+        0.03,
+        0.22799999999999998
+      ],
+      "at": [
+        2.2116,
+        0.7585,
+        1.2304
+      ],
+      "material": {
+        "color": "#ffcf72",
+        "emissive": "#ffad3d",
+        "emission": 3.8
+      }
+    },
+    "pavilion_base": {
+      "shape": [
+        "box",
+        1.72,
+        1.05,
+        0.24
+      ],
+      "at": [
+        2.65,
+        -0.58,
+        0.8111
+      ],
+      "material": {
+        "color": "#4f566b",
+        "roughness": 0.58
+      }
+    },
+    "pavilion_glass": {
+      "shape": [
+        "box",
+        1.66,
+        1.02,
+        0.05
+      ],
+      "at": [
+        2.65,
+        -0.58,
+        1.8411
+      ],
+      "rotate": [
+        14,
+        0,
+        0
+      ],
+      "material": {
+        "color": "#6bc9e0",
+        "transmission": 0.72,
+        "ior": 1.5,
+        "roughness": 0.08,
+        "clearcoat": 0.85
+      }
+    },
+    "pavilion_col_1": {
+      "shape": [
+        "cylinder",
+        0.036,
+        0.98
+      ],
+      "at": [
+        1.87,
+        -1.02,
+        1.3511
+      ],
+      "material": {
+        "color": "#2f384a",
+        "metallic": 0.82,
+        "roughness": 0.24
+      }
+    },
+    "pavilion_col_2": {
+      "shape": [
+        "cylinder",
+        0.036,
+        0.98
+      ],
+      "at": [
+        3.43,
+        -1.02,
+        1.3511
+      ],
+      "material": {
+        "color": "#2f384a",
+        "metallic": 0.82,
+        "roughness": 0.24
+      }
+    },
+    "pavilion_col_3": {
+      "shape": [
+        "cylinder",
+        0.036,
+        0.98
+      ],
+      "at": [
+        1.87,
+        -0.14,
+        1.3511
+      ],
+      "material": {
+        "color": "#2f384a",
+        "metallic": 0.82,
+        "roughness": 0.24
+      }
+    },
+    "pavilion_col_4": {
+      "shape": [
+        "cylinder",
+        0.036,
+        0.98
+      ],
+      "at": [
+        3.43,
+        -0.14,
+        1.3511
+      ],
+      "material": {
+        "color": "#2f384a",
+        "metallic": 0.82,
+        "roughness": 0.24
+      }
+    },
+    "pad_0": {
+      "shape": [
+        "box",
+        1.5,
+        0.52,
+        0.14
+      ],
+      "at": [
+        -3.42,
+        -2.72,
+        0.26
+      ],
+      "ops": [
+        {
+          "op": "bevel",
+          "width": 0.025,
+          "segments": 2,
+          "edges": "all"
+        }
+      ],
+      "material": {
+        "color": "#1e2133",
+        "metallic": 0.48,
+        "roughness": 0.34
+      }
+    },
+    "led_0": {
+      "shape": [
+        "box",
+        1.38,
+        0.05,
+        0.026
+      ],
+      "at": [
+        -3.42,
+        -2.47,
+        0.335
+      ],
+      "material": {
+        "color": "#e68745",
+        "emissive": "#e68745",
+        "emission": 3.4
+      }
+    },
+    "pad_1": {
+      "shape": [
+        "box",
+        1.5,
+        0.52,
+        0.14
+      ],
+      "at": [
+        -1.71,
+        -2.72,
+        0.26
+      ],
+      "ops": [
+        {
+          "op": "bevel",
+          "width": 0.025,
+          "segments": 2,
+          "edges": "all"
+        }
+      ],
+      "material": {
+        "color": "#1e2133",
+        "metallic": 0.48,
+        "roughness": 0.34
+      }
+    },
+    "led_1": {
+      "shape": [
+        "box",
+        1.38,
+        0.05,
+        0.026
+      ],
+      "at": [
+        -1.71,
+        -2.47,
+        0.335
+      ],
+      "material": {
+        "color": "#38bd75",
+        "emissive": "#38bd75",
+        "emission": 3.4
+      }
+    },
+    "pad_2": {
+      "shape": [
+        "box",
+        1.5,
+        0.52,
+        0.14
+      ],
+      "at": [
+        0.0,
+        -2.72,
+        0.26
+      ],
+      "ops": [
+        {
+          "op": "bevel",
+          "width": 0.025,
+          "segments": 2,
+          "edges": "all"
+        }
+      ],
+      "material": {
+        "color": "#1e2133",
+        "metallic": 0.48,
+        "roughness": 0.34
+      }
+    },
+    "led_2": {
+      "shape": [
+        "box",
+        1.38,
+        0.05,
+        0.026
+      ],
+      "at": [
+        0.0,
+        -2.47,
+        0.335
+      ],
+      "material": {
+        "color": "#78abff",
+        "emissive": "#78abff",
+        "emission": 3.4
+      }
+    },
+    "pad_3": {
+      "shape": [
+        "box",
+        1.5,
+        0.52,
+        0.14
+      ],
+      "at": [
+        1.71,
+        -2.72,
+        0.26
+      ],
+      "ops": [
+        {
+          "op": "bevel",
+          "width": 0.025,
+          "segments": 2,
+          "edges": "all"
+        }
+      ],
+      "material": {
+        "color": "#1e2133",
+        "metallic": 0.48,
+        "roughness": 0.34
+      }
+    },
+    "led_3": {
+      "shape": [
+        "box",
+        1.38,
+        0.05,
+        0.026
+      ],
+      "at": [
+        1.71,
+        -2.47,
+        0.335
+      ],
+      "material": {
+        "color": "#33adc9",
+        "emissive": "#33adc9",
+        "emission": 3.4
+      }
+    },
+    "pad_4": {
+      "shape": [
+        "box",
+        1.5,
+        0.52,
+        0.14
+      ],
+      "at": [
+        3.42,
+        -2.72,
+        0.26
+      ],
+      "ops": [
+        {
+          "op": "bevel",
+          "width": 0.025,
+          "segments": 2,
+          "edges": "all"
+        }
+      ],
+      "material": {
+        "color": "#1e2133",
+        "metallic": 0.48,
+        "roughness": 0.34
+      }
+    },
+    "led_4": {
+      "shape": [
+        "box",
+        1.38,
+        0.05,
+        0.026
+      ],
+      "at": [
+        3.42,
+        -2.47,
+        0.335
+      ],
+      "material": {
+        "color": "#e375b2",
+        "emissive": "#e375b2",
+        "emission": 3.4
+      }
+    }
+  },
+  "blender_ops": [
+    {
+      "op": "terrain_slab",
+      "name": "diorama",
+      "preset": "diorama",
+      "bounds": [
+        -3.88,
+        3.88,
+        -2.02,
+        2.34
+      ],
+      "res": [
+        54,
+        36
+      ],
+      "river": {
+        "center_y": 0.16,
+        "ripple_frames": 96
+      },
+      "contours": 8,
+      "stones": 90,
+      "floor_z": 0.14,
+      "palette": {
+        "top": "#c29162",
+        "top2": "#e0ae7a",
+        "water": "#0c354c",
+        "water2": "#2b85a8"
+      }
+    },
+    {
+      "op": "foliage",
+      "name": "diorama_trees",
+      "preset": "diorama_trees",
+      "trees": [
+        [
+          -3.15,
+          1.55,
+          0.85,
+          0.55
+        ],
+        [
+          -2.15,
+          1.85,
+          0.92,
+          0.58
+        ],
+        [
+          -0.45,
+          2.02,
+          0.82,
+          0.52
+        ],
+        [
+          1.35,
+          1.88,
+          0.95,
+          0.58
+        ],
+        [
+          3.12,
+          1.48,
+          0.86,
+          0.54
+        ],
+        [
+          -3.25,
+          -0.05,
+          0.72,
+          0.46
+        ],
+        [
+          -1.45,
+          -1.62,
+          0.78,
+          0.48
+        ],
+        [
+          -0.45,
+          -1.72,
+          0.68,
+          0.44
+        ],
+        [
+          0.55,
+          -1.62,
+          0.74,
+          0.46
+        ],
+        [
+          1.55,
+          0.05,
+          0.88,
+          0.56
+        ]
+      ],
+      "terrain_preset": "diorama",
+      "clear_boxes": [
+        [
+          -2.531,
+          0.981,
+          1.0446,
+          0.9647999999999999
+        ],
+        [
+          -0.969,
+          1.254,
+          1.1244,
+          1.0217999999999998
+        ],
+        [
+          0.627,
+          0.935,
+          1.056,
+          0.9762
+        ],
+        [
+          2.212,
+          1.209,
+          1.1471999999999998,
+          1.0332
+        ],
+        [
+          2.65,
+          -0.58,
+          1.25,
+          0.95
+        ]
+      ],
+      "detail": "high",
+      "seed": 4913
+    },
+    {
+      "op": "foliage",
+      "name": "hero_tree",
+      "preset": "canopy_hero",
+      "trees": [
+        [
+          1.55,
+          -0.45,
+          1.38,
+          0.72
+        ]
+      ],
+      "terrain_preset": "diorama",
+      "detail": "high",
+      "seed": 1107
+    },
+    {
+      "op": "label_3d",
+      "name": "cls_0",
+      "text": "ГРУНТ",
+      "at": [
+        -3.42,
+        -2.76,
+        0.345
+      ],
+      "size": 0.195,
+      "extrude": 0.008,
+      "color": "#e68745",
+      "emission": 2.4,
+      "reveal": [
+        0.25,
+        0.75
+      ],
+      "frames": 96,
+      "fps": 24
+    },
+    {
+      "op": "label_3d",
+      "name": "cls_1",
+      "text": "РАСТИТЕЛЬНОСТЬ",
+      "at": [
+        -1.71,
+        -2.76,
+        0.345
+      ],
+      "size": 0.135,
+      "extrude": 0.008,
+      "color": "#38bd75",
+      "emission": 2.4,
+      "reveal": [
+        0.5700000000000001,
+        1.07
+      ],
+      "frames": 96,
+      "fps": 24
+    },
+    {
+      "op": "label_3d",
+      "name": "cls_2",
+      "text": "ЗДАНИЯ",
+      "at": [
+        0.0,
+        -2.76,
+        0.345
+      ],
+      "size": 0.195,
+      "extrude": 0.008,
+      "color": "#78abff",
+      "emission": 2.4,
+      "reveal": [
+        0.89,
+        1.3900000000000001
+      ],
+      "frames": 96,
+      "fps": 24
+    },
+    {
+      "op": "label_3d",
+      "name": "cls_3",
+      "text": "ВОДА",
+      "at": [
+        1.71,
+        -2.76,
+        0.345
+      ],
+      "size": 0.195,
+      "extrude": 0.008,
+      "color": "#33adc9",
+      "emission": 2.4,
+      "reveal": [
+        1.21,
+        1.71
+      ],
+      "frames": 96,
+      "fps": 24
+    },
+    {
+      "op": "label_3d",
+      "name": "cls_4",
+      "text": "ШУМ",
+      "at": [
+        3.42,
+        -2.76,
+        0.345
+      ],
+      "size": 0.195,
+      "extrude": 0.008,
+      "color": "#e375b2",
+      "emission": 2.4,
+      "reveal": [
+        1.53,
+        2.0300000000000002
+      ],
+      "frames": 96,
+      "fps": 24
+    },
+    {
+      "op": "beam_sweep",
+      "name": "conflict",
+      "mode": "conflict_arcs",
+      "frames": 96,
+      "fps": 24,
+      "origin": [
+        1.86,
+        -0.52,
+        1.831
+      ],
+      "endpoints": [
+        {
+          "at": [
+            0.92,
+            -0.48,
+            3.241
+          ],
+          "color": "#6ce8a4"
+        },
+        {
+          "at": [
+            3.08,
+            -0.48,
+            3.211
+          ],
+          "color": "#45c4ff"
+        }
+      ],
+      "colors": {
+        "origin": "#ffd565"
+      }
+    },
+    {
+      "op": "point_cloud",
+      "name": "dio_pc",
+      "frames": 96,
+      "fps": 24,
+      "sources": [
+        {
+          "class": "ground",
+          "targets": [
+            "fx_terrain_diorama"
+          ],
+          "color": "#e68745",
+          "emission": 1.6,
+          "radius": 0.032,
+          "density_pitch": 0.72,
+          "max_points": 90
+        },
+        {
+          "class": "vegetation",
+          "targets": [
+            "fx_canopy_diorama_trees",
+            "fx_canopy_hero_tree"
+          ],
+          "color": "#38e080",
+          "emission": 1.9,
+          "radius": 0.032,
+          "density_pitch": 0.45,
+          "max_points": 120
+        },
+        {
+          "class": "buildings",
+          "targets": [
+            "p_house_roof_",
+            "p_pavilion_glass"
+          ],
+          "color": "#66b2ff",
+          "emission": 2.0,
+          "radius": 0.032,
+          "density_pitch": 0.35,
+          "max_points": 100
+        },
+        {
+          "class": "water",
+          "targets": [
+            "fx_river_diorama"
+          ],
+          "color": "#35d4f0",
+          "emission": 1.9,
+          "radius": 0.032,
+          "density_pitch": 0.55,
+          "max_points": 75
+        }
+      ],
+      "noise": {
+        "count": 48,
+        "bounds": [
+          [
+            -3.5,
+            3.5
+          ],
+          [
+            -1.7,
+            1.9
+          ],
+          [
+            2.2,
+            3.0
+          ]
+        ],
+        "color": "#f594cb",
+        "emission": 2.4,
+        "radius": 0.034
+      },
+      "reveal": {
+        "mode": "drop",
+        "start_s": 0.2,
+        "end_s": 2.6,
+        "drop_z": 1.65
+      }
+    }
+  ],
+  "scene": {
+    "world": {
+      "color": "#0d1020",
+      "strength": 0.26
+    },
+    "ground": {
+      "color": "#090b16",
+      "roughness": 0.72
+    },
+    "lights": [
+      {
+        "kind": "area",
+        "at": [
+          -2.2,
+          -5.8,
+          9.2
+        ],
+        "look": [
+          0,
+          0,
+          0.7
+        ],
+        "color": "#ffe1b8",
+        "power": 2400,
+        "size": 6.5
+      },
+      {
+        "kind": "area",
+        "at": [
+          4.2,
+          5.4,
+          6.2
+        ],
+        "look": [
+          0,
+          0,
+          0.7
+        ],
+        "color": "#74b0ff",
+        "power": 2000,
+        "size": 5.4
+      },
+      {
+        "kind": "area",
+        "at": [
+          -6.2,
+          2.0,
+          3.6
+        ],
+        "look": [
+          0,
+          0,
+          0.7
+        ],
+        "color": "#bfa3ff",
+        "power": 820,
+        "size": 5.0
+      }
+    ],
+    "camera_track": [
+      {
+        "t": 0.0,
+        "at": [
+          -5.2,
+          -13.6,
+          8.8
+        ],
+        "look": [
+          0.0,
+          -0.35,
+          0.72
+        ],
+        "fov": 40,
+        "aperture": 0.014
+      },
+      {
+        "t": 2.0,
+        "at": [
+          0.2,
+          -13.4,
+          9.0
+        ],
+        "look": [
+          0.0,
+          -0.35,
+          0.75
+        ],
+        "fov": 39,
+        "aperture": 0.014
+      },
+      {
+        "t": 4.0,
+        "at": [
+          4.8,
+          -12.8,
+          8.6
+        ],
+        "look": [
+          0.0,
+          -0.35,
+          0.75
+        ],
+        "fov": 40,
+        "aperture": 0.014
+      }
+    ],
+    "render": {
+      "engine": "cycles",
+      "look": "AgX - Medium High Contrast",
+      "exposure": 0.14,
+      "bloom": 0.45,
+      "adaptive_threshold": 0.04
+    }
+  }
+}

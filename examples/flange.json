@@ -1,0 +1,7 @@
+{"mode":"solid","params":{"radius":0.16,"bolt_circle":0.12},"objects":{
+ "flange":{"shape":["cylinder","$radius",0.024],"color":"#92aec1","metallic":0.68,"genus":9,
+ "ops":[{"op":"bevel","edges":"rim","width":0.002},
+ {"op":"add","shape":["cylinder",0.084,0.038],"at":[0,0,0.021]},
+ {"op":"cut","shape":["cylinder",0.055,0.15]},
+ {"op":"cut","shape":["cylinder",0.011,0.1],"ring":[8,"$bolt_circle"]}]}
+}}

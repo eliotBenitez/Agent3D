@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="ru">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width, initial-scale=1"
+  /><title>Agent3D · Студия</title>
+  <link rel="stylesheet" href="/style.css" />
+  <script type="importmap">
+    { "imports": { "three": "/vendor/three.module.min.js" } }
+  </script>
+  <header>
+    <svg viewBox="0 0 32 32" width="32">
+      <path
+        fill="#b9ed85"
+        d="M16 1 31 9 16 17 1 9ZM1 12 14.5 19.5V31L1 23ZM31 12 17.5 19.5V31L31 23Z"
+      /></svg
+    ><strong>Agent3D</strong><small>1.0</small><span class="divider"></span
+    ><select id="projects" aria-label="Проект"></select
+    ><button id="new" title="Создать проект">＋ Проект</button
+    ><span class="grow"></span><span id="live"></span
+    ><button id="compare">◫ &nbsp; Сравнить</button
+    ><button id="importBtn" title="Импортировать 3D-меш (.glb, .obj, .stl)">⬆ Импорт</button
+    ><input id="importFile" type="file" accept=".glb,.obj,.stl" hidden
+    /><button id="photoBtn" title="Путь-трассированный фоторендер сцены">📷 Фото</button
+    ><a id="download" class="primary">↓ &nbsp; Экспорт GLB</a>
+  </header>
+  <main>
+    <aside id="left">
+      <h2>Сцена <small id="count"></small></h2>
+      <div class="tools">
+        <select id="add" aria-label="Добавить объект">
+          <option value="">＋ Деталь</option>
+          <option value="box">Блок</option>
+          <option value="sphere">Сфера</option>
+          <option value="cylinder">Цилиндр</option>
+          <option value="torus">Тор</option>
+          <option value="cone">Конус</option></select
+        ><button id="copy" title="Дублировать">⧉</button
+        ><button id="remove" title="Удалить деталь">−</button>
+      </div>
+      <section id="tree"></section>
+      <div id="past">
+        <h2>Версии</h2>
+        <section id="history"></section>
+        <button id="restore">Восстановить версию</button>
+      </div>
+    </aside>
+    <div id="middle">
+      <div id="stage">
+        <div id="toolbar">
+          <button id="iso" title="Аксонометрия">3D</button
+          ><button id="front">Спереди</button><button id="side">Справа</button
+          ><button id="top">Сверху</button
+          ><span class="divider"></span><button id="wire">Каркас</button
+          ><button id="grid" class="active">Сетка</button
+          ><button id="fit" title="Вписать модель">⛶</button>
+        </div>
+        <div id="manip">
+          <button id="translate" title="Перемещение XYZ">✥</button
+          ><button id="rotate" title="Вращение XYZ">↻</button
+          ><button id="region" title="Выбрать участок геометрии">⌖</button>
+        </div>
+        <div id="strip" hidden></div>
+        <div id="labels"></div>
+        <div id="bottom">
+          <span id="stats"></span><span class="grow"></span
+          ><span>Вращение · ЛКМ &nbsp; Сдвиг · ПКМ</span>
+        </div>
+        <div id="loading">Загрузка модели…</div>
+      </div>
+      <div id="timeline" hidden>
+        <button id="playBtn" title="Воспроизвести / Пауза">▶</button>
+        <select id="clipSelect" aria-label="Клип"></select>
+        <input id="scrub" type="range" min="0" max="1" step="0.01" value="0" aria-label="Время анимации" />
+        <span id="timeLabel">0.00 / 0.00 с</span>
+        <select id="speedSelect" aria-label="Скорость">
+          <option value="0.5">0.5×</option>
+          <option value="1" selected>1×</option>
+          <option value="2">2×</option>
+        </select>
+        <button id="skelBtn" hidden title="Показать кости скелета">Скелет</button>
+        <button id="exportGif" title="Экспорт анимации в GIF">GIF</button>
+        <button id="exportMp4" title="Экспорт видео в MP4">MP4</button>
+      </div>
+      <div id="activity">
+        <h2>
+          <span id="channel">Ассистент</span
+          ><select id="provider" aria-label="Модель"></select
+          ><span class="grow"></span
+          ><button id="settings">Референсы · 3×</button
+          ><button id="stop" hidden>Остановить</button
+          ><button id="diffBtn" hidden title="Найти расхождения с референсами">≠ Расхождения</button
+          ><button id="verify">✓ Проверить сцену</button>
+        </h2>
+        <div id="events" aria-live="polite"></div>
+        <div id="regionBadge" hidden></div>
+        <div id="ask">
+          <input
+            id="prompt"
+            placeholder="Например, сделай плафон бирюзовым"
+            aria-label="Задача для ассистента"
+          /><button class="primary" id="send">Предпросмотр ↑</button>
+        </div>
+        <div id="decision" hidden>
+          <span id="summary"></span><button id="reject">Отклонить</button
+          ><button id="accept" class="primary">Принять</button>
+        </div>
+      </div>
+    </div>
+    <aside id="right">
+      <h2>Инспектор <small id="rev"></small></h2>
+      <div id="props"></div>
+      <footer>
+        <button id="reset" hidden>Сбросить правки</button>
+        <div id="notice"></div>
+        <button id="save" class="primary">Применить изменения</button>
+      </footer>
+    </aside>
+  </main>
+  <dialog id="config">
+    <h2>Визуальный цикл <button id="close" aria-label="Закрыть">×</button></h2>
+    <p>
+      Для тела вращения достаточно одного фронтального снимка. Для сложных
+      объектов добавьте 2–3 ортогональных вида (фронт, справа, сверху) и при
+      желании общий вид.
+    </p>
+    <div id="refrow">
+      <img id="thumb" hidden alt="Образец" />
+      <div>
+        <input
+          id="upload"
+          type="file"
+          accept="image/png,image/jpeg,image/webp"
+        /><button id="sample">Пример лампы</button>
+        <button id="sampleMulti">Пример (3 вида)</button>
+        <button id="clearref">Убрать</button>
+        <button id="clearAllRefs">Очистить все</button>
+      </div>
+    </div>
+    <div id="refgrid">
+      <div class="refslot" data-view="front">
+        <span class="reftitle">Фронт</span>
+        <img id="thumb-front" hidden alt="Фронт" />
+        <label class="refpick">Файл<input id="upload-front" type="file" accept="image/png,image/jpeg,image/webp" /></label>
+        <button type="button" class="refclear" data-view="front">×</button>
+      </div>
+      <div class="refslot" data-view="side">
+        <span class="reftitle">Справа</span>
+        <img id="thumb-side" hidden alt="Справа" />
+        <label class="refpick">Файл<input id="upload-side" type="file" accept="image/png,image/jpeg,image/webp" /></label>
+        <button type="button" class="refclear" data-view="side">×</button>
+      </div>
+      <div class="refslot" data-view="top">
+        <span class="reftitle">Сверху</span>
+        <img id="thumb-top" hidden alt="Сверху" />
+        <label class="refpick">Файл<input id="upload-top" type="file" accept="image/png,image/jpeg,image/webp" /></label>
+        <button type="button" class="refclear" data-view="top">×</button>
+      </div>
+      <div class="refslot" data-view="iso">
+        <span class="reftitle">Общий</span>
+        <img id="thumb-iso" hidden alt="Общий" />
+        <label class="refpick">Файл<input id="upload-iso" type="file" accept="image/png,image/jpeg,image/webp" /></label>
+        <button type="button" class="refclear" data-view="iso">×</button>
+      </div>
+    </div>
+    <label
+      >Шагов максимум<input id="limit" type="number" min="1" max="5" value="3"
+    /></label>
+    <label
+      >Высота по силуэту, м<input
+        id="height"
+        type="number"
+        min="0.1"
+        max="10"
+        step=".01"
+        value="1.07"
+    /></label>
+    <label
+      >Оценка за запрос, $<input
+        id="price"
+        type="number"
+        min="0"
+        step=".001"
+        value="0"
+    /></label>
+    <label
+      >Бюджет по оценке, $<input
+        id="budget"
+        type="number"
+        min="0"
+        step=".001"
+        value="0"
+    /></label>
+    <p>
+      0 — без денежной оценки. Фактический тариф провайдера может отличаться. На
+      шаг приходится один вызов модели. Для проверки первого рендера нужно хотя
+      бы два шага.
+    </p>
+    <button class="primary" id="done">Готово</button>
+  </dialog>
+  <dialog id="light">
+    <div class="lightbar">
+      <button id="closeLight">Закрыть</button>
+      <a id="downloadLight" class="primary" hidden>↓ Скачать</a>
+    </div>
+    <img id="full" alt="Ракурс" />
+  </dialog>
+  <script type="module">
+    import("./app.js").catch((e) => {
+      document.getElementById("loading").textContent =
+        "Не удалось запустить 3D. Проверьте WebGL 2 и подключение к студии.";
+      console.error(e);
+    });
+  </script>
+</html>

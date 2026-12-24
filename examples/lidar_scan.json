@@ -1,0 +1,1450 @@
+{
+  "mode": "solid",
+  "params": {},
+  "objects": {
+    "uav_body": {
+      "shape": [
+        "box",
+        0.56,
+        0.72,
+        0.2
+      ],
+      "ops": [
+        {
+          "op": "bevel",
+          "width": 0.04,
+          "segments": 3,
+          "edges": "all"
+        }
+      ],
+      "material": {
+        "color": "#263144",
+        "metallic": 0.72,
+        "roughness": 0.28,
+        "clearcoat": 0.35
+      }
+    },
+    "uav_canopy": {
+      "shape": [
+        "sphere",
+        0.24
+      ],
+      "ops": [
+        {
+          "op": "scale",
+          "xyz": [
+            0.95,
+            1.25,
+            0.45
+          ]
+        }
+      ],
+      "at": [
+        0,
+        0.04,
+        0.1
+      ],
+      "material": {
+        "color": "#1a2436",
+        "metallic": 0.82,
+        "roughness": 0.16,
+        "clearcoat": 0.7
+      }
+    },
+    "uav_gimbal": {
+      "shape": [
+        "cylinder",
+        0.11,
+        0.16
+      ],
+      "at": [
+        0,
+        0.06,
+        -0.17
+      ],
+      "material": {
+        "color": "#1e2736",
+        "metallic": 0.85,
+        "roughness": 0.26
+      }
+    },
+    "uav_lens": {
+      "shape": [
+        "sphere",
+        0.075
+      ],
+      "at": [
+        0,
+        0.08,
+        -0.25
+      ],
+      "material": {
+        "color": "#7ef0ff",
+        "emissive": "#4de6ff",
+        "emission": 6.5,
+        "roughness": 0.05
+      }
+    },
+    "uav_led_f": {
+      "shape": [
+        "sphere",
+        0.036
+      ],
+      "at": [
+        0,
+        0.37,
+        0.04
+      ],
+      "material": {
+        "color": "#ffe29a",
+        "emissive": "#ffcf66",
+        "emission": 6.0
+      }
+    },
+    "uav_led_b": {
+      "shape": [
+        "sphere",
+        0.036
+      ],
+      "at": [
+        0,
+        -0.37,
+        0.04
+      ],
+      "material": {
+        "color": "#ff6a88",
+        "emissive": "#ff4068",
+        "emission": 5.5
+      }
+    },
+    "uav_skid_l": {
+      "shape": [
+        "box",
+        0.038,
+        0.64,
+        0.038
+      ],
+      "at": [
+        -0.26,
+        0,
+        -0.28
+      ],
+      "material": {
+        "color": "#1b2230",
+        "metallic": 0.8,
+        "roughness": 0.34
+      }
+    },
+    "uav_skid_r": {
+      "shape": [
+        "box",
+        0.038,
+        0.64,
+        0.038
+      ],
+      "at": [
+        0.26,
+        0,
+        -0.28
+      ],
+      "material": {
+        "color": "#1b2230",
+        "metallic": 0.8,
+        "roughness": 0.34
+      }
+    },
+    "pump_base": {
+      "shape": [
+        "box",
+        2.12,
+        1.81,
+        0.9853547433876046
+      ],
+      "at": [
+        -1.24,
+        2.75,
+        0.5430879806292817
+      ],
+      "material": {
+        "color": "#373d4a",
+        "color2": "#727884",
+        "roughness": 0.72,
+        "scale": 10,
+        "bump": 0.4
+      }
+    },
+    "pump_walls": {
+      "shape": [
+        "box",
+        2.04,
+        1.73,
+        1.08
+      ],
+      "at": [
+        -1.24,
+        2.75,
+        1.545765352323084
+      ],
+      "material": {
+        "color": "#363e52",
+        "color2": "#6b7488",
+        "roughness": 0.56,
+        "metallic": 0.08,
+        "scale": 7,
+        "bump": 0.3
+      }
+    },
+    "pump_belt": {
+      "shape": [
+        "box",
+        2.18,
+        1.89,
+        0.08
+      ],
+      "at": [
+        -1.24,
+        2.75,
+        2.125765352323084
+      ],
+      "material": {
+        "color": "#2c3446",
+        "metallic": 0.18,
+        "roughness": 0.48
+      }
+    },
+    "pump_roof": {
+      "shape": [
+        "box",
+        2.22,
+        1.95,
+        0.055
+      ],
+      "at": [
+        -1.24,
+        2.75,
+        2.185765352323084
+      ],
+      "material": {
+        "color": "#2d3a4e",
+        "color2": "#687e9b",
+        "metallic": 0.78,
+        "roughness": 0.24,
+        "clearcoat": 0.25,
+        "scale": 14,
+        "bump": 0.15
+      }
+    },
+    "pump_door": {
+      "shape": [
+        "box",
+        0.44,
+        0.08,
+        0.78
+      ],
+      "at": [
+        -0.88,
+        1.855,
+        1.395765352323084
+      ],
+      "material": {
+        "color": "#1b212d",
+        "metallic": 0.65,
+        "roughness": 0.38
+      }
+    },
+    "pump_door_trim": {
+      "shape": [
+        "box",
+        0.5,
+        0.05,
+        0.04
+      ],
+      "at": [
+        -0.88,
+        1.84,
+        1.795765352323084
+      ],
+      "material": {
+        "color": "#c48a62",
+        "metallic": 0.82,
+        "roughness": 0.26
+      }
+    },
+    "pump_win_frame": {
+      "shape": [
+        "box",
+        0.68,
+        0.06,
+        0.44
+      ],
+      "at": [
+        -1.76,
+        1.855,
+        1.5657653523230841
+      ],
+      "material": {
+        "color": "#19202b",
+        "metallic": 0.68,
+        "roughness": 0.36
+      }
+    },
+    "pump_win_glow": {
+      "shape": [
+        "box",
+        0.58,
+        0.03,
+        0.34
+      ],
+      "at": [
+        -1.76,
+        1.835,
+        1.5657653523230841
+      ],
+      "material": {
+        "color": "#ffbc6b",
+        "emissive": "#ffa844",
+        "emission": 5.2,
+        "roughness": 0.2
+      }
+    },
+    "bridge_deck": {
+      "shape": [
+        "box",
+        4.8,
+        0.86,
+        0.1
+      ],
+      "at": [
+        1.1776912831004922,
+        0.4,
+        0.42
+      ],
+      "material": {
+        "color": "#3d2f28",
+        "color2": "#6c5244",
+        "roughness": 0.78,
+        "scale": 10,
+        "bump": 0.35
+      }
+    },
+    "bridge_girder_f": {
+      "shape": [
+        "box",
+        4.944,
+        0.065,
+        0.13
+      ],
+      "at": [
+        1.1776912831004922,
+        -0.055800000000000016,
+        0.33999999999999997
+      ],
+      "material": {
+        "color": "#1b212d",
+        "metallic": 0.72,
+        "roughness": 0.34
+      }
+    },
+    "bridge_girder_b": {
+      "shape": [
+        "box",
+        4.944,
+        0.065,
+        0.13
+      ],
+      "at": [
+        1.1776912831004922,
+        0.8558000000000001,
+        0.33999999999999997
+      ],
+      "material": {
+        "color": "#1b212d",
+        "metallic": 0.72,
+        "roughness": 0.34
+      }
+    },
+    "bridge_rail_f": {
+      "shape": [
+        "box",
+        4.896,
+        0.038,
+        0.045
+      ],
+      "at": [
+        1.1776912831004922,
+        -0.055800000000000016,
+        0.8
+      ],
+      "material": {
+        "color": "#8ea5be",
+        "metallic": 0.86,
+        "roughness": 0.22
+      }
+    },
+    "bridge_rail_b": {
+      "shape": [
+        "box",
+        4.896,
+        0.038,
+        0.045
+      ],
+      "at": [
+        1.1776912831004922,
+        0.8558000000000001,
+        0.8
+      ],
+      "material": {
+        "color": "#8ea5be",
+        "metallic": 0.86,
+        "roughness": 0.22
+      }
+    },
+    "bridge_foot_l": {
+      "shape": [
+        "box",
+        0.44,
+        0.774,
+        0.7
+      ],
+      "at": [
+        -0.5983087168995078,
+        0.4,
+        0.06999999999999998
+      ],
+      "material": {
+        "color": "#383e4a",
+        "color2": "#6c737f",
+        "roughness": 0.72,
+        "scale": 10,
+        "bump": 0.4
+      }
+    },
+    "bridge_foot_r": {
+      "shape": [
+        "box",
+        0.44,
+        0.774,
+        0.7
+      ],
+      "at": [
+        2.9536912831004924,
+        0.4,
+        0.06999999999999998
+      ],
+      "material": {
+        "color": "#383e4a",
+        "color2": "#6c737f",
+        "roughness": 0.72,
+        "scale": 10,
+        "bump": 0.4
+      }
+    },
+    "uav_arm_1": {
+      "shape": [
+        "box",
+        0.06,
+        0.62,
+        0.045
+      ],
+      "at": [
+        -0.25300000000000006,
+        0.25300000000000006,
+        0.03
+      ],
+      "rotate": [
+        0,
+        0,
+        -45
+      ],
+      "material": {
+        "color": "#2f3c52",
+        "metallic": 0.8,
+        "roughness": 0.28
+      }
+    },
+    "uav_motor_1": {
+      "shape": [
+        "cylinder",
+        0.065,
+        0.08
+      ],
+      "at": [
+        -0.46,
+        0.46,
+        0.08
+      ],
+      "material": {
+        "color": "#c98558",
+        "metallic": 0.9,
+        "roughness": 0.24
+      }
+    },
+    "uav_rotor_1": {
+      "shape": [
+        "box",
+        0.48,
+        0.048,
+        0.012
+      ],
+      "at": [
+        -0.46,
+        0.46,
+        0.13
+      ],
+      "material": {
+        "color": "#94d9ff",
+        "metallic": 0.4,
+        "roughness": 0.2,
+        "emissive": "#4ec5ff",
+        "emission": 1.3
+      }
+    },
+    "uav_arm_2": {
+      "shape": [
+        "box",
+        0.06,
+        0.62,
+        0.045
+      ],
+      "at": [
+        0.25300000000000006,
+        0.25300000000000006,
+        0.03
+      ],
+      "rotate": [
+        0,
+        0,
+        45
+      ],
+      "material": {
+        "color": "#2f3c52",
+        "metallic": 0.8,
+        "roughness": 0.28
+      }
+    },
+    "uav_motor_2": {
+      "shape": [
+        "cylinder",
+        0.065,
+        0.08
+      ],
+      "at": [
+        0.46,
+        0.46,
+        0.08
+      ],
+      "material": {
+        "color": "#c98558",
+        "metallic": 0.9,
+        "roughness": 0.24
+      }
+    },
+    "uav_rotor_2": {
+      "shape": [
+        "box",
+        0.48,
+        0.048,
+        0.012
+      ],
+      "at": [
+        0.46,
+        0.46,
+        0.13
+      ],
+      "material": {
+        "color": "#94d9ff",
+        "metallic": 0.4,
+        "roughness": 0.2,
+        "emissive": "#4ec5ff",
+        "emission": 1.3
+      }
+    },
+    "uav_arm_3": {
+      "shape": [
+        "box",
+        0.06,
+        0.62,
+        0.045
+      ],
+      "at": [
+        -0.25300000000000006,
+        -0.25300000000000006,
+        0.03
+      ],
+      "rotate": [
+        0,
+        0,
+        45
+      ],
+      "material": {
+        "color": "#2f3c52",
+        "metallic": 0.8,
+        "roughness": 0.28
+      }
+    },
+    "uav_motor_3": {
+      "shape": [
+        "cylinder",
+        0.065,
+        0.08
+      ],
+      "at": [
+        -0.46,
+        -0.46,
+        0.08
+      ],
+      "material": {
+        "color": "#c98558",
+        "metallic": 0.9,
+        "roughness": 0.24
+      }
+    },
+    "uav_rotor_3": {
+      "shape": [
+        "box",
+        0.48,
+        0.048,
+        0.012
+      ],
+      "at": [
+        -0.46,
+        -0.46,
+        0.13
+      ],
+      "material": {
+        "color": "#94d9ff",
+        "metallic": 0.4,
+        "roughness": 0.2,
+        "emissive": "#4ec5ff",
+        "emission": 1.3
+      }
+    },
+    "uav_arm_4": {
+      "shape": [
+        "box",
+        0.06,
+        0.62,
+        0.045
+      ],
+      "at": [
+        0.25300000000000006,
+        -0.25300000000000006,
+        0.03
+      ],
+      "rotate": [
+        0,
+        0,
+        -45
+      ],
+      "material": {
+        "color": "#2f3c52",
+        "metallic": 0.8,
+        "roughness": 0.28
+      }
+    },
+    "uav_motor_4": {
+      "shape": [
+        "cylinder",
+        0.065,
+        0.08
+      ],
+      "at": [
+        0.46,
+        -0.46,
+        0.08
+      ],
+      "material": {
+        "color": "#c98558",
+        "metallic": 0.9,
+        "roughness": 0.24
+      }
+    },
+    "uav_rotor_4": {
+      "shape": [
+        "box",
+        0.48,
+        0.048,
+        0.012
+      ],
+      "at": [
+        0.46,
+        -0.46,
+        0.13
+      ],
+      "material": {
+        "color": "#94d9ff",
+        "metallic": 0.4,
+        "roughness": 0.2,
+        "emissive": "#4ec5ff",
+        "emission": 1.3
+      }
+    },
+    "bridge_post_0_0": {
+      "shape": [
+        "box",
+        0.04,
+        0.04,
+        0.38
+      ],
+      "at": [
+        -1.2223,
+        -0.0558,
+        0.61
+      ],
+      "material": {
+        "color": "#b87a52",
+        "metallic": 0.82,
+        "roughness": 0.28
+      }
+    },
+    "bridge_post_0_1": {
+      "shape": [
+        "box",
+        0.04,
+        0.04,
+        0.38
+      ],
+      "at": [
+        -1.2223,
+        0.8558,
+        0.61
+      ],
+      "material": {
+        "color": "#b87a52",
+        "metallic": 0.82,
+        "roughness": 0.28
+      }
+    },
+    "bridge_post_1_0": {
+      "shape": [
+        "box",
+        0.04,
+        0.04,
+        0.38
+      ],
+      "at": [
+        -0.2623,
+        -0.0558,
+        0.61
+      ],
+      "material": {
+        "color": "#b87a52",
+        "metallic": 0.82,
+        "roughness": 0.28
+      }
+    },
+    "bridge_post_1_1": {
+      "shape": [
+        "box",
+        0.04,
+        0.04,
+        0.38
+      ],
+      "at": [
+        -0.2623,
+        0.8558,
+        0.61
+      ],
+      "material": {
+        "color": "#b87a52",
+        "metallic": 0.82,
+        "roughness": 0.28
+      }
+    },
+    "bridge_post_2_0": {
+      "shape": [
+        "box",
+        0.04,
+        0.04,
+        0.38
+      ],
+      "at": [
+        0.6977,
+        -0.0558,
+        0.61
+      ],
+      "material": {
+        "color": "#b87a52",
+        "metallic": 0.82,
+        "roughness": 0.28
+      }
+    },
+    "bridge_post_2_1": {
+      "shape": [
+        "box",
+        0.04,
+        0.04,
+        0.38
+      ],
+      "at": [
+        0.6977,
+        0.8558,
+        0.61
+      ],
+      "material": {
+        "color": "#b87a52",
+        "metallic": 0.82,
+        "roughness": 0.28
+      }
+    },
+    "bridge_post_3_0": {
+      "shape": [
+        "box",
+        0.04,
+        0.04,
+        0.38
+      ],
+      "at": [
+        1.6577,
+        -0.0558,
+        0.61
+      ],
+      "material": {
+        "color": "#b87a52",
+        "metallic": 0.82,
+        "roughness": 0.28
+      }
+    },
+    "bridge_post_3_1": {
+      "shape": [
+        "box",
+        0.04,
+        0.04,
+        0.38
+      ],
+      "at": [
+        1.6577,
+        0.8558,
+        0.61
+      ],
+      "material": {
+        "color": "#b87a52",
+        "metallic": 0.82,
+        "roughness": 0.28
+      }
+    },
+    "bridge_post_4_0": {
+      "shape": [
+        "box",
+        0.04,
+        0.04,
+        0.38
+      ],
+      "at": [
+        2.6177,
+        -0.0558,
+        0.61
+      ],
+      "material": {
+        "color": "#b87a52",
+        "metallic": 0.82,
+        "roughness": 0.28
+      }
+    },
+    "bridge_post_4_1": {
+      "shape": [
+        "box",
+        0.04,
+        0.04,
+        0.38
+      ],
+      "at": [
+        2.6177,
+        0.8558,
+        0.61
+      ],
+      "material": {
+        "color": "#b87a52",
+        "metallic": 0.82,
+        "roughness": 0.28
+      }
+    },
+    "bridge_post_5_0": {
+      "shape": [
+        "box",
+        0.04,
+        0.04,
+        0.38
+      ],
+      "at": [
+        3.5777,
+        -0.0558,
+        0.61
+      ],
+      "material": {
+        "color": "#b87a52",
+        "metallic": 0.82,
+        "roughness": 0.28
+      }
+    },
+    "bridge_post_5_1": {
+      "shape": [
+        "box",
+        0.04,
+        0.04,
+        0.38
+      ],
+      "at": [
+        3.5777,
+        0.8558,
+        0.61
+      ],
+      "material": {
+        "color": "#b87a52",
+        "metallic": 0.82,
+        "roughness": 0.28
+      }
+    }
+  },
+  "blender_ops": [
+    {
+      "op": "terrain_slab",
+      "name": "valley",
+      "preset": "valley",
+      "bounds": [
+        -16,
+        16,
+        -13,
+        14
+      ],
+      "res": [
+        96,
+        96
+      ],
+      "river": {
+        "center_x": 1.4,
+        "amp": 1.35,
+        "freq": 0.24,
+        "width": 5.3,
+        "z": -0.035,
+        "ripple_frames": 96
+      },
+      "towpath": true,
+      "stones": 120,
+      "reeds": 360
+    },
+    {
+      "op": "foliage",
+      "name": "forest",
+      "preset": "twilight_forest",
+      "trees": [
+        [
+          -4.3,
+          -4.1,
+          2.4,
+          1.15
+        ],
+        [
+          -4.1,
+          0.1,
+          3.1,
+          1.35
+        ],
+        [
+          -5.5,
+          2.1,
+          3.6,
+          1.38
+        ],
+        [
+          -6.6,
+          4.1,
+          3.3,
+          1.46
+        ],
+        [
+          -5.3,
+          6.4,
+          3.4,
+          1.28
+        ],
+        [
+          4.4,
+          1.0,
+          2.4,
+          1.24
+        ],
+        [
+          5.0,
+          2.9,
+          3.2,
+          1.32
+        ],
+        [
+          -7.4,
+          -4.5,
+          2.5,
+          1.2
+        ],
+        [
+          5.6,
+          -3.5,
+          2.7,
+          1.2
+        ],
+        [
+          -6.9,
+          -1.8,
+          2.9,
+          1.22
+        ],
+        [
+          6.8,
+          -0.8,
+          3.0,
+          1.3
+        ],
+        [
+          7.2,
+          4.8,
+          3.2,
+          1.35
+        ],
+        [
+          -3.2,
+          7.2,
+          3.1,
+          1.28
+        ],
+        [
+          -8.0,
+          1.2,
+          3.1,
+          1.3
+        ]
+      ],
+      "terrain_preset": "valley",
+      "clear_boxes": [
+        [
+          -1.24,
+          2.75,
+          1.9,
+          1.7
+        ],
+        [
+          1.1776912831004922,
+          0.4,
+          3.2,
+          1.1
+        ]
+      ],
+      "detail": "high",
+      "seed": 4183
+    },
+    {
+      "op": "keyframe",
+      "targets": [
+        "uav_body",
+        "uav_canopy",
+        "uav_gimbal",
+        "uav_lens",
+        "uav_led_f",
+        "uav_led_b",
+        "uav_skid_l",
+        "uav_skid_r",
+        "uav_arm_1",
+        "uav_motor_1",
+        "uav_rotor_1",
+        "uav_arm_2",
+        "uav_motor_2",
+        "uav_rotor_2",
+        "uav_arm_3",
+        "uav_motor_3",
+        "uav_rotor_3",
+        "uav_arm_4",
+        "uav_motor_4",
+        "uav_rotor_4"
+      ],
+      "parent_empty": "uav",
+      "frames": 96,
+      "fps": 24,
+      "path": [
+        {
+          "t": 0.0,
+          "at": [
+            -3.6,
+            -2.6,
+            4.4
+          ],
+          "look": [
+            -0.8,
+            1.8,
+            3.8
+          ],
+          "bank": 6.0
+        },
+        {
+          "t": 1.4,
+          "at": [
+            -0.8,
+            0.2,
+            4.1
+          ],
+          "look": [
+            1.6,
+            1.8,
+            3.9
+          ],
+          "bank": -5.0
+        },
+        {
+          "t": 2.7,
+          "at": [
+            1.5,
+            1.7,
+            4.2
+          ],
+          "look": [
+            2.8,
+            0.6,
+            4.0
+          ],
+          "bank": 4.0
+        },
+        {
+          "t": 4.0,
+          "at": [
+            3.2,
+            0.4,
+            4.5
+          ],
+          "look": [
+            1.2,
+            -1.6,
+            4.2
+          ],
+          "bank": -2.0
+        }
+      ],
+      "spin": {
+        "ids": [
+          "uav_rotor_1",
+          "uav_rotor_2",
+          "uav_rotor_3",
+          "uav_rotor_4"
+        ],
+        "axis": "z",
+        "deg_per_sec": 1080
+      }
+    },
+    {
+      "op": "beam_sweep",
+      "name": "scan",
+      "mode": "lidar_pulses",
+      "frames": 96,
+      "fps": 24,
+      "emitter_id": "uav_lens",
+      "targets": [
+        [
+          -2.9,
+          0.35,
+          0.4
+        ],
+        [
+          -1.2,
+          2.7,
+          1.6
+        ],
+        [
+          1.4,
+          0.45,
+          0.5
+        ],
+        [
+          2.4,
+          1.2,
+          0.1
+        ],
+        [
+          3.6,
+          2.5,
+          1.0
+        ],
+        [
+          0.5,
+          -1.2,
+          0.1
+        ]
+      ],
+      "phases": [
+        [
+          0.25,
+          0.95
+        ],
+        [
+          0.85,
+          1.55
+        ],
+        [
+          1.45,
+          2.15
+        ],
+        [
+          2.05,
+          2.75
+        ],
+        [
+          2.65,
+          3.35
+        ],
+        [
+          3.15,
+          3.85
+        ]
+      ],
+      "colors": {
+        "out": "#ffe2a6",
+        "ret": "#72ecff",
+        "ring": "#86e0ff"
+      }
+    },
+    {
+      "op": "point_cloud",
+      "name": "valley_pc",
+      "frames": 96,
+      "fps": 24,
+      "bounds": [
+        -7.8,
+        7.6,
+        -6.5,
+        7.5
+      ],
+      "sources": [
+        {
+          "class": "ground",
+          "targets": [
+            "fx_terrain_valley",
+            "fx_path_valley"
+          ],
+          "color": "#d59b72",
+          "emission": 1.65,
+          "radius": 0.028,
+          "density_pitch": 0.42,
+          "max_points": 550
+        },
+        {
+          "class": "vegetation",
+          "targets": [
+            "fx_canopy_forest"
+          ],
+          "color": "#8fde9f",
+          "emission": 1.9,
+          "radius": 0.032,
+          "density_pitch": 0.36,
+          "max_points": 620
+        },
+        {
+          "class": "buildings",
+          "targets": [
+            "p_pump_"
+          ],
+          "color": "#a79cf8",
+          "emission": 2.2,
+          "radius": 0.028,
+          "density_pitch": 0.24,
+          "max_points": 220
+        },
+        {
+          "class": "water",
+          "targets": [
+            "fx_river_valley"
+          ],
+          "color": "#52d8ee",
+          "emission": 1.85,
+          "radius": 0.028,
+          "density_pitch": 0.4,
+          "max_points": 320,
+          "drop_prob": 0.22
+        }
+      ],
+      "noise": {
+        "count": 90,
+        "bounds": [
+          [
+            -3.5,
+            5.2
+          ],
+          [
+            -4.0,
+            5.5
+          ],
+          [
+            0.9,
+            3.2
+          ]
+        ],
+        "color": "#f8a1c7",
+        "emission": 2.6,
+        "radius": 0.032
+      },
+      "reveal": {
+        "mode": "sweep_x",
+        "start_s": 0.35,
+        "end_s": 3.25,
+        "batches": 18
+      }
+    }
+  ],
+  "scene": {
+    "world": {
+      "color": "#0d1626",
+      "strength": 0.28,
+      "mist": {
+        "density": 0.018,
+        "color": "#5e92c8",
+        "anisotropy": 0.48,
+        "center": [
+          1.0,
+          1.5,
+          0.7
+        ],
+        "size": [
+          18.0,
+          24.0,
+          1.6
+        ]
+      }
+    },
+    "lights": [
+      {
+        "kind": "area",
+        "at": [
+          -6.5,
+          8.2,
+          11.5
+        ],
+        "look": [
+          0,
+          0.8,
+          0.4
+        ],
+        "color": "#9ec8ff",
+        "power": 3600,
+        "size": 7.5
+      },
+      {
+        "kind": "area",
+        "at": [
+          2.8,
+          -7.2,
+          7.2
+        ],
+        "look": [
+          0,
+          1.0,
+          0.5
+        ],
+        "color": "#ffd29b",
+        "power": 1550,
+        "size": 5.2
+      },
+      {
+        "kind": "area",
+        "at": [
+          6.5,
+          5.5,
+          5.4
+        ],
+        "look": [
+          0,
+          1.0,
+          0.8
+        ],
+        "color": "#74d8ff",
+        "power": 1400,
+        "size": 4.4
+      },
+      {
+        "kind": "point",
+        "at": [
+          -1.76,
+          1.405,
+          1.555765352323084
+        ],
+        "color": "#ffa952",
+        "power": 180,
+        "size": 0.35
+      },
+      {
+        "kind": "point",
+        "at": [
+          0.0,
+          0.0,
+          4.4
+        ],
+        "color": "#7beaff",
+        "power": 90,
+        "size": 0.6
+      }
+    ],
+    "camera_track": [
+      {
+        "t": 0.0,
+        "at": [
+          -9.2,
+          -12.8,
+          6.6
+        ],
+        "look": [
+          -0.3,
+          1.2,
+          2.2
+        ],
+        "fov": 44,
+        "aperture": 0.02
+      },
+      {
+        "t": 1.6,
+        "at": [
+          -4.4,
+          -10.6,
+          6.2
+        ],
+        "look": [
+          0.2,
+          1.4,
+          2.4
+        ],
+        "fov": 43,
+        "aperture": 0.018
+      },
+      {
+        "t": 3.0,
+        "at": [
+          4.8,
+          -10.4,
+          6.8
+        ],
+        "look": [
+          0.4,
+          1.2,
+          2.2
+        ],
+        "fov": 43,
+        "aperture": 0.018
+      },
+      {
+        "t": 4.0,
+        "at": [
+          9.6,
+          -11.2,
+          8.4
+        ],
+        "look": [
+          0.1,
+          1.0,
+          2.0
+        ],
+        "fov": 44,
+        "aperture": 0.018
+      }
+    ],
+    "render": {
+      "engine": "cycles",
+      "look": "AgX - Medium High Contrast",
+      "exposure": 0.15,
+      "bloom": 0.52,
+      "adaptive_threshold": 0.04
+    }
+  }
+}

@@ -1,0 +1,109 @@
+[
+  {
+    "revision": 1,
+    "action": "init",
+    "file": "r001.glb",
+    "sha256": "a2619b4f913802e7b8412e19a0e6821d633a695be66118e9837c4bac0c2d89ae",
+    "height_m": 0.75,
+    "objects": 9,
+    "contacts_m": {
+      "monitor_top": 0.0,
+      "neck_base": 0.0,
+      "frame_neck": 0.0,
+      "screen_frame": 0.0,
+      "floor_leg0": 0.0,
+      "leg0_top": 0.0,
+      "floor_leg1": 0.0,
+      "leg1_top": 0.0,
+      "floor_leg2": 0.0,
+      "leg2_top": 0.0,
+      "floor_leg3": 0.0,
+      "leg3_top": 0.0
+    },
+    "changes": {}
+  },
+  {
+    "revision": 2,
+    "action": "resize",
+    "file": "r002.glb",
+    "sha256": "4da7a7e588639f09d531560cc48a6b5df76bc547e966c3974d71ec0e7a779c62",
+    "height_m": 0.85,
+    "objects": 9,
+    "contacts_m": {
+      "monitor_top": 0.0,
+      "neck_base": 0.0,
+      "frame_neck": 0.0,
+      "screen_frame": 0.0,
+      "floor_leg0": 0.0,
+      "leg0_top": 3.0222072622265728e-09,
+      "floor_leg1": 0.0,
+      "leg1_top": 3.0222072622265728e-09,
+      "floor_leg2": 0.0,
+      "leg2_top": 3.0222072622265728e-09,
+      "floor_leg3": 0.0,
+      "leg3_top": 3.0222072622265728e-09
+    },
+    "changes": {
+      "top": {
+        "z_translation_m": 0.1,
+        "z_scale_ratio": 1
+      },
+      "leg0": {
+        "z_translation_m": 0,
+        "z_scale_ratio": 1.1408450704225352
+      },
+      "leg1": {
+        "z_translation_m": 0,
+        "z_scale_ratio": 1.1408450704225352
+      },
+      "leg2": {
+        "z_translation_m": 0,
+        "z_scale_ratio": 1.1408450704225352
+      },
+      "leg3": {
+        "z_translation_m": 0,
+        "z_scale_ratio": 1.1408450704225352
+      },
+      "base": {
+        "z_translation_m": 0.1,
+        "z_scale_ratio": 1
+      },
+      "neck": {
+        "z_translation_m": 0.1,
+        "z_scale_ratio": 1
+      },
+      "frame": {
+        "z_translation_m": 0.1,
+        "z_scale_ratio": 1
+      },
+      "display": {
+        "z_translation_m": 0.1,
+        "z_scale_ratio": 1
+      }
+    }
+  },
+  {
+    "revision": 3,
+    "action": "rollback",
+    "file": "r003.glb",
+    "sha256": "a2619b4f913802e7b8412e19a0e6821d633a695be66118e9837c4bac0c2d89ae",
+    "height_m": 0.75,
+    "objects": 9,
+    "contacts_m": {
+      "monitor_top": 0.0,
+      "neck_base": 0.0,
+      "frame_neck": 0.0,
+      "screen_frame": 0.0,
+      "floor_leg0": 0.0,
+      "leg0_top": 0.0,
+      "floor_leg1": 0.0,
+      "leg1_top": 0.0,
+      "floor_leg2": 0.0,
+      "leg2_top": 0.0,
+      "floor_leg3": 0.0,
+      "leg3_top": 0.0
+    },
+    "changes": {},
+    "restored_from": 1
+  }
+]

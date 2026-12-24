@@ -1,0 +1,265 @@
+[
+  {
+    "revision": 1,
+    "file": "assembly-001.glb",
+    "sha256": "ff2243bb4f062dc710807d1657bbc346aa8d861c720e05ca68c40f9900a8d862",
+    "changed": [
+      "book",
+      "book_b",
+      "left",
+      "lower",
+      "right",
+      "upper",
+      "vessel"
+    ],
+    "contacts": {
+      "lower/floor": 0.0,
+      "left/lower": 0.0,
+      "right/lower": 0.0,
+      "upper/left": 0.0,
+      "upper/right": 0.0,
+      "book/upper": 0.0,
+      "book_b/book": 0.0,
+      "vessel/upper": 0.0
+    },
+    "pid": 236833,
+    "reused_geometry": false,
+    "spec": {
+      "params": {
+        "height": 0.64,
+        "width": 1.4
+      },
+      "objects": {
+        "lower": {
+          "size": [
+            "$width",
+            0.48,
+            0.07
+          ],
+          "color": "#2b5052"
+        },
+        "left": {
+          "on": [
+            "lower"
+          ],
+          "size": [
+            0.055,
+            0.46,
+            "$height"
+          ],
+          "xy": [
+            -0.64,
+            0
+          ],
+          "group": "sides"
+        },
+        "right": {
+          "on": [
+            "lower"
+          ],
+          "size": [
+            0.055,
+            0.46,
+            "$height"
+          ],
+          "xy": [
+            0.64,
+            0
+          ],
+          "group": "sides"
+        },
+        "upper": {
+          "on": [
+            "left",
+            "right"
+          ],
+          "size": [
+            "$width",
+            0.48,
+            0.06
+          ],
+          "color": "#2b5052"
+        },
+        "book": {
+          "size": [
+            0.35,
+            0.27,
+            0.055
+          ],
+          "xy": [
+            -0.31,
+            0
+          ],
+          "on": [
+            "upper"
+          ],
+          "color": "#c44c31",
+          "group": "decor"
+        },
+        "book_b": {
+          "size": [
+            0.31,
+            0.26,
+            0.046
+          ],
+          "on": [
+            "book"
+          ],
+          "color": "#e7b666",
+          "group": "decor"
+        },
+        "vessel": {
+          "shape": "cylinder",
+          "size": [
+            0.22,
+            0.22,
+            0.32
+          ],
+          "xy": [
+            0.38,
+            0
+          ],
+          "on": [
+            "upper"
+          ],
+          "color": "#a95435",
+          "group": "decor"
+        }
+      }
+    },
+    "action": "apply",
+    "actor": "CLI",
+    "memory": ""
+  },
+  {
+    "revision": 2,
+    "file": "assembly-002.glb",
+    "sha256": "336b9e3b5221fdd8104f65598062f78c73eddf5098cc8695421c9e7c408ed20c",
+    "changed": [
+      "book",
+      "book_b",
+      "left",
+      "right",
+      "upper",
+      "vessel"
+    ],
+    "contacts": {
+      "lower/floor": 0.0,
+      "left/lower": 0.0,
+      "right/lower": 0.0,
+      "upper/left": 0.0,
+      "upper/right": 0.0,
+      "book/upper": 0.0,
+      "book_b/book": 0.0,
+      "vessel/upper": -1.1102230246251565e-16
+    },
+    "pid": 236833,
+    "reused_geometry": false,
+    "spec": {
+      "params": {
+        "height": 0.84,
+        "width": 1.4
+      },
+      "objects": {
+        "lower": {
+          "size": [
+            "$width",
+            0.48,
+            0.07
+          ],
+          "color": "#2b5052"
+        },
+        "left": {
+          "on": [
+            "lower"
+          ],
+          "size": [
+            0.055,
+            0.46,
+            "$height"
+          ],
+          "xy": [
+            -0.64,
+            0
+          ],
+          "group": "sides"
+        },
+        "right": {
+          "on": [
+            "lower"
+          ],
+          "size": [
+            0.055,
+            0.46,
+            "$height"
+          ],
+          "xy": [
+            0.64,
+            0
+          ],
+          "group": "sides"
+        },
+        "upper": {
+          "on": [
+            "left",
+            "right"
+          ],
+          "size": [
+            "$width",
+            0.48,
+            0.06
+          ],
+          "color": "#2b5052"
+        },
+        "book": {
+          "size": [
+            0.35,
+            0.27,
+            0.055
+          ],
+          "xy": [
+            -0.31,
+            0
+          ],
+          "on": [
+            "upper"
+          ],
+          "color": "#c44c31",
+          "group": "decor"
+        },
+        "book_b": {
+          "size": [
+            0.31,
+            0.26,
+            0.046
+          ],
+          "on": [
+            "book"
+          ],
+          "color": "#e7b666",
+          "group": "decor"
+        },
+        "vessel": {
+          "shape": "cylinder",
+          "size": [
+            0.22,
+            0.22,
+            0.32
+          ],
+          "xy": [
+            0.38,
+            0
+          ],
+          "on": [
+            "upper"
+          ],
+          "color": "#a95435",
+          "group": "decor"
+        }
+      }
+    },
+    "action": "apply",
+    "actor": "CLI",
+    "memory": ""
+  }
+]

@@ -1,0 +1,10 @@
+{"mode":"solid","params":{"shoulder":-24,"elbow":84,"tilt":-86},"objects":{
+ "foot":{"shape":["cylinder",0.17,0.038],"at":[0,0,0.019],"ops":[{"op":"bevel","edges":"rim","width":0.005,"segments":3}],"color":"#243848"},
+ "hub":{"parent":"foot","at":[0,0,0.049],"shape":["cylinder",0.042,0.084],"ops":[{"op":"rot","xyz":[90,0,0]}],"color":"#bb7137","metallic":0.6},
+ "arm":{"parent":"hub","rotate":[0,"$shoulder",0],"shape":["box",0.04,0.045,0.43],"ops":[{"op":"move","xyz":[0,0,0.215]}],"color":"#233942"},
+ "joint":{"parent":"arm","at":[0,0,0.43],"rotate":[0,"$elbow",0],"shape":["cylinder",0.042,0.084],"ops":[{"op":"rot","xyz":[90,0,0]}],"color":"#bb7137","metallic":0.6},
+ "forearm":{"parent":"joint","shape":["box",0.036,0.044,0.39],"ops":[{"op":"move","xyz":[0,0,0.195]}],"color":"#233942"},
+ "head":{"parent":"forearm","at":[0,0,0.39],"rotate":[0,"$tilt",0],"shape":["sphere",0.038],"color":"#bb7137","metallic":0.5},
+ "shade":{"avoid":["forearm","arm"],"parent":"head","at":[0,0,-0.106],"shape":["cone",0.124,0.047,0.145],"ops":[{"op":"cut","shape":["cone",0.12,0.043,0.145],"at":[0,0,-0.006]}],"color":"#e78536"},
+ "bulb":{"parent":"shade","at":[0,0,-0.051],"shape":["sphere",0.048],"color":"#ffedbc"}
+}}

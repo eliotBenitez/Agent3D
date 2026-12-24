@@ -1,0 +1,230 @@
+[
+  {
+    "revision": 1,
+    "file": "assembly-001.glb",
+    "sha256": "2fcc4ea40e436a7cee6c40fafedd7e7bb4f4fe59b42c6f519311daab368e4796",
+    "changed": [
+      "flange"
+    ],
+    "pid": 236833,
+    "reused_geometry": false,
+    "geometry": {
+      "flange": {
+        "bounds": [
+          [
+            -0.1599999964237213,
+            -0.1599999964237213,
+            -0.012000000104308128
+          ],
+          [
+            0.1599999964237213,
+            0.1599999964237213,
+            0.03999999910593033
+          ]
+        ],
+        "origin": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "q": [
+          1.0,
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "volume": 0.001976526770845727,
+        "area": 0.20329505903787592,
+        "genus": 9,
+        "components": 1,
+        "faces": 3348,
+        "open": false,
+        "uv_layers": [],
+        "shape_keys": [],
+        "material": "m_flange",
+        "surface_hits": []
+      }
+    },
+    "spec": {
+      "mode": "solid",
+      "params": {
+        "radius": 0.16,
+        "bolt_circle": 0.12
+      },
+      "objects": {
+        "flange": {
+          "shape": [
+            "cylinder",
+            "$radius",
+            0.024
+          ],
+          "color": "#92aec1",
+          "metallic": 0.68,
+          "genus": 9,
+          "ops": [
+            {
+              "op": "bevel",
+              "edges": "rim",
+              "width": 0.002
+            },
+            {
+              "op": "add",
+              "shape": [
+                "cylinder",
+                0.084,
+                0.038
+              ],
+              "at": [
+                0,
+                0,
+                0.021
+              ]
+            },
+            {
+              "op": "cut",
+              "shape": [
+                "cylinder",
+                0.055,
+                0.15
+              ]
+            },
+            {
+              "op": "cut",
+              "shape": [
+                "cylinder",
+                0.011,
+                0.1
+              ],
+              "ring": [
+                8,
+                "$bolt_circle"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "action": "apply",
+    "actor": "CLI",
+    "memory": ""
+  },
+  {
+    "revision": 2,
+    "file": "assembly-002.glb",
+    "sha256": "e0ac1ca78273f7bb28d9047ba47034a2edc733f8f496964f06e4d4e730198c0b",
+    "changed": [
+      "flange"
+    ],
+    "pid": 236833,
+    "reused_geometry": false,
+    "geometry": {
+      "flange": {
+        "bounds": [
+          [
+            -0.1899999976158142,
+            -0.1899999976158142,
+            -0.012000000104308128
+          ],
+          [
+            0.1899999976158142,
+            0.1899999976158142,
+            0.03999999910593033
+          ]
+        ],
+        "origin": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "q": [
+          1.0,
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "volume": 0.00276618324114503,
+        "area": 0.27324315630131457,
+        "genus": 9,
+        "components": 1,
+        "faces": 3306,
+        "open": false,
+        "uv_layers": [],
+        "shape_keys": [],
+        "material": "m_flange",
+        "surface_hits": []
+      }
+    },
+    "spec": {
+      "mode": "solid",
+      "params": {
+        "radius": 0.19,
+        "bolt_circle": 0.144
+      },
+      "objects": {
+        "flange": {
+          "shape": [
+            "cylinder",
+            "$radius",
+            0.024
+          ],
+          "color": "#92aec1",
+          "metallic": 0.68,
+          "genus": 9,
+          "ops": [
+            {
+              "op": "bevel",
+              "edges": "rim",
+              "width": 0.002
+            },
+            {
+              "op": "add",
+              "shape": [
+                "cylinder",
+                0.084,
+                0.038
+              ],
+              "at": [
+                0,
+                0,
+                0.021
+              ]
+            },
+            {
+              "op": "cut",
+              "shape": [
+                "cylinder",
+                0.055,
+                0.15
+              ]
+            },
+            {
+              "op": "cut",
+              "shape": [
+                "cylinder",
+                0.011,
+                0.1
+              ],
+              "ring": [
+                8,
+                "$bolt_circle"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "action": "apply",
+    "actor": "CLI",
+    "memory": ""
+  }
+]

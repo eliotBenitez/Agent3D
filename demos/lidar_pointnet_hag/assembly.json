@@ -1,0 +1,487 @@
+[
+  {
+    "revision": 1,
+    "file": "assembly-001.glb",
+    "sha256": "ffb9ec00a695aa26136a41b0019dfa8b0d983bd9a4328862f30d482176103809",
+    "changed": [
+      "pin_fl",
+      "pin_fr",
+      "plinth_main"
+    ],
+    "pid": 236833,
+    "reused_geometry": false,
+    "animation": {
+      "animated": true,
+      "fps": 24,
+      "frames": 96,
+      "clips": [],
+      "rigs": []
+    },
+    "geometry": {
+      "plinth_main": {
+        "bounds": [
+          [
+            -3.200000047683716,
+            -2.549999952316284,
+            -1.059999942779541
+          ],
+          [
+            3.4000000953674316,
+            2.549999952316284,
+            -0.8199999928474426
+          ]
+        ],
+        "origin": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "q": [
+          1.0,
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "volume": 8.048828629341243,
+        "area": 71.86888744137383,
+        "genus": 0,
+        "components": 1,
+        "faces": 108,
+        "open": false,
+        "uv_layers": [],
+        "shape_keys": [],
+        "material": "m_plinth_main",
+        "surface_hits": [
+          "pin_fl",
+          "pin_fr"
+        ]
+      },
+      "pin_fl": {
+        "bounds": [
+          [
+            -3.009999990463257,
+            -2.359999895095825,
+            -0.8399999737739563
+          ],
+          [
+            -2.890000104904175,
+            -2.240000009536743,
+            -0.7200000286102295
+          ]
+        ],
+        "origin": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "q": [
+          1.0,
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "volume": 0.0013549881053209088,
+        "area": 0.06780388968219236,
+        "genus": 0,
+        "components": 1,
+        "faces": 252,
+        "open": false,
+        "uv_layers": [],
+        "shape_keys": [],
+        "material": "m_pin_fl",
+        "surface_hits": [
+          "plinth_main"
+        ]
+      },
+      "pin_fr": {
+        "bounds": [
+          [
+            3.0899999141693115,
+            -2.359999895095825,
+            -0.8399999737739563
+          ],
+          [
+            3.2100000381469727,
+            -2.240000009536743,
+            -0.7200000286102295
+          ]
+        ],
+        "origin": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "q": [
+          1.0,
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "volume": 0.001354988018558377,
+        "area": 0.06780388678911509,
+        "genus": 0,
+        "components": 1,
+        "faces": 252,
+        "open": false,
+        "uv_layers": [],
+        "shape_keys": [],
+        "material": "m_pin_fr",
+        "surface_hits": [
+          "plinth_main"
+        ]
+      }
+    },
+    "spec": {
+      "mode": "solid",
+      "params": {},
+      "objects": {
+        "plinth_main": {
+          "shape": [
+            "box",
+            6.6,
+            5.1,
+            0.24
+          ],
+          "at": [
+            0.1,
+            0.0,
+            -0.94
+          ],
+          "ops": [
+            {
+              "op": "bevel",
+              "width": 0.05,
+              "segments": 3,
+              "edges": "all"
+            }
+          ],
+          "material": {
+            "color": "#111524",
+            "metallic": 0.45,
+            "roughness": 0.42
+          }
+        },
+        "pin_fl": {
+          "shape": [
+            "cylinder",
+            0.06,
+            0.12
+          ],
+          "at": [
+            -2.95,
+            -2.3,
+            -0.78
+          ],
+          "material": {
+            "color": "#c9a34d",
+            "metallic": 0.94,
+            "roughness": 0.22
+          }
+        },
+        "pin_fr": {
+          "shape": [
+            "cylinder",
+            0.06,
+            0.12
+          ],
+          "at": [
+            3.15,
+            -2.3,
+            -0.78
+          ],
+          "material": {
+            "color": "#c9a34d",
+            "metallic": 0.94,
+            "roughness": 0.22
+          }
+        }
+      },
+      "blender_ops": [
+        {
+          "op": "terrain_slab",
+          "name": "ridge",
+          "preset": "ridge",
+          "bounds": [
+            -3.0,
+            3.2,
+            -2.25,
+            2.25
+          ],
+          "res": [
+            72,
+            48
+          ],
+          "strata": [
+            0.14,
+            0.36,
+            0.95
+          ],
+          "stones": 110,
+          "contours": 7,
+          "floor_z": -0.82
+        },
+        {
+          "op": "beam_sweep",
+          "name": "pn_rings",
+          "mode": "ring_contours",
+          "frames": 96,
+          "fps": 24,
+          "terrain_preset": "ridge",
+          "center": [
+            -0.55,
+            0.35
+          ],
+          "radii": [
+            {
+              "r": 0.72,
+              "t0": 0.4,
+              "t1": 1.4,
+              "color": "#bd9ef5"
+            },
+            {
+              "r": 1.36,
+              "t0": 1.2,
+              "t1": 2.3,
+              "color": "#808eff"
+            },
+            {
+              "r": 2.02,
+              "t0": 2.0,
+              "t1": 3.1,
+              "color": "#64dcff"
+            }
+          ],
+          "colors": {
+            "anchor": "#ffd565"
+          }
+        },
+        {
+          "op": "beam_sweep",
+          "name": "hag",
+          "mode": "hag_gauges",
+          "frames": 96,
+          "fps": 24,
+          "terrain_preset": "ridge",
+          "hag_xs": [
+            -1.85,
+            1.55
+          ],
+          "hag_y": -1.15,
+          "hag_z": 2.48,
+          "colors": {
+            "a": "#ffd565",
+            "b": "#a79cf8"
+          }
+        },
+        {
+          "op": "point_cloud",
+          "name": "pn_pc",
+          "frames": 96,
+          "fps": 24,
+          "bounds": [
+            -2.85,
+            3.05,
+            -2.05,
+            2.05
+          ],
+          "sources": [
+            {
+              "class": "local",
+              "targets": [
+                "fx_terrain_ridge"
+              ],
+              "color": "#d4a8ff",
+              "emission": 2.2,
+              "radius": 0.027999999999999997,
+              "density_pitch": 0.16,
+              "max_points": 380,
+              "ring_min": 0.08,
+              "ring_max": 0.74,
+              "center": [
+                -0.55,
+                0.35
+              ]
+            },
+            {
+              "class": "medium",
+              "targets": [
+                "fx_terrain_ridge"
+              ],
+              "color": "#829eff",
+              "emission": 1.85,
+              "radius": 0.024,
+              "density_pitch": 0.2,
+              "max_points": 420,
+              "ring_min": 0.74,
+              "ring_max": 1.38,
+              "center": [
+                -0.55,
+                0.35
+              ]
+            },
+            {
+              "class": "context",
+              "targets": [
+                "fx_terrain_ridge"
+              ],
+              "color": "#64d8f2",
+              "emission": 1.55,
+              "radius": 0.022,
+              "density_pitch": 0.28,
+              "max_points": 380,
+              "ring_min": 1.38,
+              "ring_max": 2.6,
+              "center": [
+                -0.55,
+                0.35
+              ]
+            }
+          ],
+          "reveal": {
+            "mode": "radial",
+            "center": [
+              -0.55,
+              0.35,
+              0.5
+            ],
+            "start_s": 0.35,
+            "end_s": 3.1,
+            "batches": 16
+          }
+        }
+      ],
+      "scene": {
+        "world": {
+          "color": "#0d1121",
+          "strength": 0.22
+        },
+        "ground": {
+          "color": "#0a0d19",
+          "roughness": 0.68
+        },
+        "lights": [
+          {
+            "kind": "area",
+            "at": [
+              -4.2,
+              -5.0,
+              8.2
+            ],
+            "look": [
+              0.2,
+              0.0,
+              0.8
+            ],
+            "color": "#ffe1bc",
+            "power": 2500,
+            "size": 6.5
+          },
+          {
+            "kind": "area",
+            "at": [
+              4.8,
+              3.8,
+              5.8
+            ],
+            "look": [
+              0.2,
+              0.0,
+              0.8
+            ],
+            "color": "#7bb4ff",
+            "power": 2200,
+            "size": 5.5
+          },
+          {
+            "kind": "area",
+            "at": [
+              0.4,
+              -4.5,
+              3.2
+            ],
+            "look": [
+              0.2,
+              0.0,
+              0.8
+            ],
+            "color": "#a8b2ff",
+            "power": 420,
+            "size": 4.5
+          }
+        ],
+        "camera_track": [
+          {
+            "t": 0.0,
+            "at": [
+              0.9,
+              -9.8,
+              5.7
+            ],
+            "look": [
+              0.1,
+              -0.05,
+              0.88
+            ],
+            "fov": 39,
+            "aperture": 0.016
+          },
+          {
+            "t": 2.0,
+            "at": [
+              -0.5,
+              -9.4,
+              6.0
+            ],
+            "look": [
+              0.05,
+              0.0,
+              0.92
+            ],
+            "fov": 38,
+            "aperture": 0.016
+          },
+          {
+            "t": 4.0,
+            "at": [
+              -1.8,
+              -9.1,
+              5.5
+            ],
+            "look": [
+              0.1,
+              -0.05,
+              0.9
+            ],
+            "fov": 39,
+            "aperture": 0.016
+          }
+        ],
+        "render": {
+          "engine": "cycles",
+          "look": "AgX - Medium High Contrast",
+          "exposure": 0.18,
+          "bloom": 0.48,
+          "adaptive_threshold": 0.04
+        }
+      }
+    },
+    "action": "apply",
+    "actor": "CLI",
+    "memory": ""
+  }
+]

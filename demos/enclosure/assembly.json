@@ -1,0 +1,308 @@
+[
+  {
+    "revision": 1,
+    "file": "assembly-001.glb",
+    "sha256": "35f50df351805718f2877bb6b2123a8afe46af605c56604f3568b7d0e95aaad6",
+    "changed": [
+      "case"
+    ],
+    "pid": 236833,
+    "reused_geometry": false,
+    "geometry": {
+      "case": {
+        "bounds": [
+          [
+            -0.15000000596046448,
+            -0.0949999988079071,
+            -0.03999999910593033
+          ],
+          [
+            0.15000000596046448,
+            0.0949999988079071,
+            0.03999999910593033
+          ]
+        ],
+        "origin": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "q": [
+          1.0,
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "volume": 0.0010706371836943507,
+        "area": 0.25949991958904006,
+        "genus": 15,
+        "components": 1,
+        "faces": 1450,
+        "open": false,
+        "uv_layers": [],
+        "shape_keys": [],
+        "material": "m_case",
+        "surface_hits": []
+      }
+    },
+    "spec": {
+      "mode": "solid",
+      "params": {
+        "slot": 0.006
+      },
+      "objects": {
+        "case": {
+          "shape": [
+            "box",
+            0.3,
+            0.19,
+            0.08
+          ],
+          "color": "#1d646c",
+          "genus": 15,
+          "ops": [
+            {
+              "op": "bevel",
+              "edges": "vertical",
+              "width": 0.016,
+              "segments": 6
+            },
+            {
+              "op": "cut",
+              "shape": [
+                "box",
+                0.28,
+                0.17,
+                0.08
+              ],
+              "at": [
+                0,
+                0,
+                -0.008
+              ]
+            },
+            {
+              "op": "cut",
+              "shape": [
+                "box",
+                "$slot",
+                0.08,
+                0.03
+              ],
+              "at": [
+                -0.07,
+                0,
+                0.04
+              ],
+              "line": [
+                11,
+                0.014,
+                0,
+                0
+              ]
+            },
+            {
+              "op": "cut",
+              "shape": [
+                "cylinder",
+                0.004,
+                0.04
+              ],
+              "at": [
+                -0.124,
+                -0.07,
+                0.04
+              ],
+              "line": [
+                2,
+                0.248,
+                0,
+                0
+              ]
+            },
+            {
+              "op": "cut",
+              "shape": [
+                "cylinder",
+                0.004,
+                0.04
+              ],
+              "at": [
+                -0.124,
+                0.07,
+                0.04
+              ],
+              "line": [
+                2,
+                0.248,
+                0,
+                0
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "action": "apply",
+    "actor": "CLI",
+    "memory": ""
+  },
+  {
+    "revision": 2,
+    "file": "assembly-002.glb",
+    "sha256": "05adeb79e56bf56d02bea7ee149d9bddb94638b76beb790f390d3ab8d3f7afe7",
+    "changed": [
+      "case"
+    ],
+    "pid": 236833,
+    "reused_geometry": false,
+    "geometry": {
+      "case": {
+        "bounds": [
+          [
+            -0.15000000596046448,
+            -0.0949999988079071,
+            -0.03999999910593033
+          ],
+          [
+            0.15000000596046448,
+            0.0949999988079071,
+            0.03999999910593033
+          ]
+        ],
+        "origin": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "q": [
+          1.0,
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "volume": 0.001049517186469701,
+        "area": 0.25474791863313617,
+        "genus": 15,
+        "components": 1,
+        "faces": 1450,
+        "open": false,
+        "uv_layers": [],
+        "shape_keys": [],
+        "material": "m_case",
+        "surface_hits": []
+      }
+    },
+    "spec": {
+      "mode": "solid",
+      "params": {
+        "slot": 0.009
+      },
+      "objects": {
+        "case": {
+          "shape": [
+            "box",
+            0.3,
+            0.19,
+            0.08
+          ],
+          "color": "#1d646c",
+          "genus": 15,
+          "ops": [
+            {
+              "op": "bevel",
+              "edges": "vertical",
+              "width": 0.016,
+              "segments": 6
+            },
+            {
+              "op": "cut",
+              "shape": [
+                "box",
+                0.28,
+                0.17,
+                0.08
+              ],
+              "at": [
+                0,
+                0,
+                -0.008
+              ]
+            },
+            {
+              "op": "cut",
+              "shape": [
+                "box",
+                "$slot",
+                0.08,
+                0.03
+              ],
+              "at": [
+                -0.07,
+                0,
+                0.04
+              ],
+              "line": [
+                11,
+                0.014,
+                0,
+                0
+              ]
+            },
+            {
+              "op": "cut",
+              "shape": [
+                "cylinder",
+                0.004,
+                0.04
+              ],
+              "at": [
+                -0.124,
+                -0.07,
+                0.04
+              ],
+              "line": [
+                2,
+                0.248,
+                0,
+                0
+              ]
+            },
+            {
+              "op": "cut",
+              "shape": [
+                "cylinder",
+                0.004,
+                0.04
+              ],
+              "at": [
+                -0.124,
+                0.07,
+                0.04
+              ],
+              "line": [
+                2,
+                0.248,
+                0,
+                0
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "action": "apply",
+    "actor": "CLI",
+    "memory": ""
+  }
+]

@@ -1,0 +1,77 @@
+{
+  "result": {
+    "streams": [
+      {
+        "codec_name": "h264",
+        "codec_type": "video",
+        "width": 720,
+        "height": 1280,
+        "pix_fmt": "yuvj420p",
+        "avg_frame_rate": "18/1",
+        "duration": "11.000000",
+        "nb_read_frames": "198"
+      }
+    ],
+    "format": {
+      "duration": "11.000000",
+      "size": "3695252"
+    }
+  },
+  "native_frame_motion": {
+    "shot1": {
+      "frames": 40,
+      "mean_luma_difference_6frames": [
+        10.11,
+        10.67,
+        9.7,
+        10.75,
+        17.68,
+        17.98
+      ]
+    },
+    "shot2": {
+      "frames": 40,
+      "mean_luma_difference_6frames": [
+        7.49,
+        12.29,
+        27.47,
+        18.93,
+        24.19,
+        11.18
+      ]
+    },
+    "shot3": {
+      "frames": 56,
+      "mean_luma_difference_6frames": [
+        15.91,
+        18.59,
+        12.32,
+        19.01,
+        19.49,
+        18.57,
+        18.59,
+        17.56,
+        12.2
+      ]
+    },
+    "shot4": {
+      "frames": 62,
+      "mean_luma_difference_6frames": [
+        21.15,
+        18.68,
+        9.75,
+        5.98,
+        11.22,
+        10.81,
+        1.93,
+        1.51,
+        1.78,
+        1.17
+      ]
+    }
+  },
+  "bytes": 3695252,
+  "sha256": "ee858c850152a59aecec101032303cc5f9859276127f3d7a31d650aa15dc7ccb",
+  "faststart": true,
+  "audio": "silent by design"
+}

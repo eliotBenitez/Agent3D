@@ -1,0 +1,55 @@
+{
+  "mode": "solid",
+  "params": {},
+  "animation": {
+    "fps": 24,
+    "frames": 48
+  },
+  "objects": {
+    "car": {
+      "shape": ["box", 0.24, 0.42, 0.12],
+      "ops": [{"op": "bevel", "edges": "all", "width": 0.02, "segments": 3}],
+      "animate": {
+        "follow": {
+          "path": [
+            [0.6, 0, 0.1],
+            [0, 0.6, 0.1],
+            [-0.6, 0, 0.1],
+            [0, -0.6, 0.1],
+            [0.6, 0, 0.1]
+          ],
+          "duration": 2.0,
+          "bank": 2.0
+        }
+      },
+      "color": "#d74838",
+      "metallic": 0.45
+    },
+    "ball": {
+      "shape": ["sphere", 0.12],
+      "at": [0, 0, 0.12],
+      "animate": {
+        "move": {
+          "keys": [
+            [0, [0, 0, 0]],
+            [1.0, [0, 0, 0.55], "out"],
+            [2.0, [0, 0, 0], "bounce"]
+          ],
+          "ease": "smooth",
+          "loop": true
+        }
+      },
+      "color": "#efc442",
+      "metallic": 0.2
+    },
+    "beacon": {
+      "shape": ["cone", 0.09, 0.03, 0.22],
+      "at": [0, 0, 0.95],
+      "animate": {
+        "rotate": {"spin": [0, 0, 180]}
+      },
+      "color": "#18a69b",
+      "metallic": 0.6
+    }
+  }
+}

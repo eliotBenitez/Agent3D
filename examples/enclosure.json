@@ -1,0 +1,8 @@
+{"mode":"solid","params":{"slot":0.006},"objects":{
+ "case":{"shape":["box",0.30,0.19,0.08],"color":"#1d646c","genus":15,"ops":[
+ {"op":"bevel","edges":"vertical","width":0.016,"segments":6},
+ {"op":"cut","shape":["box",0.28,0.17,0.08],"at":[0,0,-0.008]},
+ {"op":"cut","shape":["box","$slot",0.08,0.03],"at":[-0.07,0,0.04],"line":[11,0.014,0,0]},
+ {"op":"cut","shape":["cylinder",0.004,0.04],"at":[-0.124,-0.07,0.04],"line":[2,0.248,0,0]},
+ {"op":"cut","shape":["cylinder",0.004,0.04],"at":[-0.124,0.07,0.04],"line":[2,0.248,0,0]}
+ ]}}}

@@ -1,0 +1,77 @@
+import sys
+from pathlib import Path
+from typing import Literal
+
+from mcp.server import MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
+
+from agent3d.desk import execute
+from agent3d.assembly import Engine, execute_scene
+
+app = MCPServer("Agent3D")
+project = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else None
+
+
+@app.tool()
+def desk(
+    action: Literal["init", "resize", "status", "verify", "rollback"],
+    height: float | None = None,
+    expected: int | None = None,
+) -> dict:
+    """Manage a desk with a supported monitor. Height in metres. For resize and rollback pass expected=current revision."""
+    if action in ("resize", "rollback") and expected is None:
+        raise ToolError("Provide expected revision")
+    try:
+        return execute(project, action, height, expected)
+    except ValueError as exc:
+        raise ToolError(str(exc)) from exc
+
+
+worker = Engine()
+
+
+@app.tool()
+def assembly(
+    action: Literal[
+        "apply",
+        "set",
+        "patch",
+        "region",
+        "material",
+        "animate",
+        "blender_op",
+        "import_mesh",
+        "add_asset",
+        "generate_mesh",
+        "faces",
+        "diff",
+        "preview",
+        "render_video",
+        "render_photo",
+        "query",
+        "verify",
+        "rollback",
+    ],
+    data: dict | None = None,
+    expected: int | None = None,
+) -> dict:
+    """Edit a parametric or hybrid glTF assembly in metres using Python + Bob. mode=solid supports procedural shapes, curated studio assets (add_asset), mesh imports (glb/obj/stl via import_mesh with base64 content+filename), pluggable text-to-mesh generation (generate_mesh via offline procedural or MESH_GEN_URL gateway), and mesh-stage ops (uv_unwrap, edit: subdivide/smooth/bevel/decimate/remesh/solidify/extrude_region, sculpt: inflate/grab/smooth/flatten/pinch, shape_key, rigid_body, cloth via blender_op). Also supports material (PBR presets/shaders/lighting), region (local CSG), animate (keyframes/rigs/IK/jiggle), render_photo (PNG), render_video (GIF/MP4), diff (reference discrepancy), faces, preview, query, verify, rollback. Writes require expected revision (0 for new)."""
+    try:
+        return execute_scene(project, action, data, expected, worker, actor="MCP")
+    except (ValueError, RuntimeError, OSError) as exc:
+        raise ToolError(str(exc)) from exc
+
+
+def main():
+    global project
+    if len(sys.argv) < 2:
+        raise SystemExit("Usage: agent3d-mcp <project_dir>")
+    project = Path(sys.argv[1]).resolve()
+    try:
+        app.run()
+    finally:
+        worker.close()
+
+
+if __name__ == "__main__":
+    main()

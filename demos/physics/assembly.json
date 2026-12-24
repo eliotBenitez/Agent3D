@@ -1,0 +1,948 @@
+[
+  {
+    "revision": 1,
+    "file": "assembly-001.glb",
+    "sha256": "d5a5c2ab4eae85538b372572ba2401edc19238d113c9426d8650a787bbcb19d3",
+    "changed": [
+      "drape",
+      "drop_box",
+      "floor",
+      "pedestal",
+      "sculpt_orb"
+    ],
+    "pid": 236833,
+    "reused_geometry": false,
+    "animation": {
+      "animated": true,
+      "fps": 24,
+      "frames": 48,
+      "clips": [],
+      "rigs": []
+    },
+    "geometry": {
+      "floor": {
+        "bounds": [
+          [
+            -0.7250000238418579,
+            -0.44999998807907104,
+            -0.05999999865889549
+          ],
+          [
+            0.7250000238418579,
+            0.44999998807907104,
+            -6.705522803684971e-10
+          ]
+        ],
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "q": [
+          1.0,
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "volume": 0.07829999787546682,
+        "area": 2.8920000100955345,
+        "genus": 0,
+        "components": 1,
+        "faces": 12,
+        "open": false,
+        "uv_layers": [],
+        "shape_keys": [],
+        "material": "m_floor",
+        "surface_hits": []
+      },
+      "drop_box": {
+        "bounds": [
+          [
+            -0.12059593945741653,
+            -0.1558652028441429,
+            0.5695710408687592
+          ],
+          [
+            0.12059593945741653,
+            0.05586520284414292,
+            0.7904289591312409
+          ]
+        ],
+        "origin": [
+          0.0,
+          -0.049999999999999996,
+          0.68
+        ],
+        "q": [
+          1.0,
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "volume": 0.004030919424201961,
+        "area": 0.14333673522049115,
+        "genus": 0,
+        "components": 1,
+        "faces": 108,
+        "open": false,
+        "uv_layers": [],
+        "shape_keys": [],
+        "material": "m_drop_box",
+        "surface_hits": []
+      },
+      "pedestal": {
+        "bounds": [
+          [
+            0.2199999988079071,
+            -0.1599999964237213,
+            3.5762786065873797e-09
+          ],
+          [
+            0.5400000214576721,
+            0.1599999964237213,
+            0.3199999928474426
+          ]
+        ],
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "q": [
+          1.0,
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "volume": 0.017088495179617143,
+        "area": 0.32105353994972885,
+        "genus": 0,
+        "components": 1,
+        "faces": 3968,
+        "open": false,
+        "uv_layers": [],
+        "shape_keys": [],
+        "material": "m_pedestal",
+        "surface_hits": []
+      },
+      "drape": {
+        "bounds": [
+          [
+            0.10000000149011612,
+            -0.2800000011920929,
+            0.4359999895095825
+          ],
+          [
+            0.6600000262260437,
+            0.2800000011920929,
+            0.4440000057220459
+          ]
+        ],
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "q": [
+          1.0,
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "volume": 0.0025088052057268685,
+        "area": 0.6451200671243676,
+        "genus": 0,
+        "components": 1,
+        "faces": 192,
+        "open": false,
+        "uv_layers": [],
+        "shape_keys": [
+          "cloth_8",
+          "cloth_15",
+          "cloth_22",
+          "cloth_29",
+          "cloth_36"
+        ],
+        "material": "m_drape",
+        "surface_hits": []
+      },
+      "sculpt_orb": {
+        "bounds": [
+          [
+            -0.5598845481872559,
+            -0.1853545755147934,
+            8.667748625157401e-05
+          ],
+          [
+            -0.2401154339313507,
+            0.15988457202911377,
+            0.3199133276939392
+          ]
+        ],
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "q": [
+          1.0,
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "volume": 0.01797370224631795,
+        "area": 0.3340529289858654,
+        "genus": 0,
+        "components": 1,
+        "faces": 15872,
+        "open": false,
+        "uv_layers": [
+          "UVMap"
+        ],
+        "shape_keys": [
+          "Expand",
+          "Peak"
+        ],
+        "material": "m_sculpt_orb",
+        "surface_hits": []
+      }
+    },
+    "spec": {
+      "mode": "solid",
+      "params": {},
+      "scene": {
+        "world": {
+          "top": "#242e3b",
+          "horizon": "#4b5a6e",
+          "bottom": "#191d24",
+          "strength": 0.85
+        },
+        "lights": [
+          {
+            "kind": "area",
+            "at": [
+              -1.8,
+              -2.0,
+              2.5
+            ],
+            "look": [
+              0,
+              0,
+              0.25
+            ],
+            "power": 260,
+            "size": 1.3,
+            "color": "#fff5e4"
+          },
+          {
+            "kind": "area",
+            "at": [
+              2.0,
+              1.4,
+              1.6
+            ],
+            "look": [
+              0,
+              0,
+              0.25
+            ],
+            "power": 130,
+            "size": 1.0,
+            "color": "#c9e6ff"
+          }
+        ],
+        "camera": {
+          "at": [
+            1.45,
+            -1.9,
+            1.05
+          ],
+          "look": [
+            0,
+            0,
+            0.24
+          ],
+          "fov": 36
+        },
+        "render": {
+          "photo": false,
+          "tonemap": "aces",
+          "spp": 24
+        }
+      },
+      "objects": {
+        "floor": {
+          "shape": [
+            "box",
+            1.45,
+            0.9,
+            0.06
+          ],
+          "at": [
+            0,
+            0,
+            -0.03
+          ],
+          "material": {
+            "preset": "walnut"
+          }
+        },
+        "drop_box": {
+          "shape": [
+            "box",
+            0.16,
+            0.16,
+            0.16
+          ],
+          "at": [
+            0.0,
+            -0.05,
+            0.68
+          ],
+          "rotate": [
+            12,
+            18,
+            25
+          ],
+          "ops": [
+            {
+              "op": "bevel",
+              "edges": "all",
+              "width": 0.012,
+              "segments": 3
+            }
+          ],
+          "material": {
+            "preset": "copper"
+          }
+        },
+        "pedestal": {
+          "shape": [
+            "sphere",
+            0.16
+          ],
+          "at": [
+            0.38,
+            0.0,
+            0.16
+          ],
+          "material": {
+            "preset": "brass"
+          }
+        },
+        "drape": {
+          "shape": [
+            "box",
+            0.56,
+            0.56,
+            0.008
+          ],
+          "at": [
+            0.38,
+            0.0,
+            0.44
+          ],
+          "material": {
+            "preset": "fabric",
+            "color": "#5b89c4"
+          }
+        },
+        "sculpt_orb": {
+          "shape": [
+            "sphere",
+            0.16
+          ],
+          "at": [
+            -0.4,
+            0.0,
+            0.16
+          ],
+          "material": {
+            "preset": "clay"
+          }
+        }
+      },
+      "blender_ops": [
+        {
+          "op": "edit",
+          "id": "sculpt_orb",
+          "kind": "subdivide",
+          "cuts": 1,
+          "smoothness": 0.5
+        },
+        {
+          "op": "uv_unwrap",
+          "id": "sculpt_orb",
+          "method": "smart"
+        },
+        {
+          "op": "sculpt",
+          "id": "sculpt_orb",
+          "brush": "inflate",
+          "at": [
+            -0.4,
+            -0.14,
+            0.24
+          ],
+          "radius": 0.14,
+          "strength": 0.55
+        },
+        {
+          "op": "shape_key",
+          "id": "sculpt_orb",
+          "name": "Expand",
+          "kind": "inflate",
+          "strength": 0.45,
+          "value": 0.0
+        },
+        {
+          "op": "shape_key",
+          "id": "sculpt_orb",
+          "name": "Peak",
+          "kind": "grab",
+          "at": [
+            -0.4,
+            0.0,
+            0.32
+          ],
+          "radius": 0.16,
+          "delta": [
+            0,
+            0,
+            0.14
+          ],
+          "value": 0.0
+        },
+        {
+          "op": "rigid_body",
+          "active": [
+            {
+              "id": "drop_box",
+              "mass": 1.2,
+              "restitution": 0.55,
+              "friction": 0.45
+            }
+          ],
+          "passive": [
+            "floor"
+          ],
+          "frames": 48,
+          "fps": 24
+        },
+        {
+          "op": "cloth",
+          "id": "drape",
+          "colliders": [
+            "pedestal",
+            "floor"
+          ],
+          "frames": 36,
+          "fps": 24,
+          "subdivide": 6,
+          "mode": "animate",
+          "samples": 6,
+          "mass": 0.3,
+          "stiffness": 15.0
+        }
+      ]
+    },
+    "action": "apply",
+    "actor": "CLI",
+    "memory": ""
+  },
+  {
+    "revision": 2,
+    "file": "assembly-002.glb",
+    "sha256": "10bbb03805c2a8f9611068238736c42a3872b18c63bd0feb4e4724dd4ab3029b",
+    "changed": [],
+    "pid": 287164,
+    "reused_geometry": false,
+    "animation": {
+      "animated": true,
+      "fps": 24,
+      "frames": 48,
+      "clips": [],
+      "rigs": []
+    },
+    "geometry": {
+      "floor": {
+        "bounds": [
+          [
+            -0.7250000238418579,
+            -0.44999998807907104,
+            -0.059999999329447745
+          ],
+          [
+            0.7250000238418579,
+            0.44999998807907104,
+            -6.705522526129215e-10
+          ]
+        ],
+        "origin": [
+          0.0,
+          -0.0,
+          -0.03
+        ],
+        "q": [
+          1.0,
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "volume": 0.07829999875053754,
+        "area": 2.892000013247129,
+        "genus": 0,
+        "components": 1,
+        "faces": 12,
+        "open": false,
+        "uv_layers": [],
+        "shape_keys": [],
+        "material": "m_floor",
+        "surface_hits": []
+      },
+      "drop_box": {
+        "bounds": [
+          [
+            -0.12059593702823902,
+            -0.15586520022631595,
+            0.5695710373737773
+          ],
+          [
+            0.12059593702823902,
+            0.055865200226315956,
+            0.7904289626262228
+          ]
+        ],
+        "origin": [
+          0.0,
+          -0.05,
+          0.68
+        ],
+        "q": [
+          0.9625329663937926,
+          0.06712117341263657,
+          0.1742352527232442,
+          0.19663955195571436
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          0.9999999999999999
+        ],
+        "volume": 0.0040309194182312665,
+        "area": 0.14333673485276488,
+        "genus": 0,
+        "components": 1,
+        "faces": 108,
+        "open": false,
+        "uv_layers": [],
+        "shape_keys": [],
+        "material": "m_drop_box",
+        "surface_hits": []
+      },
+      "pedestal": {
+        "bounds": [
+          [
+            0.2200000035762787,
+            -0.1599999964237213,
+            3.5762786898541066e-09
+          ],
+          [
+            0.5399999964237213,
+            0.1599999964237213,
+            0.31999999642372134
+          ]
+        ],
+        "origin": [
+          0.38,
+          0.0,
+          0.16
+        ],
+        "q": [
+          1.0,
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "volume": 0.01708849472876141,
+        "area": 0.3210535342941038,
+        "genus": 0,
+        "components": 1,
+        "faces": 3968,
+        "open": false,
+        "uv_layers": [],
+        "shape_keys": [],
+        "material": "m_pedestal",
+        "surface_hits": []
+      },
+      "drape": {
+        "bounds": [
+          [
+            0.09999999880790711,
+            -0.2800000011920929,
+            0.4359999998100102
+          ],
+          [
+            0.6600000011920929,
+            0.2800000011920929,
+            0.4440000001899898
+          ]
+        ],
+        "origin": [
+          0.38,
+          0.0,
+          0.44
+        ],
+        "q": [
+          1.0,
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "volume": 0.0025088001405238654,
+        "area": 0.6451200062680229,
+        "genus": 0,
+        "components": 1,
+        "faces": 192,
+        "open": false,
+        "uv_layers": [],
+        "shape_keys": [
+          "cloth_8",
+          "cloth_15",
+          "cloth_22",
+          "cloth_29",
+          "cloth_36"
+        ],
+        "material": "m_drape",
+        "surface_hits": []
+      },
+      "sculpt_orb": {
+        "bounds": [
+          [
+            -0.5598845720291138,
+            -0.1853545755147934,
+            8.668363094330167e-05
+          ],
+          [
+            -0.24011542797088625,
+            0.15988457202911377,
+            0.31991331636905673
+          ]
+        ],
+        "origin": [
+          -0.4,
+          0.0,
+          0.16
+        ],
+        "q": [
+          1.0,
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "volume": 0.01797370227931169,
+        "area": 0.33405292929465025,
+        "genus": 0,
+        "components": 1,
+        "faces": 15872,
+        "open": false,
+        "uv_layers": [
+          "UVMap"
+        ],
+        "shape_keys": [
+          "Expand",
+          "Peak"
+        ],
+        "material": "m_sculpt_orb",
+        "surface_hits": []
+      }
+    },
+    "spec": {
+      "mode": "solid",
+      "params": {},
+      "scene": {
+        "world": {
+          "top": "#242e3b",
+          "horizon": "#4b5a6e",
+          "bottom": "#191d24",
+          "strength": 0.85
+        },
+        "lights": [
+          {
+            "kind": "area",
+            "at": [
+              -1.8,
+              -2.0,
+              2.5
+            ],
+            "look": [
+              0,
+              0,
+              0.25
+            ],
+            "power": 260,
+            "size": 1.3,
+            "color": "#fff5e4"
+          },
+          {
+            "kind": "area",
+            "at": [
+              2.0,
+              1.4,
+              1.6
+            ],
+            "look": [
+              0,
+              0,
+              0.25
+            ],
+            "power": 130,
+            "size": 1.0,
+            "color": "#c9e6ff"
+          }
+        ],
+        "camera": {
+          "at": [
+            1.45,
+            -1.9,
+            1.05
+          ],
+          "look": [
+            0,
+            0,
+            0.24
+          ],
+          "fov": 36
+        },
+        "render": {
+          "photo": false,
+          "tonemap": "aces",
+          "spp": 24
+        }
+      },
+      "objects": {
+        "floor": {
+          "shape": [
+            "box",
+            1.45,
+            0.9,
+            0.06
+          ],
+          "at": [
+            0,
+            0,
+            -0.03
+          ],
+          "material": {
+            "preset": "walnut"
+          }
+        },
+        "drop_box": {
+          "shape": [
+            "box",
+            0.16,
+            0.16,
+            0.16
+          ],
+          "at": [
+            0.0,
+            -0.05,
+            0.68
+          ],
+          "rotate": [
+            12,
+            18,
+            25
+          ],
+          "ops": [
+            {
+              "op": "bevel",
+              "edges": "all",
+              "width": 0.012,
+              "segments": 3
+            }
+          ],
+          "material": {
+            "preset": "copper"
+          }
+        },
+        "pedestal": {
+          "shape": [
+            "sphere",
+            0.16
+          ],
+          "at": [
+            0.38,
+            0.0,
+            0.16
+          ],
+          "material": {
+            "preset": "brass"
+          }
+        },
+        "drape": {
+          "shape": [
+            "box",
+            0.56,
+            0.56,
+            0.008
+          ],
+          "at": [
+            0.38,
+            0.0,
+            0.44
+          ],
+          "material": {
+            "preset": "fabric",
+            "color": "#5b89c4"
+          }
+        },
+        "sculpt_orb": {
+          "shape": [
+            "sphere",
+            0.16
+          ],
+          "at": [
+            -0.4,
+            0.0,
+            0.16
+          ],
+          "material": {
+            "preset": "clay"
+          }
+        }
+      },
+      "blender_ops": [
+        {
+          "op": "edit",
+          "id": "sculpt_orb",
+          "kind": "subdivide",
+          "cuts": 1,
+          "smoothness": 0.5
+        },
+        {
+          "op": "uv_unwrap",
+          "id": "sculpt_orb",
+          "method": "smart"
+        },
+        {
+          "op": "sculpt",
+          "id": "sculpt_orb",
+          "brush": "inflate",
+          "at": [
+            -0.4,
+            -0.14,
+            0.24
+          ],
+          "radius": 0.14,
+          "strength": 0.55
+        },
+        {
+          "op": "shape_key",
+          "id": "sculpt_orb",
+          "name": "Expand",
+          "kind": "inflate",
+          "strength": 0.45,
+          "value": 0.0
+        },
+        {
+          "op": "shape_key",
+          "id": "sculpt_orb",
+          "name": "Peak",
+          "kind": "grab",
+          "at": [
+            -0.4,
+            0.0,
+            0.32
+          ],
+          "radius": 0.16,
+          "delta": [
+            0,
+            0,
+            0.14
+          ],
+          "value": 0.0
+        },
+        {
+          "op": "rigid_body",
+          "active": [
+            {
+              "id": "drop_box",
+              "mass": 1.2,
+              "restitution": 0.55,
+              "friction": 0.45
+            }
+          ],
+          "passive": [
+            "floor"
+          ],
+          "frames": 48,
+          "fps": 24
+        },
+        {
+          "op": "cloth",
+          "id": "drape",
+          "colliders": [
+            "pedestal",
+            "floor"
+          ],
+          "frames": 36,
+          "fps": 24,
+          "subdivide": 6,
+          "mode": "animate",
+          "samples": 6,
+          "mass": 0.3,
+          "stiffness": 15.0
+        }
+      ]
+    },
+    "action": "apply",
+    "actor": "CLI",
+    "memory": ""
+  }
+]
