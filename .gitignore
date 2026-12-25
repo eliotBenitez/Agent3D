@@ -8,3 +8,7 @@ projects/
 tests.log
 v0*.png
 v10.png
+demos/*/.lock
+demos/lodge/*.glb
+demos/lodge/assets/
+renders/*.mp4

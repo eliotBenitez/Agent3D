@@ -4,9 +4,11 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "agent3d"
-version = "2.0.0"
+version = "2.1.0"
 description = "Transactional, verified parametric 3D studio and MCP engine powered by Python and Bob."
 readme = "README.md"
+license = "GPL-3.0-or-later"
+keywords = ["3d", "cad", "gltf", "mcp", "path-tracing", "robotics", "ai-agents"]
 requires-python = ">=3.12"
 dependencies = [
     "mcp==2.4.1",
@@ -14,6 +16,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+contacts = ["mujoco==3.3.7", "numpy==2.5.5"]
 dev = [
     "playwright==1.66.1",
 ]
@@ -26,3 +29,6 @@ agent3d-desk = "agent3d.desk:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+agent3d = ["native_photo.cpp"]
