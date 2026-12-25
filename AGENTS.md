@@ -9,6 +9,7 @@ Agent3D Studio runs on Python and the Bob renderer with a clean `src/` layout:
 - `examples/` — JSON specifications for scenes and tests.
 - `tests/` — `unittest` modules (`test_*.py`), Playwright E2E scripts (`studio_test.py`, `v*_ui_test.py`), and LLM/VLM benchmark harness (`benchmark_llm.py`).
 - `web/` — browser frontend assets and third-party libraries (`web/vendor/`).
+- `docs/` — detailed agent documentation starting at [docs/README.md](docs/README.md) (MCP/Code Mode/SDK/CLI/HTTP, `mode=solid` scene spec, PBR materials & `agent3d` CPU path tracer, animation/physics, verification & troubleshooting).
 
 ## Setup & Local Development
 
@@ -16,12 +17,16 @@ Run commands from the repository root on Linux with Python 3.12 or newer.
 
 - `uv venv --python 3.12 .venv` creates the virtual environment.
 - `uv pip install -r requirements-dev.txt` installs pinned dependencies.
+- `uv pip install -e '.[contacts]'` installs optional MuJoCo/NumPy dependencies for live robot factory physics.
 - `./start.sh` starts Studio at http://127.0.0.1:8796/ and opens a browser.
   Use `./start.sh --no-browser` to skip opening the window.
 
 Studio serves the frontend directly. Use a WebGL 2 browser. If the Bob
 executable is missing from `.runtime/bob/dist/bob-linux-x86_64`, set
-`BOB` to its path. MP4 export requires `ffmpeg`.
+`BOB` to its path. MP4 export requires `ffmpeg`. Optional native photo rendering
+(`render.engine = "agent3d"`) compiles `src/agent3d/native_photo.cpp` on demand
+into `$XDG_CACHE_HOME/agent3d` (or `~/.cache/agent3d`) and requires `g++` with
+OpenMP, `glm`, `embree4`, and `OpenImageDenoise 2`.
 
 ## Coding Style & Naming Conventions
 
@@ -40,6 +45,7 @@ and write temporary screenshots into `tempfile.TemporaryDirectory()`.
 - `.venv/bin/python -m unittest discover -s tests -p "test_*.py" -v` runs all unit tests.
 - `.venv/bin/python tests/studio_test.py` runs the main Playwright Studio check.
 - `.venv/bin/python tests/v07_ui_test.py` through `tests/v10_ui_test.py` run versioned UI checks.
+- `.venv/bin/python tests/factory_live_ui_test.py` and `.venv/bin/python tests/lodge_ui_test.py` run the live factory physics and lakeside lodge UI checks.
 - `.venv/bin/python tests/benchmark_llm.py --provider local` and `--provider mock` run the benchmark harness.
 
 ## Commits & Pull Requests

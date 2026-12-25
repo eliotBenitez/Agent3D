@@ -1,0 +1,80 @@
+# Animation, Rigging, Video & Physics
+
+Reference matching `src/agent3d/animate.py`, `src/agent3d/hybrid.py`, and `src/agent3d/factory_live.py`.
+
+## 1. Global `animation` Block
+
+Allowed fields:
+- `fps`: int `1..60` (default `24`).
+- `frames`: int `2..480` (default `48`).
+- `shutter`: `0..1` (motion blur).
+- `clips`: `1..12` clip entries — string name or `{name, duration (0.1..30), loop (bool)}`.
+- `camera`: `{at, look, fov?}` (static value or keyframe track; `fov`: `10..120`).
+
+## 2. Per-Object Animation (`objects.<id>.animate`)
+
+Allowed keys: `move`, `rotate`, `scale`, `follow`.
+
+### Keyframe Tracks
+```json
+{
+  "keys": [[0.0, [0, 0, 0]], [1.0, [0, 0, 0.4], "bounce"], [2.0, [0, 0, 0]]],
+  "ease": "smooth",
+  "loop": true
+}
+```
+- `ease`: `smooth`, `linear`, `hold`, `in`, `out`, `bounce`, `spring`.
+- `loop`: `false`, `true`, `"pingpong"`.
+- Keyframe count: `2..64` (up to `481` when `ease == "linear"` for sampled trajectories).
+- `rotate` also accepts constant spin: `{"spin": [rx, ry, rz]}`.
+
+### Path Following (`follow`)
+`{"path": [[x,y,z], ...], "duration": 2.0, "bank": 0.0, "offset": 0.0}` (`path`: `2..64` points, `duration`: `0.1..120`).
+
+## 3. Procedural Rigs (`rigs` and `objects.<id>.rig`)
+
+Up to 8 rigs may be defined in `rigs`. Each rig specifies **either** `preset` **or** custom `bones` (not both):
+
+- `preset`: `biped`, `bird`, `quadruped`.
+  - Optional: `size` (`0.1..20`), `joints` (override joint positions), `root` (bool), `names` (`humanoid`, `mixamo`, `unreal`), `add` (up to 16 extra bones `{name, head, tail, parent, role?: "socket"}`).
+- `bones`: `1..64` entries `{name, head, tail, parent}` (`head`/`parent` may be `0` for root).
+- Object binding: `"rig": "hero_rig"` or `"rig": {"id": "hero_rig", "bones": "head" | ["arm_l", "arm_r"]}`.
+
+### Pose (`pose`)
+- `cycle`: `walk`, `run`, `idle`, `jump`, `turn`, `wave`, `attack`, `flap`, `glide` (or `"$clip"` to match the active clip name).
+- `style` (`0.1..3.0`), `stride` (`0.05..5.0`), `travel` (bool), `path` (`2..64` points), `move`, `bones` (scalars, 3-vectors, or keyframe tracks).
+- `reach` (IK, up to 16 targets): `{"bone": "...", "at": [x,y,z] | track, "bend"?: [x,y,z], "turn"?: ...}`.
+- `jiggle` (secondary spring physics): `{"bones": [...], "stiffness": 0.1..50, "damping": 0..5, "gravity": ..., "wind": [x,y,z], "loop": ..., "bend": 1..180, "slide": bool}`.
+- `clips`: up to 12 named nested poses keyed by clip name.
+
+Update animations or rigs via `assembly("animate", data={...}, expected=rev)` or `scene.animate(data)`.
+
+## 4. Video Export (`render_video`)
+
+```python
+scene.render_video(fmt="mp4", frames=24, size="480x360", clip="walk")
+```
+- Formats: `"gif"` and `"mp4"` (MP4 requires `ffmpeg` on `PATH`).
+- Written to `<project>/anim-NNN.<fmt>`.
+- For hybrid scenes (`imports`/`blender_ops`), frame count is capped at 24 per `render_video` call.
+- The native `agent3d` engine renders static stills only (`render_photo`); Bob renders video/animation.
+
+## 5. Hybrid Physics (`blender_ops`)
+
+- **`rigid_body`**: bakes rigid-body trajectories (`active`: 1..32, `passive`: list of IDs, `frames`: `10..240`, `fps`: `1..60`, `gravity`: `-50..50`, collision shapes: `CONVEX_HULL`, `MESH`, `BOX`, `SPHERE`).
+- **`cloth`**: bakes cloth motion (`id`, `colliders`, `frames`: `10..120`, `pin`: `none`/`corners`/`top`, `mode`: `animate`/`drape`, `subdivide`: `0..24`, `samples`: `4..16`, `thickness`, `mass`, `stiffness`).
+
+## 6. Live Robot Factory Physics (MuJoCo, Optional)
+
+Install optional dependencies:
+
+```bash
+uv pip install -e '.[contacts]'
+```
+
+- Uses `demos/factory` (requires a revision containing `line_pallet` and clip `contacts`).
+- Managed through Studio HTTP API `POST /api/<project>/edit` with `"action": "factory_live"` (private sessions, max 8 concurrent, zero writes to the project):
+  - `{"op": "start"}` → returns `token`, `poses`, `drives`, `hz`, `total`, `mechanisms`, `parts`.
+  - `{"op": "advance", "token": "...", "steps": 1..96, "grip": ..., "traction": ..., "gravity": ..., "drag": 0, "impulse": 0}` → returns updated `poses`, `forces`, `drives`, `stall`, `events`, `fell`, `penetration`, and `passed` when finished/stalled.
+  - `{"op": "reset", "token": "...", "obstacle": ...}` — resets the simulation with an optional obstacle.
+  - `{"op": "stop", "token": "..."}` — releases the session.
