@@ -13,6 +13,11 @@
 #include <stdexcept>
 #include <vector>
 
+#ifdef _WIN32
+#include <fcntl.h>
+#include <io.h>
+#endif
+
 using namespace glm;
 using std::vector;
 constexpr float PI = pi<float>();
@@ -1334,6 +1339,10 @@ vec3 film(vec3 x, const RenderCfg &cfg) {
 }
 
 int main(int argc, char **argv) try {
+#ifdef _WIN32
+    _setmode(_fileno(stdin), _O_BINARY);
+    _setmode(_fileno(stdout), _O_BINARY);
+#endif
     if (argc != 4)
         return 1;
     std::ios::sync_with_stdio(false);

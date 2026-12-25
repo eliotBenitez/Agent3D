@@ -13,6 +13,7 @@ from pathlib import Path
 
 from agent3d.desk import WORK, require
 from agent3d.bob_common import FX_OPS
+from agent3d.platform_utils import resolve_bob
 from agent3d.glb_tools import (
     _compute_vertex_normals,
     _cross,
@@ -105,6 +106,7 @@ class _MeshObj:
         self.rotation = (1.0, 0.0, 0.0, 0.0)  # w, x, y, z in Z-up
         self.anim_t = []
         self.anim_r = []
+        self.skin_data = None
         self.update_open()
 
     def update_open(self):
@@ -357,12 +359,12 @@ def run_mesh_stage(root, doc, base_glb, out_glb):
     fx_ops = [op for op in ops if op.get("op") in FX_OPS]
     mesh_ops = [op for op in ops if op.get("op") not in FX_OPS]
 
-    if fx_ops and not (doc.get("imports") or {}) and not mesh_ops:
+    if fx_ops and not (doc.get("imports") or {}) and not (doc.get("geo_nodes") or {}) and not mesh_ops:
         from agent3d.bob_fx import compile_bob_fx
         from agent3d.solid import make_resolvers
 
         num_fn, vec_fn = make_resolvers(doc.get("params", {}))
-        bob = os.getenv("BOB", str(WORK / "bob/dist/bob-linux-x86_64"))
+        bob = resolve_bob(WORK)
         with tempfile.TemporaryDirectory() as td:
             script = compile_bob_fx(doc, Path(td), num_fn, vec_fn)
             proc = subprocess.run(
@@ -439,6 +441,29 @@ def run_mesh_stage(root, doc, base_glb, out_glb):
         mo_imp.translation = tr
         mo_imp.rotation = rq
         objs[name] = mo_imp
+
+    # 1b. Procedural Geometry Nodes DAG graphs
+    geo_graphs = doc.get("geo_nodes") or {}
+    if geo_graphs:
+        from agent3d.geo_nodes import evaluate_geo_node_graph
+        from agent3d.solid import make_resolvers
+
+        num_fn, vec_fn = make_resolvers(doc.get("params", {}))
+        for name, spec in geo_graphs.items():
+            verts, faces, uvs, _stats = evaluate_geo_node_graph(spec, num_fn, vec_fn, scene_objs=objs)
+            require(bool(faces), f"geo_nodes graph '{name}' produced no triangles")
+            if "scale" in spec:
+                sc = spec["scale"]
+                sx, sy, sz = vec_fn(sc, 3) if isinstance(sc, list) else (float(num_fn(sc)),) * 3
+                verts = [(v[0] * sx, v[1] * sy, v[2] * sz) for v in verts]
+            rot = vec_fn(spec["rotate"], 3) if "rotate" in spec else [0.0, 0.0, 0.0]
+            tr = tuple(vec_fn(spec["at"], 3)) if "at" in spec else (0.0, 0.0, 0.0)
+            rq = _euler_xyz_deg_to_quat(*rot)
+            mat_geo = build_mat_dict(name, spec)
+            mo_geo = _MeshObj("p_" + name, verts, faces, mat_geo, uvs=uvs)
+            mo_geo.translation = tr
+            mo_geo.rotation = rq
+            objs[name] = mo_geo
 
     def req_obj(oid):
         if oid not in objs:
@@ -565,24 +590,10 @@ def run_mesh_stage(root, doc, base_glb, out_glb):
             mo.update_open()
 
         elif kind == "sculpt":
+            from agent3d.sculpt import apply_sculpt_op
+
             mo = req_obj(op["id"])
-            orig_basis = list(mo.verts)
-            coords = list(mo.verts)
-            normals = _compute_vertex_normals(coords, mo.faces)
-            adj = _neighbors(len(coords), mo.faces)
-            radius = float(op.get("radius", 0.12))
-            strength = float(op.get("strength", 0.35))
-            brush = op["brush"]
-            falloff = op.get("falloff", "smooth")
-            delta = _world_dir_to_local(mo, tuple(op["delta"])) if "delta" in op else None
-            pts = [_world_to_local(mo, tuple(p)) for p in (op.get("strokes") or [op["at"]])]
-            for pt in pts:
-                _apply_sculpt(coords, normals, adj, pt, radius, brush, strength, delta=delta, falloff=falloff)
-            deltas = [_sub(coords[i], orig_basis[i]) for i in range(len(coords))]
-            mo.verts = coords
-            for skn in list(mo.shape_keys):
-                mo.shape_keys[skn] = [_add3(mo.shape_keys[skn][i], deltas[i]) for i in range(len(coords))]
-            mo.update_open()
+            apply_sculpt_op(mo, op, _world_to_local, _world_dir_to_local)
 
         elif kind == "shape_key":
             mo = req_obj(op["id"])
@@ -639,6 +650,14 @@ def run_mesh_stage(root, doc, base_glb, out_glb):
         elif kind == "cloth":
             run_cloth(op, req_obj, _mesh_aabb, _local_to_world, _world_to_local, _subdivide_mesh, _solidify_mesh)
 
+        elif kind == "skin_rig":
+            from agent3d.rigging import build_skin_rig_data
+            from agent3d.solid import make_resolvers
+
+            num_fn, vec_fn = make_resolvers(doc.get("params", {}))
+            mo = req_obj(op["id"])
+            mo.skin_data = build_skin_rig_data(mo, op, num_fn, vec_fn)
+
     # Filter preserved base_glb animations so nodes overridden by rigid_body aren't duplicated
     overridden = {mo.name for mo in objs.values() if mo.anim_t or mo.anim_r}
     keep_anims = [a for a in preserved_anims if a["node_name"] not in overridden]
@@ -649,7 +668,7 @@ def run_mesh_stage(root, doc, base_glb, out_glb):
         from agent3d.solid import make_resolvers
 
         num_fn, vec_fn = make_resolvers(doc.get("params", {}))
-        bob = os.getenv("BOB", str(WORK / "bob/dist/bob-linux-x86_64"))
+        bob = resolve_bob(WORK)
         with tempfile.TemporaryDirectory() as td:
             fx_doc = {"mode": "solid", "params": doc.get("params", {}), "objects": {}, "blender_ops": fx_ops}
             script = compile_bob_fx(fx_doc, Path(td), num_fn, vec_fn)

@@ -43,7 +43,7 @@ class Scene:
         head = self.root / "assembly.json"
         if not head.exists():
             return 0
-        return len(json.loads(head.read_text()))
+        return len(json.loads(head.read_text(encoding="utf-8")))
 
     def _exp(self, expected: int | None) -> int:
         return self.revision if expected is None else expected
@@ -170,6 +170,123 @@ class Scene:
 
     def mesh_op(self, data: dict[str, Any], expected: int | None = None) -> dict[str, Any]:
         return self._run("blender_op", data, self._exp(expected))
+
+    def sculpt(
+        self,
+        obj_id: str,
+        brush: str,
+        at: list[float] | None = None,
+        strokes: list[list[float]] | None = None,
+        radius: float = 0.15,
+        strength: float = 0.5,
+        delta: list[float] | None = None,
+        falloff: str = "smooth",
+        symmetry: list[str] | None = None,
+        mask: dict[str, Any] | None = None,
+        detail_size: float | None = None,
+        spacing: float | None = None,
+        expected: int | None = None,
+    ) -> dict[str, Any]:
+        payload: dict[str, Any] = {
+            "op": "sculpt",
+            "id": obj_id,
+            "brush": brush,
+            "radius": radius,
+            "strength": strength,
+            "falloff": falloff,
+        }
+        if at is not None:
+            payload["at"] = at
+        if strokes is not None:
+            payload["strokes"] = strokes
+        if delta is not None:
+            payload["delta"] = delta
+        if symmetry is not None:
+            payload["symmetry"] = symmetry
+        if mask is not None:
+            payload["mask"] = mask
+        if detail_size is not None:
+            payload["detail_size"] = detail_size
+        if spacing is not None:
+            payload["spacing"] = spacing
+        return self.mesh_op(payload, expected=expected)
+
+    def skin_rig(
+        self,
+        obj_id: str,
+        preset: str | None = None,
+        bones: list[dict[str, Any]] | None = None,
+        size: float = 1.0,
+        mode: str = "capsule",
+        falloff: float = 4.0,
+        frames: int = 24,
+        fps: int = 24,
+        clip: str | None = None,
+        keyframes: dict[str, Any] | None = None,
+        ik: list[dict[str, Any]] | None = None,
+        constraints: list[dict[str, Any]] | None = None,
+        expected: int | None = None,
+    ) -> dict[str, Any]:
+        payload: dict[str, Any] = {
+            "op": "skin_rig",
+            "id": obj_id,
+            "mode": mode,
+            "falloff": falloff,
+            "frames": frames,
+            "fps": fps,
+        }
+        if preset is not None:
+            payload["preset"] = preset
+            payload["size"] = size
+        if bones is not None:
+            payload["bones"] = bones
+        if clip is not None:
+            payload["clip"] = clip
+        if keyframes is not None:
+            payload["keyframes"] = keyframes
+        if ik is not None:
+            payload["ik"] = ik
+        if constraints is not None:
+            payload["constraints"] = constraints
+        return self.mesh_op(payload, expected=expected)
+
+    def geo_nodes(
+        self,
+        id: str,
+        nodes: dict[str, Any] | None = None,
+        output: str | None = None,
+        at: list[float] | None = None,
+        rotate: list[float] | None = None,
+        scale: float | list[float] | None = None,
+        material: dict[str, Any] | None = None,
+        color: str | None = None,
+        metallic: float | None = None,
+        group: str | None = None,
+        avoid: list[str] | None = None,
+        delete: bool = False,
+        expected: int | None = None,
+    ) -> dict[str, Any]:
+        payload: dict[str, Any] = {"id": id}
+        if delete:
+            payload["delete"] = True
+        else:
+            if nodes is not None:
+                payload["nodes"] = nodes
+            if output is not None:
+                payload["output"] = output
+            for k, v in (
+                ("at", at),
+                ("rotate", rotate),
+                ("scale", scale),
+                ("material", material),
+                ("color", color),
+                ("metallic", metallic),
+                ("group", group),
+                ("avoid", avoid),
+            ):
+                if v is not None:
+                    payload[k] = v
+        return self._run("geo_nodes", payload, self._exp(expected))
 
     def query(self, filters: dict[str, Any] | None = None) -> dict[str, Any]:
         return self._run("query", filters or {})

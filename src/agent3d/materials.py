@@ -7,6 +7,7 @@ from copy import deepcopy
 from pathlib import Path
 
 from agent3d.desk import WORK, require
+from agent3d.platform_utils import resolve_bob
 
 SHADERS = (
     "checker",
@@ -617,7 +618,7 @@ def validate_scene_cfg(scene_cfg, num_fn, vec_fn):
             require(isinstance(rd["water_material"], str) and 1 <= len(rd["water_material"]) <= 128,
                     "Expected water material name")
         if "engine" in rd:
-            require(rd["engine"] in ("cycles", "eevee", "agent3d"), "Unknown render.engine")
+            require(rd["engine"] in ("cycles", "eevee", "agent3d", "agent3d_gpu"), "Unknown render.engine")
         if "look" in rd:
             require(isinstance(rd["look"], str) and 1 <= len(rd["look"]) <= 48, "Invalid render.look")
         if "adaptive_threshold" in rd:
@@ -836,7 +837,7 @@ def render_photo(
         camera_override=camera,
         render_override=render_override,
     )
-    bob = os.getenv("BOB", str(WORK / "bob/dist/bob-linux-x86_64"))
+    bob = resolve_bob(WORK)
     out = Path(out_path)
     out.parent.mkdir(parents=True, exist_ok=True)
     proc = subprocess.run(

@@ -11,6 +11,7 @@ from PIL import Image
 from agent3d.desk import WORK
 from agent3d.bob_common import format_bob_mat
 from agent3d.glb_tools import export_glb_to_obj_dir
+from agent3d.platform_utils import resolve_bob
 
 
 def _cam_basis(direction):
@@ -36,7 +37,7 @@ def render_views(glb_path, out_dir, draft=False):
     """Render iso.png, top.png, front.png, side.png strictly using Bob (zero Blender)."""
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
-    bob = os.getenv("BOB", str(WORK / "bob/dist/bob-linux-x86_64"))
+    bob = resolve_bob(WORK)
     w, h = (416, 351) if draft else (640, 540)
     spp = 4 if draft else 8
     size_str = f"{w}x{h}"

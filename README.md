@@ -1,80 +1,157 @@
-# Agent3D Studio 2.1 (Python + Bob)
+<div align="center">
 
-Локальная транзакционная 3D-студия и MCP-движок для AI-агентов. Работает на **Python 3.12+**, **Pillow**, **WebGL 2 (Three.js)** и встроенном движке **Bob 1.2.1** (`.runtime/bob/dist/bob-linux-x86_64`, переопределяется переменной `BOB`). Экспорт MP4 использует `ffmpeg`. Канонический формат ревизий — **`.glb`** (glTF 2.0).
+# Agent3D Studio
 
-> Подробная документация для AI-агентов (MCP, Code Mode, SDK, спецификация сцен, материалы и `agent3d` path tracer, анимация, физика и диагностика): **[docs/README.md](docs/README.md)**.
+**Transactional, verified 3D studio, native CPU path tracer, and MCP engine for AI agents.**<br/>
+Powered by Python 3.12+, WebGL 2, Bob 1.2.1, Embree 4 + OIDN 2, and MuJoCo — zero Blender dependency.
 
-## Запуск
+[![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-3776AB?style=flat-square&logo=python&logoColor=white)](pyproject.toml)
+[![License: GPL-3.0](https://img.shields.io/badge/License-GPL--3.0-2E7D32?style=flat-square)](LICENSE)
+[![Format: glTF 2.0](https://img.shields.io/badge/Format-glTF%202.0%20(.glb)-4A5568?style=flat-square)](#structure)
+[![Protocol: MCP + Code Mode](https://img.shields.io/badge/Protocol-MCP%20%2B%20Code%20Mode-6B46C1?style=flat-square)](#code-mode)
+[![Path Tracer: Embree 4 + OIDN 2](https://img.shields.io/badge/Path%20Tracer-Embree%204%20%2B%20OIDN%202-0D9488?style=flat-square)](#showcases)
+
+**English** · [Русский](README.ru.md) · [简体中文](README.zh-CN.md) · [Español](README.es.md)
+
+[Quick Start](#quick-start) · [Showcases](#showcases) · [Code Mode & MCP](#code-mode) · [Capabilities](#capabilities) · [Structure](#structure) · [Documentation](#documentation) · [Verification](#verification)
+
+<br/>
+
+<img src="renders/lodge_v4_lake.png" alt="Lakeside Lodge rendered in Agent3D Studio with the native CPU path tracer" width="100%" />
+
+*Lakeside Lodge (`707,416` triangles) rendered by the native C++ CPU path tracer (`AgX`, HDRI, Snell/Fresnel glass, mist, `64 spp` — **5.43** RGB MAE vs. Cycles).*
+
+</div>
+
+## Highlights
+
+| Area | What Agent3D Studio Provides |
+|---|---|
+| **Transactional glTF 2.0 revisions** | Canonical `.glb` revision history with SHA-256 checksums, optimistic `expected` locking, automated geometry/topology checks, file locking, and instant rollback. |
+| **AI-native interfaces** | MCP stdio server (`assembly`, `run_code`, `desk`), Code Mode Python SDK (`Scene`), CLI, and loopback Studio HTTP API. |
+| **Zero Blender dependency** | Parametric CSG (`mode=solid`), procedural studio assets, mesh imports, UV/Edit/Sculpt/Shape Keys, and animation compiled via Bob 1.2.1 (override path via `BOB`). |
+| **Native CPU & Vulkan GPU path tracers** | Optional C++ CPU renderer (`render.engine = "agent3d"`, Embree 4 + OIDN 2: `AgX`, HDRI, glass, mist, caustics) and cross-platform Vulkan 1.1+ Compute GPU renderer (`render.engine = "agent3d_gpu"`). |
+| **Geometry Nodes, Sculpting & Skinning** | Pure-Python JSON DAG (`geo_nodes`: 21 node types, 6 fields), 10-brush sculpting (`symmetry`, `mask`, conforming `detail_size`), and glTF 2.0 `skins` (`JOINTS_0`, `WEIGHTS_0`, 2-bone pole IK, FABRIK, constraints) — zero Blender/Bob required. |
+| **Live MuJoCo robotics physics** | Real-time 576 Hz servo-driven contact simulation in Studio with obstacle stall testing, resistance/friction/gravity sliders, and preset scenarios. |
+| **Interactive WebGL 2 Studio** | Local browser viewer (`http://127.0.0.1:8796/`) with Three.js PBR shading, camera presets, split-screen render comparison, and GLB/GIF/MP4 export. |
+
+---
+
+<a id="quick-start"></a>
+## Quick Start
 
 ```sh
-./start.sh
-# или без открытия браузера:
+# 1. Create environment and install dependencies
+uv venv --python 3.12 .venv
+uv pip install -r requirements-dev.txt
+
+# 2. Launch Studio (opens http://127.0.0.1:8796/)
+./start.sh               # Linux / macOS
+# .\start.ps1            # Windows (PowerShell)
+# uv run agent3d-studio  # Any OS after `uv pip install -e .`
+# Or start headless without opening a browser:
 ./start.sh --no-browser
 ```
 
-После запуска откройте `http://127.0.0.1:8796/`. Для восстановления окружения:
+Open a bundled demo project directly:
 
 ```sh
-uv venv --python 3.12 .venv
-uv pip install -r requirements-dev.txt
+./start.sh demos/lodge
+./start.sh demos/valley
+./start.sh demos/factory
 ```
 
-## Дом у озера
+**Optional extras & system tools**
 
-[Сравнение с Cycles](renders/lodge_compare.html) · [Три пары кадров](renders/lodge_v4_comparison.png) · [С озера](renders/lodge_v4_lake.png) · [Терраса](renders/lodge_v4_deck.png) · [Причал](renders/lodge_v4_dock.png) · [Окно Studio](renders/lodge_studio.png) · [Модель GLB](demos/lodge/assembly-004.glb) · [Каустика от стеклянного шара](renders/glass_caustic.png)
+- **Live MuJoCo physics** (for the Robot Factory live mode): `uv pip install -e '.[contacts]'`
+- **Native CPU path tracer** (`render.engine = "agent3d"`): auto-compiles `src/agent3d/native_photo.cpp` on first use into the per-user cache (`$XDG_CACHE_HOME/agent3d` / `~/.cache/agent3d` on Linux, `~/Library/Caches/agent3d` on macOS, `%LOCALAPPDATA%\agent3d\cache` on Windows).
+  - Linux: `g++`/`clang++` with OpenMP, `glm`, `embree4`, and `OpenImageDenoise 2`.
+  - macOS: `brew install libomp glm embree open-image-denoise`.
+  - Windows: MSVC (`cl.exe`) or MSYS2/MinGW (`clang++`/`g++`), `glm`, `embree4`, and `OpenImageDenoise 2` (set `EMBREE_DIR` / `OIDN_DIR` if needed).
+  - Custom compiler/flags: `CXX`, `AGENT3D_CXXFLAGS`, `AGENT3D_LDFLAGS`.
+- **MP4 video export**: requires `ffmpeg`.
+- **Bob binary**: resolved via `BOB`, platform-specific `.runtime/bob/dist/bob-<os>-<arch>` (`.exe` on Windows), or `bob` on `PATH`.
 
-Запустите `./start.sh demos/lodge`. Три кнопки внизу окна переключают камеру между общим планом и деталями. Вода отражает дом и лес при изменении ракурса. В сцене 707 416 треугольников, детали сгруппированы по 21 материалу. При правке группы перемещаются все её элементы.
+---
 
-> Тяжёлые бинарники `demos/lodge/*.glb` и `demos/lodge/assets/` (как и `renders/*.mp4`) исключены из Git. В свежем клоне пересоберите сцену командой `.venv/bin/python examples/lodge.py demos/lodge .runtime/lodge --fetch`; путь к бинарнику Bob задаётся переменной `BOB=/path/to/bob`.
+<a id="showcases"></a>
+## Featured Showcases
 
-Модель содержит 28 встроенных изображений с разрешением до 2048 × 2048. Они задают цвет, нормали, затенение, шероховатость и маски растительности. В Studio используются локальная панорама, динамические тени, туман и зеркальная камера для озера. Для просмотра не нужны сеть, Blender или MuJoCo. Чтобы перенести редактируемый проект, сохраните папку `assets` вместе с GLB и историей.
+### Geometry Nodes, Sculpting & Vulkan GPU Path Tracer
 
-### Фоторендер в Agent3D
+<table>
+  <tr>
+    <td width="50%"><img src="renders/geo_nodes_garden_gpu.png" alt="Geometry Nodes garden rendered with Agent3D Vulkan GPU path tracer" width="100%" /><br/><sub><b>Geometry Nodes garden</b> · Vulkan GPU · 960×600 · 48 spp</sub></td>
+    <td width="50%"><img src="renders/sculpted_bust_gpu.png" alt="Sculpted icosphere rendered with Agent3D Vulkan GPU path tracer" width="100%" /><br/><sub><b>Sculpted bust</b> · clay/crease/snake_hook + symmetry · 48 spp</sub></td>
+  </tr>
+</table>
 
-Выберите ракурс и нажмите «Фото». Studio отрисует текущий вид в разрешении 1920 × 1200 с 48 сэмплами на пиксель. Готовые PNG по ссылкам выше рассчитаны с 64 сэмплами. Для сравнения сохранены [старый кадр Bob](renders/lodge_bob_before.png) и [эталон Cycles](renders/lodge.png).
+Built and rendered with zero Blender and zero Bob dependency:
 
-В проекте включён CPU-рендерер Agent3D (`scene.render.engine` равен `"agent3d"`). Он читает GLB напрямую. Для материалов `MASK` альфа-канал текстуры умножается на коэффициент непрозрачности базового цвета и сравнивается с `alphaCutoff` при каждом пересечении луча. Просветы между иголками видны в кадре, тенях и отражениях. Сравните один и тот же ракурс [без маски](renders/lodge_needles_opaque.png) и [с маской](renders/lodge_needles_mask.png). Для освещения используются панорама Misty Pines, площадные и точечные источники.
+- **Geometry Nodes** ([examples/geo_nodes_garden.json](examples/geo_nodes_garden.json)): 21 node types (primitives, Bezier/Catmull-Rom sweeps, modifiers, Poisson scattering & instancing) and 6 procedural fields with `$param` bindings.
+- **Upgraded Sculpting** ([examples/sculpted_bust.json](examples/sculpted_bust.json)): 10 brushes (`inflate`, `grab`, `smooth`, `flatten`, `pinch`, `draw`, `clay`, `crease`, `scrape`, `snake_hook`), X/Y/Z symmetry, vertex masks, stroke spacing, and conforming local subdivision (`detail_size`).
+- **glTF 2.0 Skinning & Rigging** ([examples/rigged_arm.json](examples/rigged_arm.json)): native `skins`, `JOINTS_0`/`WEIGHTS_0`, `inverseBindMatrices`, capsule/rigid auto-weights, analytical 2-bone pole IK, FABRIK, and bone constraints.
+- **Vulkan GPU Path Tracer** (`render.engine = "agent3d_gpu"`): cross-platform Vulkan 1.1+ compute shader (`src/agent3d/gpu_photo.comp`) with BVH traversal, PBR metallic/roughness, Snell/Fresnel glass, emissive materials, point/sun/area NEE lights, progressive SPP batching, and `AgX`/`ACES`/`Filmic` tonemapping.
 
-**Стекло.** У фронтальных окон, включая треугольное под крышей, толщина 21 мм и показатель преломления 1,48. Луч меняет направление на каждой границе по закону Снеллиуса. Отражение и прохождение выбираются по коэффициентам Френеля с учётом полного внутреннего отражения. Шероховатость задаёт распределение микронормалей GGX. Для объёмного поглощения можно задать `attenuationColor` и `attenuationDistance` из `KHR_materials_volume` в GLB. Для отслеживания сред нужна замкнутая геометрия с нормалями наружу.
+---
 
-**Туман.** Внутри `scene.world.mist` рендерер выбирает случайное расстояние до следующего рассеяния. В каждой точке он проверяет видимость светильников и продолжает путь луча с фазовой функцией Хеньи — Гринстейна. Параметр `density` задаёт коэффициент ослабления в обратных метрах, `color` задаёт альбедо рассеяния, а `anisotropy` управляет направлением. Ноль соответствует равномерному рассеянию, положительные значения усиливают рассеяние вперёд. Объём ограничен прямоугольным параллелепипедом с центром `center` и размерами `size`.
+### Lakeside Lodge & Native CPU Path Tracer
 
-**Прямой свет и каустики.** Для точечных и площадных ламп рендерер строит одну фотонную карту на весь кадр. Он выбирает треугольники стекла с учётом мощности ламп, расстояния и площади проекции. Фотоны проходят через реальные границы стекла, отражаются и поглощаются по тем же правилам, что и лучи камеры. На первой рассеивающей поверхности или в тумане рендерер сохраняет направление и поток света. Прямые теневые лучи учитывают только пути без стекла, поэтому энергия лампы не складывается дважды.
+<table>
+  <tr>
+    <td width="50%"><img src="renders/lodge_v4_deck.png" alt="Lakeside Lodge terrace view, 64 spp" width="100%" /><br/><sub><b>Terrace view</b> · 64 spp · 4.98 MAE vs. Cycles</sub></td>
+    <td width="50%"><img src="renders/lodge_v4_dock.png" alt="Lakeside Lodge dock view, 64 spp" width="100%" /><br/><sub><b>Dock view</b> · 64 spp · 5.19 MAE vs. Cycles</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="renders/lodge_studio.png" alt="Lakeside Lodge in WebGL 2 Studio" width="100%" /><br/><sub><b>Interactive WebGL 2 Studio</b> · live lake reflection &amp; presets</sub></td>
+    <td width="50%"><img src="renders/glass_caustic.png" alt="Glass sphere caustic rendered with photon mapping" width="100%" /><br/><sub><b>Photon-mapped caustic</b> · single point light through glass</sub></td>
+  </tr>
+</table>
 
-У плоского окна преломление на второй границе почти компенсирует отклонение на первой. Фокусировку проще увидеть на [стеклянном шаре](renders/glass_caustic.png). Его цветное пятно в тени создаёт одна точечная лампа. Положение пятна меняется при переносе лампы. [Тесты](tests/test_caustics.py) проверяют это на поверхности под шаром, когда сам шар находится за камерой.
+Run `./start.sh demos/lodge`. Three bottom buttons switch between the wide shot and detail views, and the lake surface reflects the lodge and forest dynamically as you orbit. The scene holds **707,416 triangles** grouped into **21 materials** with **28 embedded textures** (up to 2048 × 2048) for color, normals, occlusion, roughness, and foliage alpha masks. Editing a group moves all of its elements together. Studio uses a local panorama, dynamic shadows, fog, and a planar mirror camera — viewing requires no network, Blender, or MuJoCo. When moving an editable copy, keep `assets/` together with the GLB files and revision history.
 
-Число фотонов и радиус сглаживания подбираются автоматически. В `scene.render` можно задать `caustic_photons` от 10 000 до 4 000 000 и `caustic_radius` от 0,001 до 2 м. Для тумана радиус в шесть раз больше. Уменьшение радиуса повышает резкость фокуса, но требует больше фотонов, чтобы уменьшить зерно. Карта приближённая, свет от панорамы и светящихся мешей рассчитывается только по путям от камеры. Путь ограничен 16 взаимодействиями.
+> [!NOTE]
+> Heavy binary files (`demos/lodge/*.glb`, `demos/lodge/assets/`, and `renders/*.mp4`) are excluded from Git. In a fresh clone, rebuild the lodge scene locally with:
+> ```sh
+> .venv/bin/python examples/lodge.py demos/lodge .runtime/lodge --fetch
+> ```
+> Pass `BOB=/path/to/bob` if Bob is installed outside `.runtime/bob/dist/bob-linux-x86_64`.
 
-Режим предназначен для статичных кадров. Во время движения камеры Studio использует упрощённые материалы WebGL, экспорт анимации выполняет Bob.
+**Cycles parity (RGB MAE, 0–255 scale)** — measured by [examples/lodge_compare.py](examples/lodge_compare.py) after Lanczos-resizing each Agent3D frame to the saved Cycles reference resolution (lower is closer; sensitive to exposure):
 
-### Сравнение на трёх ракурсах
+| View | Cycles Reference | v1 | v2 | v3 | v3 + caustics | v4 |
+|---|---:|---:|---:|---:|---:|---:|
+| Lake | 1920 × 1200 | 14.10 | 15.57 | 13.20 | 13.20 | **5.43** |
+| Terrace | 1440 × 900 | 15.73 | 11.92 | 13.89 | 13.83 | **4.98** |
+| Dock | 1280 × 800 | 18.16 | 17.10 | 11.79 | 11.85 | **5.19** |
 
-В Studio нажмите [«Сравнить рендеры»](renders/lodge_comparison_preview.png) рядом с кнопками камер. Выберите два кадра и перемещайте границу мышью или стрелками. Панель показывает сохранённые снимки. В первой ревизии использовался предыдущий рендерер, поэтому для сравнения сохранены его исходные PNG. Рендер старой ревизии текущим движком использует новую физику.
+[Interactive Cycles comparison](renders/lodge_compare.html) · [3-view comparison sheet](renders/lodge_v4_comparison.png) · [Studio comparison UI](renders/lodge_comparison_preview.png) · [Previous Bob render](renders/lodge_bob_before.png) · [Cycles reference](renders/lodge.png) · Locally generated GLB: `demos/lodge/assembly-004.glb`
 
-| Версия | С озера | Терраса | Причал |
+<details>
+<summary><b>Path tracer architecture, full v1–v4 render matrix &amp; rebuild commands</b></summary>
+
+<br/>
+
+Select any angle in Studio and click **Photo** to render the current view at `1920 × 1200` and `48 spp`. The linked v4 PNGs were rendered at `64 spp`.
+
+- **Alpha-masked foliage.** With `render.engine = "agent3d"`, the renderer reads GLB files directly. For `MASK` materials, texture alpha is multiplied by base color opacity and tested against `alphaCutoff` at every intersection, letting gaps between pine needles show through in the frame, shadows, and reflections. Compare the same view [opaque](renders/lodge_needles_opaque.png) vs. [masked](renders/lodge_needles_mask.png). Lighting combines the Misty Pines panorama with area and point lights.
+- **Dielectric glass.** Front windows (including the gable triangle) have 21 mm thickness and IOR 1.48. Rays refract at each boundary via Snell's law, choose reflection vs. transmission by Fresnel with total internal reflection, and sample GGX microfacet normals. Volumetric absorption supports `attenuationColor` and `attenuationDistance` from `KHR_materials_volume`. Medium tracking requires closed geometry with outward normals.
+- **Volumetric mist.** Inside the box defined by `scene.world.mist` (`center`, `size`), the renderer samples free-flight distances with extinction `density` (m⁻¹), scattering albedo `color`, and Henyey–Greenstein `anisotropy` (0 = isotropic, positive = forward scattering).
+- **Direct light & caustics.** Point and area lights build one frame-wide photon map, importance-sampling glass triangles by lamp power, distance, and projected area. Photons propagate through real glass boundaries and deposit flux on the first diffuse hit or mist vertex. Direct shadow rays skip transmissive glass paths to avoid double counting. Because flat panes cancel refraction across parallel faces, focusing is clearest on the [glass sphere](renders/glass_caustic.png); [tests/test_caustics.py](tests/test_caustics.py) verifies that moving the lamp moves the caustic spot even when the sphere sits behind the camera. `scene.render.caustic_photons` accepts `10,000`–`4,000,000` and `caustic_radius` accepts `0.001`–`2 m` (mist uses 6× that radius). Paths cap at 16 bounces; panorama and emissive-mesh light is traced from camera paths only.
+- **Version progression.** Cameras, FOV, and focus match across all four Agent3D revisions. Revision 2 added the back surface and closed edges of the triangular window; v3 and v4 share v2 geometry byte-for-byte. Revision 3 pushed mist behind the rear wall, added a broad light over the forest, and applied `+0.45 EV` `exposure_bias` on the dock view (before bias, dock MAE was `18.71`; see [neutral dock v3](renders/lodge_dock_neutral.png)). Adding caustics in v3 changed terrace MAE by `-0.06`, dock MAE by `+0.06`, and lake MAE by `< 0.01`. Revision 4 restored original lighting, mist (`volume_bounces = 0`), and uniform `+0.08 EV` Cycles exposure, wired `web/misty_pines.hdr` with 2D CDF sampling, exact sRGB EOTF, `AgX - Medium High Contrast`, VNDF-GGX with metal multiscattering, MIS, emissive-mesh NEE, `visible_glossy`/`visible_transmission` flags, and removed baked AO multiplication on base color.
+
+| Version | Lake | Terrace | Dock |
 |---|---|---|---|
-| v1 · прежний рендерер | [PNG](renders/lodge_agent3d_lake.png) | [PNG](renders/lodge_agent3d_deck.png) | [PNG](renders/lodge_agent3d_dock.png) |
-| v2 · новая оптика при прежнем свете | [PNG](renders/lodge_optics_lake.png) | [PNG](renders/lodge_optics_deck.png) | [PNG](renders/lodge_optics_dock.png) |
-| v3 · настроенный свет и туман за домом | [PNG](renders/lodge_final_lake.png) | [PNG](renders/lodge_final_deck.png) | [PNG](renders/lodge_final_dock.png) |
-| v3 · тот же свет с каустиками | [PNG](renders/lodge_caustics_lake.png) | [PNG](renders/lodge_caustics_deck.png) | [PNG](renders/lodge_caustics_dock.png) |
-| v4 · AgX, HDRI и материалы | [PNG](renders/lodge_v4_lake.png) | [PNG](renders/lodge_v4_deck.png) | [PNG](renders/lodge_v4_dock.png) |
-| Cycles · ранее сохранённый эталон | [PNG](renders/lodge.png) | [PNG](renders/lodge_deck.png) | [PNG](renders/lodge_dock.png) |
+| v1 · previous renderer | [PNG](renders/lodge_agent3d_lake.png) | [PNG](renders/lodge_agent3d_deck.png) | [PNG](renders/lodge_agent3d_dock.png) |
+| v2 · new optics, original light | [PNG](renders/lodge_optics_lake.png) | [PNG](renders/lodge_optics_deck.png) | [PNG](renders/lodge_optics_dock.png) |
+| v3 · adjusted light & rear mist | [PNG](renders/lodge_final_lake.png) | [PNG](renders/lodge_final_deck.png) | [PNG](renders/lodge_final_dock.png) |
+| v3 · same light with caustics | [PNG](renders/lodge_caustics_lake.png) | [PNG](renders/lodge_caustics_deck.png) | [PNG](renders/lodge_caustics_dock.png) |
+| v4 · AgX, HDRI & updated materials | [PNG](renders/lodge_v4_lake.png) | [PNG](renders/lodge_v4_deck.png) | [PNG](renders/lodge_v4_dock.png) |
+| Cycles · saved reference | [PNG](renders/lodge.png) | [PNG](renders/lodge_deck.png) | [PNG](renders/lodge_dock.png) |
 
-Во всех четырёх ревизиях Agent3D совпадают положения камер, углы обзора и фокусировка для каждого ракурса. Во второй ревизии добавлена вторая поверхность треугольного окна и закрыты его торцы. В третьей и четвёртой ревизиях геометрия совпадает со второй побайтно. В v3 туман начинался за задней стеной, над лесом был добавлен широкий источник света, а для причала задавалась поправка `exposure_bias` +0,45 EV (сохранён также [вариант без коррекции](renders/lodge_dock_neutral.png)). В v4 возвращены исходные свет, туман (`volume_bounces = 0`) и единая экспозиция Cycles `+0,08 EV` для всех ракурсов, подключены HDR-панорама `web/misty_pines.hdr` с 2D CDF-выборкой, точный sRGB EOTF, `AgX - Medium High Contrast`, VNDF-GGX с мультирассеянием металлов, MIS, NEE для светящихся мешей и флаги видимости света `visible_glossy`/`visible_transmission`, а также убрано умножение базового цвета на запечённое AO.
+<img src="renders/lodge_v4_comparison.png" alt="Three-view comparison of Agent3D v4 and Cycles" width="100%" />
 
-Скрипт [lodge_compare.py](examples/lodge_compare.py) измеряет среднее абсолютное отклонение значений RGB от сохранённых кадров Cycles по шкале 0–255. Кадры Agent3D приводятся к разрешению соответствующего эталона фильтром Lanczos. Чем меньше число, тем ближе цвета пикселей. Эта метрика чувствительна к экспозиции и сама по себе не оценивает физическую точность.
-
-| Ракурс | Эталон Cycles | v1 | v2 | v3 | v3 с каустиками | v4 |
-|---|---|---:|---:|---:|---:|---:|
-| С озера | 1920 × 1200 | 14,10 | 15,57 | 13,20 | 13,20 | **5,43** |
-| Терраса | 1440 × 900 | 15,73 | 11,92 | 13,89 | 13,83 | **4,98** |
-| Причал | 1280 × 800 | 18,16 | 17,10 | 11,79 | 11,85 | **5,19** |
-
-С каустиками отклонение на террасе уменьшилось на 0,06, на причале выросло на 0,06, на общем плане разница меньше 0,01. Сравнение версий v3 изолирует изменение рендерера. У сохранённых кадров Cycles своя настройка освещения и тумана.
-
-На общем плане мягкий свет над лесом вернул яркость дальним деревьям. На террасе положение границы тумана изменило вид интерьера за стеклом. Для причала отклонение v3 до коррекции экспозиции составляло 18,71.
-
-На Linux для фоторендера нужны `g++` с OpenMP, GLM, Embree 4 и Open Image Denoise 2 с заголовочными файлами. При первом запуске `native_photo.cpp` компилируется в `$XDG_CACHE_HOME/agent3d` или `~/.cache/agent3d`. Рендер готовой сцены работает локально без Blender и загрузки исходных материалов.
+**Re-render and rebuild commands** (add `--size 800x500 --spp 8` for quick drafts; omit `--fetch` once assets from [examples/lodge_sources.json](examples/lodge_sources.json) are cached with SHA-256 verification):
 
 ```sh
 for view in lake deck dock; do
@@ -82,112 +159,97 @@ for view in lake deck dock; do
 done
 .venv/bin/python examples/caustics.py renders/glass_caustic.png
 .venv/bin/python examples/lodge_compare.py
-```
 
-Для быстрой проверки добавьте `--size 800x500 --spp 8`. Чтобы собрать собственную копию проекта, запустите [генератор](examples/lodge.py). Флаг `--fetch` загружает недостающие файлы из [списка источников](examples/lodge_sources.json) с проверкой SHA-256. Для повторной сборки с уже скачанными материалами флаг можно убрать.
-
-```sh
+# Build a standalone copy of the project
 .venv/bin/python examples/lodge.py projects/lodge_copy .runtime/lodge --fetch
 .venv/bin/python examples/lodge_photo.py lake renders/lodge_copy.png --project projects/lodge_copy
 ```
 
-Материалы и сканы [Poly Haven](https://polyhaven.com/license) опубликованы под CC0. Для постройки использованы [Rough Wood](https://polyhaven.com/a/rough_wood), [Stained Pine](https://polyhaven.com/a/stained_pine), [Black Painted Planks](https://polyhaven.com/a/black_painted_planks) и [Weathered Brown Planks](https://polyhaven.com/a/weathered_brown_planks). Для окружения использованы [Forest Ground 04](https://polyhaven.com/a/forest_ground_04), [Mossy Rock](https://polyhaven.com/a/mossy_rock), [Rock Moss Set 01](https://polyhaven.com/a/rock_moss_set_01), [Pine Bark](https://polyhaven.com/a/pine_bark), [Fir Tree 01](https://polyhaven.com/a/fir_tree_01), [Fern 02](https://polyhaven.com/a/fern_02) и панорама [Misty Pines](https://polyhaven.com/a/misty_pines).
+</details>
 
-## Горная долина
+---
 
-[Рендер Bob](renders/valley.png) · [Видеообзор](renders/valley.mp4) · [Модель GLB](demos/valley/assembly-001.glb)
+### Mountain Valley Diorama
 
-Откройте «Горная долина» в Studio или запустите `./start.sh demos/valley`. В центре диорамы река с деревянным мостом. По берегам расположены шесть домов, мельница, поле, пастбище и причал. В 12-секундном клипе `valley` вращаются лопасти, покачивается парусник и летят пять птиц. Анимация записана в GLB. Для видеообзора камера дополнительно движется по дуге.
+<img src="renders/valley.png" alt="Mountain Valley Diorama rendered with Bob" width="100%" />
 
-Сцена содержит 544 объекта и 265 921 треугольник. Детали домов и мельницы можно выбирать по отдельности. Повторяющиеся элементы пейзажа объединены по материалам. Чтобы поменять рельеф, положение деревьев или планировку деревни, отредактируйте [генератор](examples/valley.py) и создайте копию в новом каталоге командой `.venv/bin/python examples/valley.py projects/valley_copy`. Для переноса редактируемого проекта сохраняйте каталог `assets` вместе с историей и GLB.
+Open **Mountain Valley** in Studio or run `./start.sh demos/valley`. A central river with a wooden bridge links six houses, a windmill, a field, a pasture, and a dock. The 12-second `valley` clip embedded in the GLB animates the windmill blades, a rocking sailboat, and five flying birds.
 
-## Фабрика роботов
+- **Complexity:** 544 objects, 265,921 triangles (houses and windmill parts are individually selectable; repeating terrain elements are batched by material).
+- **Files:** [GLB model](demos/valley/assembly-001.glb) · [Generator script](examples/valley.py) · Locally generated video: `renders/valley.mp4`
+- **Customize:** edit [examples/valley.py](examples/valley.py) and generate a new copy with `.venv/bin/python examples/valley.py projects/valley_copy`. Keep `assets/` with the GLB files and history when moving an editable project.
 
-[Видео с графиками сил](renders/factory_contacts.mp4) · [Модель с контактами](demos/factory/assembly-002.glb) · [Замеры пяти прогонов](renders/factory_contacts.json)
+---
 
-Выберите «Фабрика роботов» в Studio или запустите `./start.sh demos/factory`. В истории проекта доступны две версии по 20 секунд при 24 кадрах/с.
+### Robot Factory & Live MuJoCo Physics
 
-- **v1** · [Исходный клип production](renders/factory.mp4) с движением по ключевым кадрам и кинематикой двухзвенных манипуляторов.
-- **v2** · Клип `contacts` с поддоном на роликах, 707 деталями и 126 312 треугольниками. Результат физического расчёта записан в GLB. Для просмотра и перемотки дополнительные зависимости не нужны.
+<table>
+  <tr>
+    <td width="50%"><img src="renders/factory_live.png" alt="Live MuJoCo robot factory physics in Studio" width="100%" /><br/><sub><b>Live 576 Hz physics</b> · servo-driven contacts in Studio</sub></td>
+    <td width="50%"><img src="renders/factory_jam.png" alt="Press obstacle stall stop in Studio" width="100%" /><br/><sub><b>Obstacle stall test</b> · press halted on contact stop</sub></td>
+  </tr>
+</table>
 
-В записанном клипе v2 MuJoCo моделирует движение корпуса, двух стоп, головы и антенны под действием тяжести, приводов и контактных сил. Губки удерживают голову трением. Магнит и два соединения включаются при контакте. На 7,85 с пресс закрепляет голову, на 11,38 с защёлкивается антенна. С 12,5 с робот переходит на тележку. После закрытия шторки на 18,75 с начинается процедурный возврат деталей.
+Select **Robot Factory** in Studio or run `./start.sh demos/factory`. The project stores two 20-second clips at 24 fps:
 
-Модель использует упрощённые контактные поверхности. В сохранённой v2 движение инструментов, поддона и тележки задано заранее. Корпус стабилизирует управляющий момент. Массы и коэффициенты трения подобраны для демонстрации. Пики сил зависят от шага решателя, особенно при заклинивании. Графики в видео показывают максимальные нормальные силы за интервал кадра. Встроенный решатель `rigid_body` не менялся.
+- **v1 (`production`)** — keyframed motion and two-link manipulator kinematics (locally generated video: `renders/factory.mp4`).
+- **v2 (`contacts`)** — pallet on rollers, 707 parts, and 126,312 triangles with pre-recorded MuJoCo physics baked into [demos/factory/assembly-002.glb](demos/factory/assembly-002.glb) (no extra dependencies required for playback; locally generated video: `renders/factory_contacts.mp4`).
 
-### Живая физика в Studio
+Links: [5-run telemetry JSON](renders/factory_contacts.json) · [Drive test results JSON](renders/factory_drives.json)
 
-Установите зависимости командой `uv pip install -e '.[contacts]'` и запустите `./start.sh demos/factory`. В версии с клипом `contacts` нажмите **Живая физика** рядом с таймлайном. Локальный сервер рассчитывает динамику в MuJoCo с фиксированным шагом 1/576 с. В браузере отображаются текущие позы, пиковые силы за каждое обновление, максимальное проникновение с начала цикла и время срабатывания креплений.
+**Live physics benchmark** (`examples/benchmark_factory_drives.py`, full 18.75 s cycle without model compilation, network, or rendering):
 
-В живом режиме 12 сервоприводов следуют целям из клипа с ограничением усилия. У каждого манипулятора вращаются плечо, локоть и запястье. Отдельно приводятся две губки, пресс, поддон конвейера, подъёмник и тележка. Положение звеньев зависит от массы, контактов и сопротивления. Приводы компенсируют вес механизмов. Конвейер моделируется линейным приводом поддона, вращение 34 роликов вычисляется по его фактическому ходу. Контакты учитываются для рабочих поверхностей и изделия. Взаимные столкновения механизмов отключены.
+| Solver Rate | Compute Time (18.75 s cycle) | Speedup vs. Real Time | Max Penetration |
+|---|---:|---:|---:|
+| 288 Hz | 0.82 s | 22.9× | 1.39 mm |
+| 576 Hz | 1.43 s | 13.1× | 0.52 mm |
+| 1152 Hz | 2.86 s | 6.6× | 0.42 mm |
 
-- **Сопротивление приводов** регулирует вязкое сопротивление на всех осях. При 100% и скорости 1 м/с или 1 рад/с оно равно предельному усилию или моменту оси. Индикаторы показывают нагрузку самой нагруженной оси каждого механизма. Наведите мышь на строку, чтобы увидеть усилие и отклонение от цели.
-- В меню **Испытание с упором** выберите конвейер, одну из рук или пресс. Цикл запустится заново, на пути выбранного инструмента появится красный упор. Контакт с ним учитывается начиная с зазора 1 мм. При заклинивании Studio останавливает расчёт и показывает причину. Выбор **Без упора** запускает новый цикл.
-- Для остановки нужны одновременно не менее 98% предельного усилия и ошибка более 20 мм или 0,02 рад. Оба условия должны сохраняться хотя бы 0,1 с при смещении в пределах 20 мм или 0,02 рад.
-- Ползунки меняют трение губок, трение подошв, гравитацию и сопротивление со следующего шага. Например, на второй секунде уменьшите трение захвата до 0,005 и посмотрите, удержится ли голова.
-- **Толкнуть** прикладывает к корпусу импульс к переднему краю платформы. На паузе толчок также продвигает симуляцию на один кадр. **+1 кадр** выполняет 24 шага решателя.
-- **Сначала** сохраняет параметры и сбрасывает состояние. Выбор готового сценария сразу начинает новый прогон. Доступны штатный режим, скользкий захват, скользкие подошвы и лунная гравитация.
-- Расчёт останавливается на 18,75 с перед скрытым возвратом деталей. **Выйти** возвращает к прежней позиции клипа. Эксперименты не изменяют историю и GLB.
+<details>
+<summary><b>Live physics controls, stall thresholds &amp; regeneration commands</b></summary>
 
-[Остановка пресса в Studio](renders/factory_jam.png) · [Результаты испытаний приводов](renders/factory_drives.json)
+<br/>
 
-Для проверки без записи ревизии запустите `.venv/bin/python examples/benchmark_factory_drives.py /tmp/factory_drives.json`. Скрипт измеряет интегрирование, обработку контактов и сбор поз без компиляции модели, сети и отрисовки. Штатный результат при 576 Гц — медиана трёх прогонов, остальные сценарии измеряются по одному разу.
+In the baked **v2** clip, MuJoCo simulates the torso, both feet, head, and antenna under gravity, actuators, and contact forces. Friction jaws hold the head; a magnet and two joints lock on contact. The press locks the head at `7.85 s`, the antenna snaps in at `11.38 s`, the robot transfers to the cart at `12.5 s`, and after the shutter closes at `18.75 s` parts reset procedurally. The contact geometry is simplified, tool/pallet/cart trajectories are prescribed in the baked clip, and the built-in `rigid_body` solver is unchanged.
 
-| Частота | Расчёт 18,75 с на тестовой машине | Ускорение относительно реального времени | Макс. проникновение |
-| --- | ---: | ---: | ---: |
-| 288 Гц | 0,82 с | 22,9× | 1,39 мм |
-| 576 Гц | 1,43 с | 13,1× | 0,52 мм |
-| 1152 Гц | 2,86 с | 6,6× | 0,42 мм |
+**Interactive live mode** — install `uv pip install -e '.[contacts]'`, run `./start.sh demos/factory`, switch to the `contacts` revision, and click **Live Physics** next to the timeline. The local server steps MuJoCo at a fixed `1/576 s` and streams live poses, per-update peak forces, max penetration since reset, and lock timestamps:
 
-До добавления приводов тот же цикл при 576 Гц занимал 1,22 с (медиана трёх прогонов). При сопротивлении 25% сборка завершилась, при 70% пресс остановился на 8,10 с без дополнительного упора. Все четыре испытания с упором остановили выбранный механизм. В JSON поле `passed` означает успешную доставку робота, поэтому для остановленных прогонов оно равно `false`. Сведения о заклинивании находятся в `stall`, единицы усилия и ошибки — Н и м для поступательных осей, Н·м и рад для вращательных.
+- **12 force-limited servo drives**: shoulder, elbow, and wrist on both arms, two jaws, press, conveyor pallet, lift, and cart (gravity-compensated; 34 conveyor rollers rotate from actual pallet travel). Self-collisions between mechanisms are disabled.
+- **Drive resistance**: scales viscous damping across all axes (at 100% and 1 m/s or 1 rad/s, resistance matches peak axis force/torque). Hover any indicator row to inspect force and tracking error.
+- **Obstacle stall test**: place a red stop in front of the conveyor, either arm, or the press (contact starts at a 1 mm gap). A stall triggers when force reaches **≥ 98%** of the limit and error exceeds **20 mm / 0.02 rad**, sustained for **≥ 0.1 s** with motion within **20 mm / 0.02 rad**.
+- **Controls & presets**: live sliders for jaw friction, foot friction, gravity, and resistance (e.g., drop grip friction to `0.005` at 2 s). **Nudge** applies an impulse toward the platform edge (advancing one frame when paused); **+1 frame** runs 24 solver steps; **Reset** preserves slider values; presets include nominal, slippery grip, slippery feet, and lunar gravity. **Exit** returns to the original clip without modifying history or GLB files.
 
-Проверка управления в Chromium — `.venv/bin/python tests/factory_live_ui_test.py`.
-
-### Повторный расчёт
-
-Для записи физического цикла в отдельный проект с обеими ревизиями используйте новый каталог. [Генератор](examples/factory_contacts.py) рассчитывает цикл с приводами и записывает позы робота и его деталей. Дорожки механизмов в GLB сохраняют целевые траектории для запуска живой симуляции.
+Before drives were added, the 576 Hz cycle took `1.22 s` (median of 3 runs). At 25% resistance the build completed; at 70% the press stalled at `8.10 s` without an added stop. All four obstacle tests halted their targeted mechanism (`passed: false` in JSON with stall details in `stall`; force/error units are `N`/`m` for linear axes and `N·m`/`rad` for rotational axes).
 
 ```sh
+# Benchmark drives without writing a revision
+.venv/bin/python examples/benchmark_factory_drives.py /tmp/factory_drives.json
+
+# Playwright UI verification for live controls
+.venv/bin/python tests/factory_live_ui_test.py
+
+# Regenerate a standalone factory project with both revisions and benchmarks
 uv pip install -e '.[contacts]'
 .venv/bin/python examples/factory.py projects/factory_copy
 .venv/bin/python examples/factory_contacts.py projects/factory_copy --expected 1 --benchmark projects/contacts.json
 ```
 
-Команда с `--benchmark` сравнивает 288, 576 и 1152 Гц, затем отдельно снижает трение губок и подошв. В JSON поле `seconds` измеряет цикл симуляции со сбором показаний. Сборка и проверка GLB измеряются отдельно. Для успешного прогона нужны все три срабатывания креплений, контакты обеих стоп с обеими опорами, отклонение от центра доставки менее 30 мм, проникновение менее 2 мм и отсутствие падений на пол и предупреждений решателя. Неудачные прогоны остаются в отчёте.
+Passing criteria in `--benchmark`: all 3 locks engaged, both feet contacting both supports, delivery error `< 30 mm`, max penetration `< 2 mm`, no falls to the floor, and zero solver warnings. Failed runs remain in the JSON report.
 
-## Структура репозитория
+</details>
 
-- `src/agent3d/` — пакет ядра:
-  - `desk.py` — CLI-режим `desk` и базовые пути (`HERE`, `WORK`, `DEMOS`, `EXAMPLES`, `WEB`).
-  - `assembly.py` — транзакционные операции, история ревизий с SHA-256, файловая блокировка и откат.
-  - `solid.py`, `graph.py`, `model.py` — параметрический CSG (`mode=solid`), граф опор и солвер.
-  - `glb_tools.py`, `mesh_io.py`, `mesh_stage.py`, `physics.py` — нативный I/O и проверка glTF 2.0 `.glb` (топология, объём, род, пересечения), UV/Edit/Sculpt/Shape Keys и физика Rigid Body / Cloth.
-  - `materials.py` — PBR-материалы (29 пресетов), студийное освещение (8 пресетов), процедурные шейдеры и path-traced фоторендер через Bob.
-  - `assets.py` — библиотека процедурных студийных ассетов (`add_asset`).
-  - `mesh_gateway.py` — шлюз генерации 3D-мешей (`generate_mesh`: офлайн-генератор и внешний HTTP-эндпоинт через `MESH_GEN_URL` + `MESH_GEN_API_KEY`), передающий меши в общий конвейер `import_mesh` с проверкой `glb_tools`.
-  - `bob_fx.py`, `bob_views.py`, `bob_common.py`, `animate.py` — процедурные сцены, ортографические/изометрические рендеры, анимация и видео.
-  - `native_photo.py`, `native_photo.cpp` — опциональный CPU path tracer (`render.engine: "agent3d"`) на базе Embree 4 и Open Image Denoise 2.
-  - `factory_live.py`, `factory_physics.py`, `factory_drives.py` — менеджер сеансов, физика MuJoCo и модели приводов для живой симуляции фабрики роботов.
-  - `studio.py` — локальный HTTP-сервер (`GET /api/presets`, проекты, история, превью, экспорт GLB/GIF/MP4).
-  - `sdk.py` — Code Mode Python SDK (`Scene`) и ограниченный исполнитель сниппетов (`run_code_snippet`).
-  - `server.py` — MCP stdio-сервер (`agent3d-mcp <project_dir>`) с инструментами `assembly`, `run_code` и `desk`.
-- `demos/` — готовые демонстрационные проекты (`joint`, `flange`, `enclosure`, `rack`, `lamp`, `character`, `showcase`, `factory`, `valley`, `lodge`, `physics`, `lidar_scan`, `lidar_pointnet_hag`, `lidar_diorama_conflict`, `demo`).
-- `examples/` — JSON-спецификации для создания и тестирования сцен.
-- `tests/` — модульные тесты, Playwright E2E-тесты и бенчмарк LLM/VLM (`benchmark_llm.py`).
-- `web/` — фронтенд студии (WebGL 2 / Three.js).
+---
 
-> Поля JSON-схемы `blender_ops` / действие `blender_op` сохранены для обратной совместимости, но исполняются полностью в Python + Bob.
+<a id="code-mode"></a>
+## AI Agent Integration: Code Mode, Python SDK & MCP
 
-## Возможности студии 2.1
-
-- **29 PBR-пресетов материалов** (включая `anodized_black`, `titanium`, `frosted_glass`, `carbon_fiber`, `matte_plastic`, `velvet`, `terracotta`, `obsidian`, `emissive_cyan`).
-- **8 пресетов студийного света** (включая `product_white`, `cyberpunk`, `gallery`).
-- **Библиотека процедурных ассетов** (`add_asset`): `pedestal_round`, `display_plinth`, `studio_backdrop`, `crate_beveled`, `hex_tile`, `arch_frame`, `lamp_spot`, `gear_blank`.
-- **Шлюз генерации мешей** (`generate_mesh`): встроенный офлайн-генератор или внешний HTTP-генератор (`MESH_GEN_URL`, опционально `MESH_GEN_API_KEY`).
-- **Каталог возможностей API:** `GET /api/presets` возвращает все материалы, сцены света, ассеты и доступные генераторы мешей.
-
-## Code Mode (Python SDK и MCP `run_code`)
-
-Для внешних AI-агентов (Codex, Claude Code, Antigravity) доступен Code Mode — серия правок, циклы, расчёты, импорт текстурированных `.glb` по `path` и рендер выполняются за **один** шаг с автоматическим трекингом ревизий и компактным `summary()`:
+| Interface | Best For | Entry Point |
+|---|---|---|
+| **MCP `run_code`** | Multi-step builds, loops, math, mesh import, and rendering in one turn | `agent3d-mcp <project_dir>` |
+| **MCP `assembly`** | Single atomic operations (`catalog`, `patch`, `material`, `render_photo`) | `agent3d-mcp <project_dir>` |
+| **Python SDK (`Scene`)** | Scripts, tests, and procedural demo generators | `from agent3d.sdk import Scene` |
+| **CLI** | One-off terminal and CI commands outputting JSON | `.venv/bin/python -m agent3d.assembly` |
+| **Studio HTTP API** | Interactive viewer, history, comparison, GLB/GIF/MP4 export | `./start.sh --no-browser` |
 
 ```python
 from agent3d.sdk import Scene
@@ -202,27 +264,113 @@ with Scene("demos/my_scene") as s:
     print(s.summary(), photo["file"])
 ```
 
-Для MCP-клиентов без shell тот же интерфейс доступен через инструмент `run_code(code)` (в пространстве имён доступны `scene`, `math`, `json`, `print(...)` и возврат через `result = ...`; файловый I/O и импорты отключены).
+MCP clients without shell access can run the same workflow through `run_code(code)` (exposes `scene`, `math`, `json`, `print(...)`, and return value `result = ...`; file I/O and imports are disabled). Launch the stdio server with `agent3d-mcp <project_dir>` or `.venv/bin/python -m agent3d.server <project_dir>`.
 
-## Проверка и бенчмарки
+---
+
+<a id="capabilities"></a>
+## Studio 2.1 Capabilities
+
+| Feature | Details |
+|---|---|
+| **29 PBR material presets** | Including `anodized_black`, `titanium`, `frosted_glass`, `carbon_fiber`, `matte_plastic`, `velvet`, `terracotta`, `obsidian`, and `emissive_cyan`. |
+| **8 studio lighting presets** | Including `product_white`, `cyberpunk`, and `gallery`. |
+| **Procedural asset library (`add_asset`)** | `pedestal_round`, `display_plinth`, `studio_backdrop`, `crate_beveled`, `hex_tile`, `arch_frame`, `lamp_spot`, and `gear_blank`. |
+| **Mesh generation gateway (`generate_mesh`)** | Built-in offline generator or external HTTP endpoint (`MESH_GEN_URL`, optional `MESH_GEN_API_KEY`), routed through `import_mesh` and `glb_tools` verification. |
+| **Capabilities API** | `GET /api/presets` returns all materials, lighting presets, assets, and available mesh generators. |
+
+---
+
+<a id="structure"></a>
+## Repository Structure
+
+```text
+src/agent3d/
+├── desk.py               # Legacy desk CLI and root path constants (HERE, WORK, DEMOS, EXAMPLES, WEB)
+├── assembly.py           # Transactional ops, SHA-256 revision history, file locking, rollback
+├── solid.py / graph.py / model.py
+│                         # Parametric CSG (mode=solid), support graph, and solver
+├── glb_tools.py / mesh_io.py / mesh_stage.py / physics.py
+│                         # Native glTF 2.0 I/O & checks, UV/Edit/Sculpt/Shape Keys, Rigid Body & Cloth
+├── materials.py          # 29 PBR presets, 8 lighting presets, procedural shaders, Bob photo render
+├── assets.py             # Procedural studio asset library (add_asset)
+├── mesh_gateway.py       # Offline & HTTP mesh generation gateway (generate_mesh)
+├── bob_fx.py / bob_views.py / bob_common.py / animate.py
+│                         # Procedural scenes, ortho/iso views, animation, and video export
+├── native_photo.py / native_photo.cpp
+│                         # Optional CPU path tracer (Embree 4 + OIDN 2 + OpenMP)
+├── gpu_photo.py / gpu_photo.cpp / gpu_photo.comp
+│                         # Optional cross-platform Vulkan Compute GPU path tracer (agent3d_gpu)
+├── geo_nodes.py          # Pure-Python Geometry Nodes DAG engine & procedural fields
+├── rigging.py            # glTF 2.0 skinning, auto-weights, 2-bone pole IK, FABRIK & constraints
+├── sculpt.py             # 10-brush sculpting, symmetry, masking & conforming local subdivision
+├── platform_utils.py     # Cross-platform locking, Bob lookup, cache dirs & process groups
+├── factory_live.py / factory_physics.py / factory_drives.py
+│                         # Live MuJoCo session manager, physics world, and servo drive models
+├── studio.py             # Local HTTP server (projects, presets, history, previews, GLB/GIF/MP4)
+├── sdk.py                # Code Mode Python SDK (Scene) and sandboxed run_code_snippet
+└── server.py             # MCP stdio server (assembly, run_code, desk)
+
+demos/                    # joint, flange, enclosure, rack, lamp, character, showcase, factory,
+                          # valley, lodge, physics, lidar_scan, lidar_pointnet_hag,
+                          # lidar_diorama_conflict, demo
+examples/                 # JSON scene specs, demo generators, and benchmark scripts
+docs/                     # Concise English reference for AI agents
+tests/                    # Unit tests, Playwright E2E scripts, and LLM/VLM benchmark harness
+web/                      # Studio browser frontend (WebGL 2 / Three.js)
+```
+
+> JSON schema fields `blender_ops` and action `blender_op` are retained for backward compatibility and execute entirely in Python + Bob.
+
+---
+
+<a id="documentation"></a>
+## Documentation
+
+Concise reference guides designed for both humans and AI agents live under [docs/](docs/README.md):
+
+| Guide | Contents |
+|---|---|
+| [docs/README.md](docs/README.md) | Overview, interface selection, core invariants, and typical agent loop |
+| [docs/mcp-and-sdk.md](docs/mcp-and-sdk.md) | MCP tools (`assembly`, `run_code`, `desk`), Python SDK `Scene`, CLI, and HTTP API |
+| [docs/scene-spec.md](docs/scene-spec.md) | `mode: "solid"` schema, primitives, `ops`, assets, imports, and `blender_ops` |
+| [docs/materials-lighting-render.md](docs/materials-lighting-render.md) | PBR presets, shaders, lighting, mist, `agent3d` path tracer, AgX, HDRI, caustics |
+| [docs/animation-and-physics.md](docs/animation-and-physics.md) | Keyframes, rigs, IK, `jiggle`, GIF/MP4 export, `rigid_body`/`cloth`, live MuJoCo |
+| [docs/verification-and-troubleshooting.md](docs/verification-and-troubleshooting.md) | Automated geometry checks, `faces`/`preview`/`diff`, Cycles MAE, common errors |
+
+---
+
+<a id="verification"></a>
+## Verification & Benchmarks
 
 ```sh
-# Все модульные тесты
+# All unit tests
 .venv/bin/python -m unittest discover -s tests -p "test_*.py" -v
 
-# Playwright E2E UI-тесты
+# Playwright E2E UI tests
 .venv/bin/python tests/studio_test.py
 .venv/bin/python tests/v07_ui_test.py
 .venv/bin/python tests/v08_ui_test.py
 .venv/bin/python tests/v09_ui_test.py
 .venv/bin/python tests/v10_ui_test.py
+.venv/bin/python tests/factory_live_ui_test.py
+.venv/bin/python tests/lodge_ui_test.py
 
-# Бенчмарк провайдеров планирования
+# Planning provider benchmarks
 .venv/bin/python tests/benchmark_llm.py --provider local
 .venv/bin/python tests/benchmark_llm.py --provider mock
-# С живыми ключами:
+# With live API credentials:
 # OPENAI_MODEL=gpt-4.1 OPENAI_API_KEY=... .venv/bin/python tests/benchmark_llm.py --provider openai
 # .venv/bin/python tests/benchmark_llm.py --provider all-configured
 ```
 
-Реальные запросы к облачным моделям, Codex CLI и Ollama в текущем окружении не выполнялись (API-ключи и CLI не настроены); HTTP-цикл и JSON-планирование проверены на loopback-имитаторе через `tests/benchmark_llm.py --provider mock`.
+Live calls to cloud LLMs, Codex CLI, and Ollama are not run in the default unconfigured environment; the HTTP loop and JSON planning flow are verified against a loopback simulator via `tests/benchmark_llm.py --provider mock`.
+
+---
+
+## License & Credits
+
+Agent3D Studio is licensed under **[GPL-3.0-or-later](LICENSE)**.
+
+The Lakeside Lodge showcase uses CC0 assets from [Poly Haven](https://polyhaven.com/license):
+[Rough Wood](https://polyhaven.com/a/rough_wood) · [Stained Pine](https://polyhaven.com/a/stained_pine) · [Black Painted Planks](https://polyhaven.com/a/black_painted_planks) · [Weathered Brown Planks](https://polyhaven.com/a/weathered_brown_planks) · [Forest Ground 04](https://polyhaven.com/a/forest_ground_04) · [Mossy Rock](https://polyhaven.com/a/mossy_rock) · [Rock Moss Set 01](https://polyhaven.com/a/rock_moss_set_01) · [Pine Bark](https://polyhaven.com/a/pine_bark) · [Fir Tree 01](https://polyhaven.com/a/fir_tree_01) · [Fern 02](https://polyhaven.com/a/fern_02) · [Misty Pines](https://polyhaven.com/a/misty_pines).

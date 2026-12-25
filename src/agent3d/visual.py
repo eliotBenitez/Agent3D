@@ -13,6 +13,7 @@ from pathlib import Path
 
 from agent3d.desk import HERE, require
 from agent3d.assembly import execute_scene, solve
+from agent3d.platform_utils import popen_session_kwargs, terminate_process_tree
 from agent3d.multiview import (
     ORTHO_VIEWS,
     VIEW_TITLES,
@@ -68,8 +69,8 @@ class Job:
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
-            start_new_session=True,
             text=True,
+            **popen_session_kwargs(),
         )
         self.process = p
         start = time.monotonic()
@@ -85,10 +86,7 @@ class Job:
                     payload = None
         finally:
             if p.poll() is None:
-                try:
-                    os.killpg(p.pid, signal.SIGKILL)
-                except ProcessLookupError:
-                    pass
+                terminate_process_tree(p)
                 p.wait()
             self.process = None
 

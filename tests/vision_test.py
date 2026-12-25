@@ -1,4 +1,6 @@
 import re
+import tempfile
+from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
@@ -35,7 +37,8 @@ with sync_playwright() as pw:
     assert len(values) == 3 and values[-1] > 93 and values[-1] > values[0], values
     assert p.locator("#strip button").count() >= 3
     print(p.inner_text("#events"), flush=True)
-    p.screenshot(path="vision.png")
+    with tempfile.TemporaryDirectory() as tmp:
+        p.screenshot(path=str(Path(tmp) / "vision.png"))
     p.click("#strip button:last-child")
     p.click("#closeLight")
     p.click("#reject")

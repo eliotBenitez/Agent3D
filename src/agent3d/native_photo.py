@@ -5,9 +5,11 @@ import hashlib
 import io
 import math
 import os
+import shlex
 import shutil
 import struct
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 
@@ -16,35 +18,132 @@ from PIL import Image, ImageColor
 from agent3d.desk import WEB, require
 from agent3d.glb_tools import _world_matrices, read_glb
 from agent3d.materials import WORLD_ENVIRONMENTS, validate_scene_cfg
+from agent3d.platform_utils import cache_dir
 from agent3d.solid import make_resolvers
 
 DEFAULT_WATER_RIPPLE = 0.012
 
 
+def _compile_command(source, binary, plat=None, which=shutil.which):
+    p = (plat if plat is not None else sys.platform).lower()
+    is_win = p.startswith("win")
+    is_mac = p == "darwin"
+    env_cxx = os.environ.get("CXX")
+    extra_cxx = shlex.split(os.environ.get("AGENT3D_CXXFLAGS", ""), posix=not is_win)
+    extra_ld = shlex.split(os.environ.get("AGENT3D_LDFLAGS", ""), posix=not is_win)
+    if is_win:
+        deps = (
+            "Для рендера Agent3D на Windows нужны MSVC (cl.exe) или clang++/g++ (MSYS2/MinGW), "
+            "GLM, Embree 4 и Open Image Denoise 2 (при необходимости задайте EMBREE_DIR и OIDN_DIR)"
+        )
+        cxx = env_cxx or which("cl") or which("clang++") or which("g++")
+    elif is_mac:
+        deps = (
+            "Для рендера Agent3D на macOS нужны clang++/g++, libomp, glm, embree и open-image-denoise "
+            "(например, brew install libomp glm embree open-image-denoise)"
+        )
+        cxx = env_cxx or which("clang++") or which("g++")
+    else:
+        deps = "Для рендера Agent3D нужны g++ с OpenMP, GLM, Embree 4 и Open Image Denoise 2"
+        cxx = env_cxx or which("g++") or which("clang++")
+    require(cxx, deps)
+    cxx_name = Path(cxx).name.lower()
+
+    include_dirs = []
+    lib_dirs = []
+    for env_key in ("EMBREE_DIR", "OIDN_DIR"):
+        root = os.environ.get(env_key)
+        if root:
+            rp = Path(root)
+            include_dirs.append(rp / "include")
+            lib_dirs.append(rp / "lib")
+
+    if is_win and cxx_name in ("cl", "cl.exe"):
+        inc_flags = [f"/I{d}" for d in include_dirs]
+        lib_flags = [f"/LIBPATH:{d}" for d in lib_dirs]
+        cmd = [
+            cxx,
+            "/nologo",
+            "/std:c++17",
+            "/O2",
+            "/EHsc",
+            "/openmp",
+            *extra_cxx,
+            *inc_flags,
+            str(source),
+            f"/Fe:{binary}",
+            "/link",
+            *lib_flags,
+            "embree4.lib",
+            "OpenImageDenoise.lib",
+            *extra_ld,
+        ]
+        return cmd, deps
+
+    if is_mac:
+        for prefix in (Path("/opt/homebrew"), Path("/usr/local")):
+            if prefix.is_dir():
+                inc = prefix / "include"
+                lib = prefix / "lib"
+                if inc.is_dir():
+                    include_dirs.append(inc)
+                if lib.is_dir():
+                    lib_dirs.append(lib)
+        if "clang" in cxx_name:
+            omp_flags = ["-Xpreprocessor", "-fopenmp"]
+            for prefix in (Path("/opt/homebrew"), Path("/usr/local")):
+                omp_root = prefix / "opt" / "libomp"
+                if omp_root.is_dir():
+                    if (omp_root / "include").is_dir():
+                        include_dirs.append(omp_root / "include")
+                    if (omp_root / "lib").is_dir():
+                        lib_dirs.append(omp_root / "lib")
+            omp_libs = ["-lomp"]
+        else:
+            omp_flags = ["-fopenmp"]
+            omp_libs = []
+    else:
+        omp_flags = ["-fopenmp"]
+        omp_libs = []
+
+    inc_flags = [f"-I{d}" for d in include_dirs]
+    lib_flags = [f"-L{d}" for d in lib_dirs]
+    cmd = [
+        cxx,
+        "-std=c++17",
+        "-O3",
+        *omp_flags,
+        *extra_cxx,
+        *inc_flags,
+        str(source),
+        "-o",
+        str(binary),
+        *lib_flags,
+        "-lembree4",
+        "-lOpenImageDenoise",
+        *omp_libs,
+        *extra_ld,
+    ]
+    return cmd, deps
+
+
 def _executable():
     source = Path(__file__).with_suffix(".cpp")
     key = hashlib.sha256(source.read_bytes()).hexdigest()[:20]
-    cache = Path(os.environ.get("XDG_CACHE_HOME") or (Path.home() / ".cache")) / "agent3d"
-    cache.mkdir(mode=0o700, parents=True, exist_ok=True)
-    target = cache / f"photo-{key}"
+    cache = cache_dir("agent3d")
+    if sys.platform == "win32":
+        cache.mkdir(parents=True, exist_ok=True)
+    else:
+        cache.mkdir(mode=0o700, parents=True, exist_ok=True)
+    suffix = ".exe" if sys.platform == "win32" else ""
+    target = cache / f"photo-{key}{suffix}"
     if target.is_file():
         return target
-    deps = "Для рендера Agent3D нужны g++ с OpenMP, GLM, Embree 4 и Open Image Denoise 2"
-    require(shutil.which("g++"), deps)
     with tempfile.TemporaryDirectory(dir=cache) as td:
-        binary = Path(td) / "photo"
+        binary = Path(td) / f"photo{suffix}"
+        cmd, deps = _compile_command(source, binary)
         proc = subprocess.run(
-            [
-                "g++",
-                "-std=c++17",
-                "-O3",
-                "-fopenmp",
-                str(source),
-                "-o",
-                str(binary),
-                "-lembree4",
-                "-lOpenImageDenoise",
-            ],
+            cmd,
             capture_output=True,
             text=True,
             timeout=90,

@@ -77,9 +77,12 @@ Supported `render.look` values (case-insensitive):
 - `AgX - High Contrast` (`contrast=1.4, sat=0.95`)
 - `AgX - Very High Contrast` (`contrast=1.6, sat=0.90`)
 
-## 3. Native CPU Path Tracer (`render.engine = "agent3d"`)
+## 3. Native CPU Path Tracer (`render.engine = "agent3d"`) & GPU Backend (`"agent3d_gpu"`)
 
-### Build & Caching
+### Vulkan Compute GPU Path Tracer (`render.engine = "agent3d_gpu"`)
+Cross-platform headless Vulkan 1.1+ compute renderer (`src/agent3d/gpu_photo.cpp` + `src/agent3d/gpu_photo.comp` + `src/agent3d/gpu_photo.py`). Automatically compiles the GLSL 450 shader to SPIR-V (`glslc` or `glslangValidator`) and the C++17 Vulkan host into the per-user cache (`cache_dir("agent3d")`). Supports BVH acceleration, multi-bounce PBR metallic/roughness, Snell/Fresnel glass refraction, emissive materials, point/sun/area NEE lights with shadow rays, progressive SPP batching, and AgX/ACES/Filmic tonemapping. Requires Vulkan SDK headers/loader (`libvulkan` / `vulkan-1.lib`), `glslc` or `glslangValidator`, and a C++17 compiler (respects `VULKAN_SDK`, `CXX`, `AGENT3D_CXXFLAGS`, `AGENT3D_LDFLAGS`).
+
+### Build & Caching (CPU `agent3d`)
 `src/agent3d/native_photo.cpp` compiles automatically on first use into `$XDG_CACHE_HOME/agent3d/photo-<sha20>` (or `~/.cache/agent3d`). Requires `g++` with OpenMP, `glm`, `embree4`, and `OpenImageDenoise 2` headers/libraries. Editing `.cpp` automatically invalidates the cache hash.
 
 ### Physical Pipeline (Cycles Parity)

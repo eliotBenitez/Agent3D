@@ -103,16 +103,28 @@ Executed by the pure Python/NumPy `mesh_stage` (zero Blender) over Bob geometry 
 |---|---|
 | `uv_unwrap` | `id`, `method` (`smart`, `cube`, `cylinder`, `sphere`), `angle_deg` (`1..89`), `margin` (`0..0.5`) |
 | `edit` | `id`, `kind` (`subdivide`, `smooth`, `bevel`, `decimate`, `remesh`, `solidify`, `extrude_region`), `cuts` (`1..4`), `smoothness` (`0..1`), `iterations` (`1..30`), `factor` (`0..1`), `offset` (`-1..1`), `segments` (`1..8`), `ratio` (`0.05..0.95`), `voxel_size` (`0.002..0.5`), `thickness` (`0.0005..0.5`), `at`, `radius`, `side`, `depth` |
-| `sculpt` | `id`, `brush` (`inflate`, `grab`, `smooth`, `flatten`, `pinch`), `at` or `strokes` (1..32), `radius` (`0.005..50`), `strength` (`-2..2`), `delta`, `falloff` (`smooth`, `sharp`, `sphere`) |
+| `sculpt` | `id`, `brush` (`inflate`, `grab`, `smooth`, `flatten`, `pinch`, `draw`, `clay`, `crease`, `scrape`, `snake_hook`), `at` or `strokes` (`1..128`), `radius` (`0.005..50`), `strength` (`-2..2`), `delta`, `falloff` (`smooth`, `sharp`, `sphere`), `symmetry` (`["x","y","z"]`), `mask` (`at`+`radius` or `axis`+`min`/`max`, `invert`), `detail_size` (`0.005..2.0`, conforming local subdivision), `spacing` (`0.05..2.0`). See [examples/sculpted_bust.json](../examples/sculpted_bust.json). |
 | `shape_key` | `id`, `name` (`[A-Za-z][A-Za-z0-9_]{0,31}`), `kind` (`inflate`, `grab`, `pinch`, `stretch`, `twist`), `at`, `radius`, `strength`, `delta`, `axis`, `value` (`0..1`), `animate` (2..64 `[frame, value]` pairs) |
 | `rigid_body` | `active` (1..32 IDs or `{id, mass, restitution, friction, shape}`), `passive`, `frames` (`10..240`), `fps` (`1..60`), `gravity` (`-50..50`); `shape` ∈ `CONVEX_HULL`, `MESH`, `BOX`, `SPHERE` |
 | `cloth` | `id`, `colliders`, `frames` (`10..120`), `fps` (`1..60`), `subdivide` (`0..24`), `pin` (`none`, `corners`, `top`), `mode` (`animate`, `drape`), `samples` (`4..16`), `thickness`, `mass`, `stiffness` |
+| `skin_rig` | `id`, `preset` (`biped`, `quadruped`, `arm`, `tentacle`) or `bones`, `mode` (`capsule`, `rigid`), `falloff` (`1..12`), `frames` (`1..240`), `fps` (`1..60`), `clip`, `keyframes`, `ik` (2-bone pole IK & FABRIK), `constraints` (`look_at`, `copy_rotation`, `limit_rotation`) |
 | `terrain_slab` | `name`, `preset` (`valley`, `ridge`, `diorama`), `bounds: [x0,x1,y0,y1]`, `res: [nx,ny]` (`8..160`), `seed`, `height_scale` (`0.05..10`), `river`, `strata`, `towpath`, `stones` (`0..600`), `reeds` (`0..1200`), `contours` (`0..24`), `palette`, `floor_z` |
 | `foliage` | `name`, `preset` (`twilight_forest`, `diorama_trees`, `canopy_hero`), `trees` (1..80 4-tuples), `terrain_preset`, `terrain_seed`, `terrain_params`, `clear_boxes`, `seed`, `detail` (`low`, `high`) |
 | `point_cloud` | `name`, `sources` (1..12: `class`, `targets`, `color`, `emission`, `radius`, `density_pitch`, `max_points`, `drop_prob`, `ring_min`, `ring_max`, `center`), `noise`, `reveal`, `frames`, `fps`, `seed`, `bounds` |
 
 > **Ordering rule**: any topological `edit` (except `smooth`) must run **before** creating a `shape_key` on the same object.
 
-## 8. Legacy Support-Graph Mode (without `mode: "solid"`)
+## 8. Geometry Nodes (`geo_nodes` / `action: "geo_nodes"`)
+
+Deterministic pure-Python JSON DAG graphs (`doc["geo_nodes"]`, up to 32 graphs and 64 nodes each) that compile with **zero Bob or Blender dependency** and support `$param` references in all node and field inputs. Call `catalog` for `geo_node_types` and `geo_field_types`.
+
+- **Primitives (`geometry`)**: `box`, `grid`, `uv_sphere`, `icosphere`, `cylinder`, `cone`, `torus`, `object_info`.
+- **Curves (`curve` → `geometry`)**: `curve_line`, `curve_circle`, `curve_bezier`, `curve_to_mesh` (parallel-transport sweep with optional `profile` curve and `caps`).
+- **Modifiers (`geometry` → `geometry`)**: `transform`, `subdivide` (`level` `1..3`), `set_position` (constant vector or scalar field, `along_normal`, `selection` field filter), `solidify` (`mode`: `"z"` / `"normal"`), `join_geometry`, `array`.
+- **Points & instancing**: `distribute_points` (area-weighted sampling with optional Poisson `min_distance` and `selection` field, max `2000`), `mesh_to_points` (`vertices` / `faces`), `instance_on_points` (`align_normal`, field `scale`/`rotate_z`).
+- **Fields**: `noise` (3D fBm), `voronoi` (3D Worley F1), `wave` (directional or radial), `gradient` (`x`/`y`/`z`/`radial`), `random`, `math` (`add`, `sub`, `mul`, `div`, `min`, `max`, `pow`, `abs`, `clamp`, `smoothstep`).
+- **Safety**: socket types (`geometry`/`curve`/`points`) and acyclic DAG topology are validated before evaluation; triangle budget caps at `500,000`. See [examples/geo_nodes_garden.json](../examples/geo_nodes_garden.json).
+
+## 9. Legacy Support-Graph Mode (without `mode: "solid"`)
 
 Older axis-aligned support-graph format (see [ASSEMBLIES.md](../ASSEMBLIES.md)): `shape` (`box`/`cylinder`), `size: [x, y, z]`, `on: [ids]` (`[]` = floor), `xy: [x, y]`, `group`, `color`. `query` filters combine with AND: `id`, `group`, `shape`, `on`, `near`, `radius`. Rotations, PBR textures, and `render_photo` require `mode: "solid"`.

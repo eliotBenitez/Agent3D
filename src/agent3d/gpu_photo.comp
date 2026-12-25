@@ -1,0 +1,365 @@
+#version 450
+layout(local_size_x = 16, local_size_y = 16) in;
+
+struct BVHNode {
+    vec4 bmin_left;   // xyz = min, w = uintBitsToFloat(left_child or first_tri)
+    vec4 bmax_count;  // xyz = max, w = uintBitsToFloat(leaf_flag | count_or_right)
+};
+
+struct GpuTri {
+    vec4 v0_mat;      // xyz = v0, w = uintBitsToFloat(mat_idx)
+    vec4 e1_pad;      // xyz = v1 - v0
+    vec4 e2_pad;      // xyz = v2 - v0
+    vec4 n0_pad;      // xyz = n0
+    vec4 n1_pad;      // xyz = n1
+    vec4 n2_pad;      // xyz = n2
+};
+
+struct GpuMat {
+    vec4 base_rough;     // rgb = baseColor linear, w = roughness
+    vec4 emit_metal;     // rgb = emissive linear, w = metallic
+    vec4 trans_ior_pad;  // x = transmission, y = ior
+};
+
+struct GpuLight {
+    vec4 pos_kind;     // xyz = pos or dir (for sun), w = kind (0=point,1=sun,2=area)
+    vec4 color_power;  // rgb = color linear, w = power
+    vec4 radius_pad;   // x = radius
+};
+
+layout(std430, binding = 0) readonly buffer ParamsBuf {
+    vec4 cam_pos_fov;
+    vec4 cam_fwd_exp;
+    vec4 cam_right_tm;
+    vec4 cam_up_look;
+    vec4 world_rgb_str;
+    uvec4 dims_spp_bounces;  // width, height, batch_spp, max_bounces
+    uvec4 counts_batch;      // tri_count, mat_count, light_count, sample_offset
+};
+
+layout(std430, binding = 1) readonly buffer BVHBuf { BVHNode bvh_nodes[]; };
+layout(std430, binding = 2) readonly buffer TriBuf { GpuTri tris[]; };
+layout(std430, binding = 3) readonly buffer MatBuf { GpuMat mats[]; };
+layout(std430, binding = 4) readonly buffer LightBuf { GpuLight lights[]; };
+layout(std430, binding = 5) buffer AccumBuf { vec4 accum[]; };
+
+const float PI = 3.14159265358979323846;
+const float INF = 1e30;
+const float EPS = 1e-5;
+const uint LEAF_FLAG = 0x80000000u;
+
+// PCG hash RNG
+uint rng_next(inout uint state) {
+    state = state * 747796405u + 2891336453u;
+    uint word = ((state >> ((state >> 28u) + 4u)) ^ state) * 277803737u;
+    return (word >> 22u) ^ word;
+}
+
+float rand01(inout uint state) {
+    return float(rng_next(state)) * (1.0 / 4294967296.0);
+}
+
+void build_basis(vec3 n, out vec3 t, out vec3 b) {
+    vec3 ref = (abs(n.z) < 0.99) ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0);
+    t = normalize(cross(ref, n));
+    b = cross(n, t);
+}
+
+vec3 sample_cosine_hemisphere(vec3 n, inout uint rng) {
+    float u1 = rand01(rng);
+    float u2 = rand01(rng);
+    float r = sqrt(u1);
+    float phi = 2.0 * PI * u2;
+    vec3 t, b;
+    build_basis(n, t, b);
+    return normalize(t * (r * cos(phi)) + b * (r * sin(phi)) + n * sqrt(max(0.0, 1.0 - u1)));
+}
+
+vec3 sample_ggx_half(vec3 n, float rough, inout uint rng) {
+    float a = max(0.02, rough * rough);
+    float a2 = a * a;
+    float u1 = rand01(rng);
+    float u2 = rand01(rng);
+    float phi = 2.0 * PI * u1;
+    float cos_t = sqrt(max(0.0, (1.0 - u2) / max(1e-6, 1.0 + (a2 - 1.0) * u2)));
+    float sin_t = sqrt(max(0.0, 1.0 - cos_t * cos_t));
+    vec3 t, b;
+    build_basis(n, t, b);
+    return normalize(t * (sin_t * cos(phi)) + b * (sin_t * sin(phi)) + n * cos_t);
+}
+
+float ggx_d(float ndh, float rough) {
+    float a = max(0.02, rough * rough);
+    float a2 = a * a;
+    float d = ndh * ndh * (a2 - 1.0) + 1.0;
+    return a2 / max(1e-6, PI * d * d);
+}
+
+float schlick_f(float cos_t, float f0) {
+    float x = clamp(1.0 - cos_t, 0.0, 1.0);
+    float x2 = x * x;
+    return f0 + (1.0 - f0) * (x2 * x2 * x);
+}
+
+bool hit_aabb(vec3 ro, vec3 inv_rd, vec3 bmin, vec3 bmax, float tmax) {
+    vec3 t0 = (bmin - ro) * inv_rd;
+    vec3 t1 = (bmax - ro) * inv_rd;
+    vec3 tmin_v = min(t0, t1);
+    vec3 tmax_v = max(t0, t1);
+    float tn = max(max(tmin_v.x, tmin_v.y), max(tmin_v.z, EPS));
+    float tf = min(min(tmax_v.x, tmax_v.y), min(tmax_v.z, tmax));
+    return tf >= tn;
+}
+
+bool hit_tri(vec3 ro, vec3 rd, uint ti, inout float best_t, out float out_u, out float out_v) {
+    GpuTri tri = tris[ti];
+    vec3 pvec = cross(rd, tri.e2_pad.xyz);
+    float det = dot(tri.e1_pad.xyz, pvec);
+    if (abs(det) < 1e-8) return false;
+    float inv_det = 1.0 / det;
+    vec3 tvec = ro - tri.v0_mat.xyz;
+    float u = dot(tvec, pvec) * inv_det;
+    if (u < 0.0 || u > 1.0) return false;
+    vec3 qvec = cross(tvec, tri.e1_pad.xyz);
+    float v = dot(rd, qvec) * inv_det;
+    if (v < 0.0 || u + v > 1.0) return false;
+    float t = dot(tri.e2_pad.xyz, qvec) * inv_det;
+    if (t > EPS && t < best_t) {
+        best_t = t;
+        out_u = u;
+        out_v = v;
+        return true;
+    }
+    return false;
+}
+
+struct Hit {
+    float t;
+    vec3 pos;
+    vec3 normal;
+    uint mat_idx;
+    bool front;
+};
+
+bool trace_closest(vec3 ro, vec3 rd, out Hit hit) {
+    hit.t = INF;
+    if (counts_batch.x == 0u) return false;
+    vec3 inv_rd = 1.0 / mix(rd, vec3(1e-8), lessThan(abs(rd), vec3(1e-8)));
+    uint stack[64];
+    int sp = 0;
+    stack[sp++] = 0u;
+    uint best_ti = 0u;
+    float best_u = 0.0, best_v = 0.0;
+    bool found = false;
+
+    while (sp > 0) {
+        uint ni = stack[--sp];
+        BVHNode node = bvh_nodes[ni];
+        if (!hit_aabb(ro, inv_rd, node.bmin_left.xyz, node.bmax_count.xyz, hit.t)) continue;
+        uint first_or_left = floatBitsToUint(node.bmin_left.w);
+        uint flags = floatBitsToUint(node.bmax_count.w);
+        if ((flags & LEAF_FLAG) != 0u) {
+            uint cnt = flags & ~LEAF_FLAG;
+            for (uint i = 0u; i < cnt; ++i) {
+                float u, v;
+                if (hit_tri(ro, rd, first_or_left + i, hit.t, u, v)) {
+                    best_ti = first_or_left + i;
+                    best_u = u;
+                    best_v = v;
+                    found = true;
+                }
+            }
+        } else if (sp < 62) {
+            stack[sp++] = first_or_left;
+            stack[sp++] = flags;
+        }
+    }
+    if (!found) return false;
+    GpuTri tri = tris[best_ti];
+    hit.pos = ro + rd * hit.t;
+    vec3 n = normalize(tri.n0_pad.xyz * (1.0 - best_u - best_v) + tri.n1_pad.xyz * best_u + tri.n2_pad.xyz * best_v);
+    hit.front = dot(rd, n) < 0.0;
+    hit.normal = hit.front ? n : -n;
+    hit.mat_idx = floatBitsToUint(tri.v0_mat.w);
+    return true;
+}
+
+bool trace_occluded(vec3 ro, vec3 rd, float max_dist) {
+    if (counts_batch.x == 0u) return false;
+    vec3 inv_rd = 1.0 / mix(rd, vec3(1e-8), lessThan(abs(rd), vec3(1e-8)));
+    uint stack[64];
+    int sp = 0;
+    stack[sp++] = 0u;
+    float best_t = max_dist;
+    while (sp > 0) {
+        uint ni = stack[--sp];
+        BVHNode node = bvh_nodes[ni];
+        if (!hit_aabb(ro, inv_rd, node.bmin_left.xyz, node.bmax_count.xyz, best_t)) continue;
+        uint first_or_left = floatBitsToUint(node.bmin_left.w);
+        uint flags = floatBitsToUint(node.bmax_count.w);
+        if ((flags & LEAF_FLAG) != 0u) {
+            uint cnt = flags & ~LEAF_FLAG;
+            for (uint i = 0u; i < cnt; ++i) {
+                uint ti = first_or_left + i;
+                uint mi = floatBitsToUint(tris[ti].v0_mat.w);
+                if (mats[mi].trans_ior_pad.x > 0.5) continue; // let direct light pass glass
+                float u, v;
+                if (hit_tri(ro, rd, ti, best_t, u, v)) {
+                    return true;
+                }
+            }
+        } else if (sp < 62) {
+            stack[sp++] = first_or_left;
+            stack[sp++] = flags;
+        }
+    }
+    return false;
+}
+
+vec3 eval_world(vec3 rd) {
+    float str = world_rgb_str.w;
+    if (str <= 0.0) return vec3(0.0);
+    float up = clamp(rd.z * 0.5 + 0.5, 0.0, 1.0);
+    return world_rgb_str.rgb * str * mix(0.65, 1.15, up);
+}
+
+void main() {
+    uint px = gl_GlobalInvocationID.x;
+    uint py = gl_GlobalInvocationID.y;
+    uint w = dims_spp_bounces.x;
+    uint h = dims_spp_bounces.y;
+    if (px >= w || py >= h) return;
+
+    uint batch_spp = dims_spp_bounces.z;
+    uint max_bounces = dims_spp_bounces.w;
+    uint sample_off = counts_batch.w;
+    uint num_lights = counts_batch.z;
+
+    float aspect = float(w) / max(1.0, float(h));
+    float half_h = tan(radians(cam_pos_fov.w) * 0.5);
+    float half_w = half_h * aspect;
+
+    vec3 sum_rad = vec3(0.0);
+    for (uint s = 0u; s < batch_spp; ++s) {
+        uint sample_idx = sample_off + s;
+        uint rng = (px * 1973u) ^ (py * 9277u) ^ (sample_idx * 26699u) ^ 911u;
+        float jx = rand01(rng);
+        float jy = rand01(rng);
+        float u = ((float(px) + jx) / float(w)) * 2.0 - 1.0;
+        float v = 1.0 - ((float(py) + jy) / float(h)) * 2.0;
+
+        vec3 ro = cam_pos_fov.xyz;
+        vec3 rd = normalize(cam_fwd_exp.xyz + cam_right_tm.xyz * (u * half_w) + cam_up_look.xyz * (v * half_h));
+
+        vec3 throughput = vec3(1.0);
+        vec3 rad = vec3(0.0);
+
+        for (uint bounce = 0u; bounce < max_bounces; ++bounce) {
+            Hit hit;
+            if (!trace_closest(ro, rd, hit)) {
+                rad += throughput * eval_world(rd);
+                break;
+            }
+            GpuMat m = mats[hit.mat_idx];
+            vec3 base = m.base_rough.rgb;
+            float rough = clamp(m.base_rough.w, 0.04, 1.0);
+            vec3 emit = m.emit_metal.rgb;
+            float metal = clamp(m.emit_metal.w, 0.0, 1.0);
+            float trans = clamp(m.trans_ior_pad.x, 0.0, 1.0);
+            float ior = max(1.0, m.trans_ior_pad.y);
+
+            if (dot(emit, emit) > 0.0) {
+                rad += throughput * emit;
+            }
+
+            // Dielectric glass branch (Snell + Schlick Fresnel + TIR)
+            if (trans > 0.5) {
+                float eta = hit.front ? (1.0 / ior) : ior;
+                float cos_i = clamp(dot(-rd, hit.normal), 0.0, 1.0);
+                float f0 = ((1.0 - ior) / (1.0 + ior));
+                f0 = f0 * f0;
+                float refl_p = schlick_f(cos_i, f0);
+                vec3 refr = refract(rd, hit.normal, eta);
+                bool tir = length(refr) < 1e-4;
+                if (tir || rand01(rng) < refl_p) {
+                    rd = reflect(rd, hit.normal);
+                    ro = hit.pos + hit.normal * EPS;
+                } else {
+                    rd = normalize(refr);
+                    ro = hit.pos - hit.normal * EPS;
+                    throughput *= base;
+                }
+                continue;
+            }
+
+            // Direct lighting (NEE)
+            vec3 view_dir = -rd;
+            for (uint li = 0u; li < num_lights; ++li) {
+                GpuLight L = lights[li];
+                float kind = L.pos_kind.w;
+                vec3 ldir;
+                float ldist;
+                vec3 li_rad;
+                if (kind > 0.5 && kind < 1.5) { // sun
+                    ldir = normalize(-L.pos_kind.xyz);
+                    ldist = INF;
+                    li_rad = L.color_power.rgb * L.color_power.w;
+                } else { // point / area
+                    vec3 lp = L.pos_kind.xyz;
+                    if (L.radius_pad.x > 0.0) {
+                        vec3 t, b;
+                        build_basis(normalize(lp - hit.pos), t, b);
+                        float rr = sqrt(rand01(rng)) * L.radius_pad.x;
+                        float ang = 2.0 * PI * rand01(rng);
+                        lp += (t * cos(ang) + b * sin(ang)) * rr;
+                    }
+                    vec3 to_l = lp - hit.pos;
+                    float d2 = max(1e-4, dot(to_l, to_l));
+                    ldist = sqrt(d2);
+                    ldir = to_l / ldist;
+                    li_rad = L.color_power.rgb * (L.color_power.w / (4.0 * PI * d2));
+                }
+                float ndl = dot(hit.normal, ldir);
+                if (ndl <= 0.0) continue;
+                if (trace_occluded(hit.pos + hit.normal * EPS, ldir, ldist - EPS * 2.0)) continue;
+
+                vec3 hvec = normalize(ldir + view_dir);
+                float ndh = max(0.0, dot(hit.normal, hvec));
+                float vdh = max(0.0, dot(view_dir, hvec));
+                vec3 diff = base * ((1.0 - metal) / PI);
+                float spec_d = ggx_d(ndh, rough);
+                vec3 f0 = mix(vec3(0.04), base, metal);
+                float x = clamp(1.0 - vdh, 0.0, 1.0);
+                vec3 fres = f0 + (1.0 - f0) * (x * x * x * x * x);
+                vec3 spec = fres * (spec_d * 0.25);
+                rad += throughput * (diff + spec) * li_rad * ndl;
+            }
+
+            // Indirect BSDF sampling
+            float spec_prob = clamp(mix(0.25, 0.9, metal) * (1.0 - rough * 0.5), 0.05, 0.95);
+            if (rand01(rng) < spec_prob) {
+                vec3 hvec = sample_ggx_half(hit.normal, rough, rng);
+                vec3 new_rd = reflect(rd, hvec);
+                if (dot(new_rd, hit.normal) <= 0.0) break;
+                vec3 f0 = mix(vec3(0.04), base, metal);
+                throughput *= f0 / spec_prob;
+                rd = normalize(new_rd);
+            } else {
+                vec3 new_rd = sample_cosine_hemisphere(hit.normal, rng);
+                throughput *= base * (1.0 - metal) / (1.0 - spec_prob);
+                rd = new_rd;
+            }
+            ro = hit.pos + hit.normal * EPS;
+
+            if (bounce >= 3u) {
+                float p_surv = clamp(max(throughput.r, max(throughput.g, throughput.b)), 0.05, 0.95);
+                if (rand01(rng) > p_surv) break;
+                throughput /= p_surv;
+            }
+        }
+        sum_rad += max(rad, vec3(0.0));
+    }
+
+    uint pidx = py * w + px;
+    accum[pidx] += vec4(sum_rad, float(batch_spp));
+}

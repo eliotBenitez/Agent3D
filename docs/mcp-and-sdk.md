@@ -34,6 +34,7 @@ Exposed tools: `assembly`, `run_code`, and `desk` (legacy desk demo).
 | `animate` | write | **yes** | animation/rig updates (see [animation-and-physics.md](animation-and-physics.md)) | `revision`, `file`, `sha256`, `changed`, `geometry` |
 | `blender_op` | write | **yes** | mesh-stage op (`uv_unwrap`, `edit`, `sculpt`, `shape_key`, `rigid_body`, `cloth`, `terrain_slab`, `foliage`, `point_cloud`) | `revision`, `file`, `sha256`, `changed`, `geometry` |
 | `add_asset` | write | **yes** | `asset`, `id`, `at`, `rotate`, `scale`, `material`, `color`, `metallic`, `group` | `revision`, `file`, `sha256`, `changed`, `geometry` |
+| `geo_nodes` | write | **yes** | `id`, `nodes`, `output`, `at`, `rotate`, `scale`, `material`, `color`, `metallic`, `group`, `avoid` (or `delete: true`) | `revision`, `file`, `sha256`, `changed`, `geometry` |
 | `import_mesh` | write | **yes** | **`path`** (preferred) or `content` (base64) + `filename`, `id`, `at`, `rotate`, `scale`, `material` | `revision`, `file`, `sha256`, `changed`, `geometry` |
 | `generate_mesh` | write | **yes** | `prompt`, `provider` (`"auto"`/`"procedural"`/`"http"`), `format`, `id`, `at`, `rotate`, `scale`, `material` | `revision`, `file`, `sha256`, `changed`, `geometry`, `generated_mesh` |
 | `rollback` | write | **yes** | — (requires `rev >= 2`; writes a new revision copying `hist[-2]`) | `revision`, `file`, `sha256`, `restored_from` |

@@ -1,5 +1,4 @@
 import argparse
-import fcntl
 import hashlib
 import json
 import math
@@ -10,6 +9,7 @@ import tempfile
 from pathlib import Path
 
 from agent3d.model import SUPPORT, parts, recipe, transforms
+from agent3d.platform_utils import file_lock, resolve_bob
 
 HERE = Path(__file__).resolve().parents[2]
 WORK = HERE / ".runtime"
@@ -84,12 +84,11 @@ def execute(root, action, height=None, expected=None):
     root = Path(root).resolve()
     root.mkdir(exist_ok=True, parents=True)
     head = root / "history.json"
-    with (root / ".lock").open("a") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
+    with file_lock(root / ".lock"):
         require(
             not (root / "assembly.json").exists(), "Use a separate directory for desk"
         )
-        hist = json.loads(head.read_text()) if head.exists() else []
+        hist = json.loads(head.read_text(encoding="utf-8")) if head.exists() else []
         base = len(hist)
         if expected is not None:
             require(expected == base, "Stale revision")
@@ -157,7 +156,7 @@ def execute(root, action, height=None, expected=None):
                 if action == "init":
                     raw_glb = d / "desk.glb"
                     run(
-                        os.getenv("BOB", WORK / "bob/dist/bob-linux-x86_64"),
+                        resolve_bob(WORK),
                         "eval",
                         "--strict",
                         "--scene",
@@ -207,7 +206,7 @@ def execute(root, action, height=None, expected=None):
                 entry["restored_from"] = target["revision"]
             candidate.replace(root / name)
             hist.append(entry)
-            (d / "history").write_text(json.dumps(hist, indent=2))
+            (d / "history").write_text(json.dumps(hist, indent=2), encoding="utf-8")
             (d / "history").replace(head)
             return entry
 

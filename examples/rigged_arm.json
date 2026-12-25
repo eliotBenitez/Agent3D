@@ -1,0 +1,63 @@
+{
+  "mode": "solid",
+  "params": {},
+  "objects": {},
+  "geo_nodes": {
+    "arm_mesh": {
+      "material": { "preset": "titanium" },
+      "group": "rig",
+      "output": "placed",
+      "nodes": {
+        "cyl": {
+          "type": "cylinder",
+          "radius_bottom": 0.11,
+          "radius_top": 0.06,
+          "height": 1.2,
+          "segments": 16
+        },
+        "sub": {
+          "type": "subdivide",
+          "geometry": "cyl",
+          "level": 2
+        },
+        "placed": {
+          "type": "transform",
+          "geometry": "sub",
+          "at": [0.0, 0.0, 0.6]
+        }
+      }
+    }
+  },
+  "blender_ops": [
+    {
+      "op": "skin_rig",
+      "id": "arm_mesh",
+      "preset": "arm",
+      "size": 1.0,
+      "mode": "capsule",
+      "falloff": 4.0,
+      "frames": 24,
+      "fps": 24,
+      "clip": "arm_reach",
+      "ik": [
+        {
+          "chain": ["upper", "lower"],
+          "target": [
+            [1, [0.0, 0.25, 1.05]],
+            [12, [0.35, 0.35, 0.72]],
+            [24, [0.0, 0.25, 1.05]]
+          ],
+          "pole": [0.0, 1.0, 0.6]
+        }
+      ],
+      "constraints": [
+        {
+          "type": "limit_rotation",
+          "bone": "upper",
+          "min_deg": [-110, -110, -90],
+          "max_deg": [110, 110, 90]
+        }
+      ]
+    }
+  ]
+}

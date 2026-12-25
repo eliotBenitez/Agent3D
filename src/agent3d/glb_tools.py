@@ -1023,6 +1023,33 @@ def write_scene_glb(objs_list, out_glb, extra_gltf=None, extra_bin=b"", preserve
         gltf["accessors"].append(acc)
         return idx
 
+    def add_joints_acc(pts):
+        flat = [int(v) for j in pts for v in j]
+        raw = struct.pack(f"<{len(flat)}H", *flat)
+        bv_i = add_bv(raw, target=34962)
+        acc = {"bufferView": bv_i, "componentType": 5123, "count": len(pts), "type": "VEC4"}
+        idx = len(gltf["accessors"])
+        gltf["accessors"].append(acc)
+        return idx
+
+    def add_weights_acc(pts):
+        flat = [float(v) for w in pts for v in w]
+        raw = struct.pack(f"<{len(flat)}f", *flat)
+        bv_i = add_bv(raw, target=34962)
+        acc = {"bufferView": bv_i, "componentType": 5126, "count": len(pts), "type": "VEC4"}
+        idx = len(gltf["accessors"])
+        gltf["accessors"].append(acc)
+        return idx
+
+    def add_mat4_acc(mats_col_major):
+        flat = [float(v) for m in mats_col_major for v in m]
+        raw = struct.pack(f"<{len(flat)}f", *flat)
+        bv_i = add_bv(raw, target=None)
+        acc = {"bufferView": bv_i, "componentType": 5126, "count": len(mats_col_major), "type": "MAT4"}
+        idx = len(gltf["accessors"])
+        gltf["accessors"].append(acc)
+        return idx
+
     def add_scalar_f_acc(vals, include_minmax=False):
         raw = struct.pack(f"<{len(vals)}f", *(float(v) for v in vals))
         bv_i = add_bv(raw, target=None)
@@ -1058,6 +1085,10 @@ def write_scene_glb(objs_list, out_glb, extra_gltf=None, extra_bin=b"", preserve
         }
         if mo.uvs:
             attrs["TEXCOORD_0"] = add_vec2_acc(mo.uvs)
+        skin_data = getattr(mo, "skin_data", None)
+        if skin_data:
+            attrs["JOINTS_0"] = add_joints_acc(skin_data["joints"])
+            attrs["WEIGHTS_0"] = add_weights_acc(skin_data["weights"])
         idx_acc = add_indices_acc(mo.faces)
         mat_out = deepcopy(mo.mat)
         pbr_bundle = getattr(mo, "pbr_bundle", None)
@@ -1116,6 +1147,55 @@ def write_scene_glb(objs_list, out_glb, extra_gltf=None, extra_bin=b"", preserve
         gltf["nodes"].append(node)
         gltf["scenes"][0]["nodes"].append(node_i)
         node_idx_by_name[mo.name] = node_i
+
+        if skin_data:
+            joint_node_indices = []
+            for bi, bone in enumerate(skin_data["bones"]):
+                jn_i = len(gltf["nodes"])
+                jn = {
+                    "name": f"j_{mo.name}_{bone['name']}",
+                    "translation": skin_data["rest_translations_gltf"][bi],
+                    "rotation": [0.0, 0.0, 0.0, 1.0],
+                }
+                gltf["nodes"].append(jn)
+                joint_node_indices.append(jn_i)
+            for bi, ch_list in enumerate(skin_data["children"]):
+                if ch_list:
+                    gltf["nodes"][joint_node_indices[bi]]["children"] = [joint_node_indices[c] for c in ch_list]
+            for ri in skin_data["root_indices"]:
+                gltf["scenes"][0]["nodes"].append(joint_node_indices[ri])
+            skins_list = gltf.setdefault("skins", [])
+            skin_i = len(skins_list)
+            skins_list.append({
+                "name": skin_data["name"],
+                "joints": joint_node_indices,
+                "skeleton": joint_node_indices[skin_data["root_indices"][0]],
+                "inverseBindMatrices": add_mat4_acc(skin_data["ibm_col_major"]),
+            })
+            node["skin"] = skin_i
+            if skin_data.get("bone_anims"):
+                skin_samplers, skin_channels = [], []
+                for bi, track in sorted(skin_data["bone_anims"].items()):
+                    if not track:
+                        continue
+                    ts = [t for t, _ in track]
+                    vs = [quat_zup_to_gltf(q) for _, q in track]
+                    si = len(skin_samplers)
+                    skin_samplers.append({
+                        "input": add_scalar_f_acc(ts, True),
+                        "output": add_vec4_acc(vs),
+                        "interpolation": "LINEAR",
+                    })
+                    skin_channels.append({
+                        "sampler": si,
+                        "target": {"node": joint_node_indices[bi], "path": "rotation"},
+                    })
+                if skin_channels:
+                    animations.append({
+                        "name": skin_data["clip"],
+                        "samplers": skin_samplers,
+                        "channels": skin_channels,
+                    })
 
         if mo.anim_t or mo.anim_r:
             samplers, channels = [], []

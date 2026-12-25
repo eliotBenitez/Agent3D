@@ -6,6 +6,7 @@ from copy import deepcopy
 
 from agent3d.desk import require
 from agent3d.animate import compile_scene_script, validate_anim
+from agent3d.geo_nodes import validate_geo_nodes
 from agent3d.graph import check_id
 from agent3d.hybrid import validate_hybrid
 from agent3d.materials import emit_material, validate_scene_cfg
@@ -84,6 +85,7 @@ def compile_doc(doc):
             "rigs",
             "scene",
             "imports",
+            "geo_nodes",
             "blender_ops",
         },
         "Unknown document field",
@@ -91,12 +93,14 @@ def compile_doc(doc):
     params = doc.get("params", {})
     items = doc.get("objects")
     imports = doc.get("imports") or {}
+    geo_nodes = doc.get("geo_nodes") or {}
     require(
         isinstance(params, dict)
         and isinstance(items, dict)
         and isinstance(imports, dict)
-        and 1 <= len(items) + len(imports) <= 1024,
-        "Expected 1..1024 solids or imports",
+        and isinstance(geo_nodes, dict)
+        and 1 <= len(items) + len(imports) + len(geo_nodes) <= 1024,
+        "Expected 1..1024 solids, imports, or geo_nodes",
     )
 
     num, vec = make_resolvers(params)
@@ -540,6 +544,26 @@ def compile_doc(doc):
     validate_anim(doc, num, vec)
     validate_scene_cfg(doc.get("scene"), num, vec)
     h_meta = validate_hybrid(doc, num, vec)
+    geo_ids = validate_geo_nodes(doc, num, vec)
+    for name in geo_ids:
+        spec = geo_nodes[name]
+        mat_expr, fur_expr, color, metallic = emit_material(name, spec, num)
+        solved[name] = {
+            "code": f"geo_nodes({spec['output']})",
+            "center": vec(spec.get("at", [0, 0, 0])),
+            "q": orientation(vec(spec.get("rotate", [0, 0, 0]))),
+            "color": color,
+            "metallic": metallic,
+            "mat_expr": mat_expr,
+            "fur_expr": fur_expr,
+            "group": spec.get("group", "main"),
+            "shape": "geo_nodes",
+            "on": [],
+            "genus": None,
+            "avoid": spec.get("avoid", []),
+            "animated": h_meta["animated"],
+            "imported": True,
+        }
     for name in h_meta["imported"]:
         imp = imports[name]
         mat_expr, fur_expr, color, metallic = emit_material(name, imp, num)

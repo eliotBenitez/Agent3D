@@ -11,6 +11,7 @@ from pathlib import Path
 
 from agent3d.desk import WORK, require
 from agent3d.graph import check_id
+from agent3d.platform_utils import resolve_bob
 
 EASE_MODES = ("smooth", "linear", "hold", "in", "out", "bounce", "spring")
 CYCLE_MODES = ("walk", "run", "idle", "jump", "turn", "wave", "attack", "flap", "glide")
@@ -731,7 +732,7 @@ def render_media(doc, out_path, fmt="gif", clip=None, size="480x360", frames=24,
     from agent3d.solid import compile_bob_scene
 
     script, _ = compile_bob_scene(doc, clip_filter=clip)
-    bob = os.getenv("BOB", str(WORK / "bob/dist/bob-linux-x86_64"))
+    bob = resolve_bob(WORK)
     out = Path(out_path)
     out.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as td:
@@ -802,7 +803,7 @@ def render_bob_photo(doc, out_path, size="1280x720", spp=24, frame=None, fps=24,
     w, h = validate_render_size(size, max_dim=1920)
     size = f"{w}x{h}"
     require(type(spp) == int and 2 <= spp <= 256, "spp must be 2..256")
-    bob = os.getenv("BOB", str(WORK / "bob/dist/bob-linux-x86_64"))
+    bob = resolve_bob(WORK)
     out = Path(out_path)
     out.parent.mkdir(parents=True, exist_ok=True)
     t_ov = ((frame - 1) / float(fps)) if frame is not None else 2.2
@@ -836,7 +837,7 @@ def render_bob_cinema(doc, out_path, fmt="mp4", frames=96, fps=24, size="1280x72
     require(type(spp) == int and 2 <= spp <= 128, "spp must be 2..128")
     if fmt == "mp4":
         require(shutil.which("ffmpeg") is not None, "ffmpeg не найден для экспорта MP4")
-    bob = os.getenv("BOB", str(WORK / "bob/dist/bob-linux-x86_64"))
+    bob = resolve_bob(WORK)
     out = Path(out_path)
     out.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as td:

@@ -49,6 +49,16 @@ Up to 8 rigs may be defined in `rigs`. Each rig specifies **either** `preset` **
 
 Update animations or rigs via `assembly("animate", data={...}, expected=rev)` or `scene.animate(data)`.
 
+### glTF 2.0 Skinning (`skin_rig` / `scene.skin_rig(...)`)
+
+Pure-Python skeletal skinning (`src/agent3d/rigging.py`) writes real glTF 2.0 `skins` (`JOINTS_0`, `WEIGHTS_0`, `inverseBindMatrices`, joint node hierarchies, and skeletal animation channels) for Bob solids, imported meshes, and `geo_nodes` outputs:
+
+- **Presets**: `biped`, `quadruped`, `arm`, `tentacle` (or custom `bones`: `[{name, head, tail, parent}]`).
+- **Auto-weights**: `mode: "capsule"` (inverse distance falloff, top 4 influences normalized to `1.0`) or `"rigid"`.
+- **IK**: 2-bone chains use analytical law-of-cosines IK with optional `pole` vector; 3..8-bone chains use FABRIK.
+- **Constraints**: `look_at`, `copy_rotation` (`influence`), `limit_rotation` (`min_deg`/`max_deg`).
+- See [examples/rigged_arm.json](../examples/rigged_arm.json).
+
 ## 4. Video Export (`render_video`)
 
 ```python

@@ -1,6 +1,5 @@
 import argparse
 import base64
-import fcntl
 import json
 import os
 import shutil
@@ -9,6 +8,7 @@ import tempfile
 from pathlib import Path
 
 from agent3d.desk import EPS, WORK, require, sha
+from agent3d.platform_utils import file_lock, resolve_bob
 from agent3d.animate import apply_anim_op, render_media
 from agent3d.bob_views import render_views
 from agent3d.glb_tools import inspect_glb, quat_zup_to_gltf, read_glb, select_faces, write_glb, zup_to_gltf
@@ -23,6 +23,7 @@ from agent3d.hybrid import (
     validate_hybrid,
 )
 from agent3d.assets import apply_add_asset, list_assets
+from agent3d.geo_nodes import FIELD_TYPES as GEO_FIELD_TYPES, GEO_NODE_TYPES, apply_geo_nodes
 from agent3d.materials import apply_material_op, list_presets, render_photo
 from agent3d.mesh_gateway import generate_mesh_bytes, list_mesh_generators
 from agent3d.mesh_stage import run_mesh_stage
@@ -34,7 +35,7 @@ def has_hybrid(doc):
     return (
         isinstance(doc, dict)
         and doc.get("mode") == "solid"
-        and bool(doc.get("imports") or doc.get("blender_ops"))
+        and bool(doc.get("imports") or doc.get("blender_ops") or doc.get("geo_nodes"))
     )
 
 
@@ -81,7 +82,7 @@ class Engine:
     """Pure-Bob geometry engine (zero Blender / zero Baku daemon)."""
 
     def __init__(self):
-        self.temp = tempfile.TemporaryDirectory(dir="/tmp")
+        self.temp = tempfile.TemporaryDirectory()
         self.root = Path(self.temp.name)
         self.loaded = None
         self.cached_glb = self.root / "parts.glb"
@@ -90,7 +91,7 @@ class Engine:
         self.temp.cleanup()
 
     def build(self, nodes, out, doc=None):
-        bob = os.getenv("BOB", str(WORK / "bob/dist/bob-linux-x86_64"))
+        bob = resolve_bob(WORK)
         if has_animation(doc):
             script, anim_meta = compile_bob_scene(doc)
             self.loaded = None
@@ -247,6 +248,8 @@ def execute_scene(project, action, data=None, expected=None, engine=None, actor=
             "scenes": sorted(presets["scenes"].keys()),
             "scene_presets": presets["scenes"],
             "assets": list_assets(),
+            "geo_node_types": list(GEO_NODE_TYPES),
+            "geo_field_types": list(GEO_FIELD_TYPES),
             "mesh_generators": list_mesh_generators(),
             "import_formats": ["glb", "obj", "stl"],
             "pbr_textures_preserved": True,
@@ -255,16 +258,15 @@ def execute_scene(project, action, data=None, expected=None, engine=None, actor=
     root.mkdir(exist_ok=True, parents=True)
     head = root / "assembly.json"
     with (
-        (root / ".lock").open("a") as lock,
+        file_lock(root / ".lock"),
         tempfile.TemporaryDirectory(dir=root) as td,
     ):
-        fcntl.flock(lock, fcntl.LOCK_EX)
         tmp = Path(td)
         require(
             not (root / "history.json").exists(),
             "Use a separate directory for assemblies",
         )
-        hist = json.loads(head.read_text()) if head.exists() else []
+        hist = json.loads(head.read_text(encoding="utf-8")) if head.exists() else []
         rev = len(hist)
         if expected is not None:
             require(expected == rev, "Stale revision")
@@ -501,6 +503,8 @@ def execute_scene(project, action, data=None, expected=None, engine=None, actor=
             doc = dict(doc, imports=imports)
         elif action == "add_asset":
             doc = apply_add_asset(doc, data)
+        elif action == "geo_nodes":
+            doc = apply_geo_nodes(doc, data)
         elif action == "generate_mesh":
             require(
                 isinstance(data, dict) and doc.get("mode") == "solid",
@@ -604,7 +608,7 @@ def execute_scene(project, action, data=None, expected=None, engine=None, actor=
         )
         hist.append(dict(result, spec=doc, action=action, actor=actor, memory=memory))
         meta = tmp / "manifest"
-        meta.write_text(json.dumps(hist, indent=2))
+        meta.write_text(json.dumps(hist, indent=2), encoding="utf-8")
         candidate.replace(root / name)
         try:
             meta.replace(head)

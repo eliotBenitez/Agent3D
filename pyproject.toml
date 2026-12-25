@@ -31,4 +31,4 @@ agent3d-desk = "agent3d.desk:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-agent3d = ["native_photo.cpp"]
+agent3d = ["native_photo.cpp", "gpu_photo.cpp", "gpu_photo.comp"]

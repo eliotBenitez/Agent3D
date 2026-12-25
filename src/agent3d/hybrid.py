@@ -10,6 +10,7 @@ from copy import deepcopy
 from pathlib import Path
 
 from agent3d.desk import require
+from agent3d.platform_utils import resolve_bob
 from agent3d.bob_common import (
     FX_OPS,
     check_hex_color,
@@ -20,6 +21,7 @@ from agent3d.bob_common import (
 )
 from agent3d.graph import check_id
 from agent3d.materials import resolve_material
+from agent3d.sculpt import SCULPT_BRUSHES, SCULPT_FALLOFFS
 
 IMPORT_FORMATS = ("glb", "obj", "stl")
 UV_METHODS = ("smart", "cube", "cylinder", "sphere")
@@ -32,7 +34,6 @@ EDIT_KINDS = (
     "solidify",
     "extrude_region",
 )
-SCULPT_BRUSHES = ("inflate", "grab", "smooth", "flatten", "pinch")
 SHAPE_KEY_KINDS = ("inflate", "grab", "pinch", "stretch", "twist")
 RB_SHAPES = ("CONVEX_HULL", "MESH", "BOX", "SPHERE")
 CLOTH_PINS = ("none", "corners", "top")
@@ -103,7 +104,7 @@ def validate_hybrid(doc, num_fn, vec_fn):
         resolve_material(item, num_fn)
         imported_ids.append(name)
 
-    all_ids = set(objects) | set(imports)
+    all_ids = set(objects) | set(imports) | set(doc.get("geo_nodes") or {})
     for name, item in imports.items():
         avoid = item.get("avoid", [])
         require(
@@ -201,7 +202,22 @@ def validate_hybrid(doc, num_fn, vec_fn):
             modified.add(oid)
         elif kind == "sculpt":
             require(
-                set(op) <= {"op", "id", "brush", "at", "radius", "strength", "delta", "strokes", "falloff"},
+                set(op)
+                <= {
+                    "op",
+                    "id",
+                    "brush",
+                    "at",
+                    "radius",
+                    "strength",
+                    "delta",
+                    "strokes",
+                    "falloff",
+                    "symmetry",
+                    "mask",
+                    "detail_size",
+                    "spacing",
+                },
                 "Unknown sculpt field",
             )
             oid = req_id(op.get("id"))
@@ -210,7 +226,7 @@ def validate_hybrid(doc, num_fn, vec_fn):
                 vec_fn(op["at"], 3)
             if "strokes" in op:
                 st = op["strokes"]
-                require(isinstance(st, list) and 1 <= len(st) <= 32, "Expected 1..32 stroke points")
+                require(isinstance(st, list) and 1 <= len(st) <= 128, "Expected 1..128 stroke points")
                 for p in st:
                     vec_fn(p, 3)
             require("at" in op or "strokes" in op, "Sculpt requires at or strokes")
@@ -221,7 +237,33 @@ def validate_hybrid(doc, num_fn, vec_fn):
             if "delta" in op:
                 vec_fn(op["delta"], 3)
             if "falloff" in op:
-                require(op["falloff"] in ("smooth", "sharp", "sphere"), "Unknown sculpt falloff")
+                require(op["falloff"] in SCULPT_FALLOFFS, "Unknown sculpt falloff")
+            if "symmetry" in op and op["symmetry"] is not None:
+                sym = op["symmetry"]
+                require(
+                    isinstance(sym, list) and all(a in ("x", "y", "z") for a in sym) and len(set(sym)) == len(sym),
+                    "sculpt symmetry must be a unique subset of ['x','y','z']",
+                )
+            if "detail_size" in op and op["detail_size"] is not None:
+                require(oid not in has_shape_key, "Cannot use detail_size sculpt after creating shape_key")
+                require(0.005 <= num_fn(op["detail_size"]) <= 2.0, "detail_size must be 0.005..2.0")
+            if "spacing" in op and op["spacing"] is not None:
+                require(0.05 <= num_fn(op["spacing"]) <= 2.0, "spacing must be 0.05..2.0")
+            if "mask" in op and op["mask"] is not None:
+                ms = op["mask"]
+                require(isinstance(ms, dict), "sculpt mask must be a dict")
+                require(set(ms) <= {"at", "radius", "axis", "min", "max", "invert"}, "Unknown sculpt mask field")
+                if "at" in ms or "radius" in ms:
+                    vec_fn(ms.get("at"), 3)
+                    require(num_fn(ms.get("radius")) > 0, "mask radius must be > 0")
+                else:
+                    require(ms.get("axis") in ("x", "y", "z"), "mask requires at+radius or axis in x/y/z")
+                    if "min" in ms:
+                        num_fn(ms["min"])
+                    if "max" in ms:
+                        num_fn(ms["max"])
+                if "invert" in ms:
+                    require(isinstance(ms["invert"], bool), "mask invert must be bool")
             modified.add(oid)
         elif kind == "shape_key":
             require(
@@ -526,15 +568,25 @@ def validate_hybrid(doc, num_fn, vec_fn):
                 fps = f_fps
                 max_frames = max(max_frames, fr)
                 animated = True
+        elif kind == "skin_rig":
+            from agent3d.rigging import validate_skin_rig_op
+
+            oid, is_anim, op_fps, op_frames = validate_skin_rig_op(op, all_ids, num_fn, vec_fn)
+            modified.add(oid)
+            if is_anim:
+                animated = True
+                fps = op_fps
+                max_frames = max(max_frames, op_frames)
         else:
             raise ValueError(f"Unknown blender_op: {kind}")
 
     return {
-        "has_hybrid": bool(imports or ops),
+        "has_hybrid": bool(imports or ops or (doc.get("geo_nodes") or {})),
         "animated": animated,
         "fps": fps,
         "frames": max_frames,
         "imported": imported_ids,
+        "geo_nodes": sorted((doc.get("geo_nodes") or {}).keys()),
         "modified": modified,
     }
 
@@ -629,7 +681,7 @@ def _build_glb_bob_script(glb_path, doc, td_p, camera=None, spp=16, frames=1, fp
 
 
 def native_photo_enabled(doc):
-    return (doc.get("scene") or {}).get("render", {}).get("engine") == "agent3d"
+    return (doc.get("scene") or {}).get("render", {}).get("engine") in ("agent3d", "agent3d_gpu")
 
 
 def render_blend_photo(glb_path, doc, out_path, size="800x600", spp=32, camera=None, frame=None, timeout=None):
@@ -641,7 +693,12 @@ def render_blend_photo(glb_path, doc, out_path, size="800x600", spp=32, camera=N
     require(type(spp) == int and 4 <= spp <= 256, "spp must be 4..256")
     out = Path(out_path)
     out.parent.mkdir(parents=True, exist_ok=True)
-    if native_photo_enabled(doc):
+    engine = (doc.get("scene") or {}).get("render", {}).get("engine")
+    if engine == "agent3d_gpu":
+        from agent3d.gpu_photo import render_gpu
+
+        return render_gpu(glb_path, doc, out, w, h, spp, camera, 300 if timeout is None else timeout)
+    if engine == "agent3d":
         from agent3d.native_photo import render_native
 
         # A full-resolution CPU still can exceed four minutes on a busy machine.
@@ -651,7 +708,7 @@ def render_blend_photo(glb_path, doc, out_path, size="800x600", spp=32, camera=N
     ops = doc.get("blender_ops") or []
     if any(op.get("op") in FX_OPS for op in ops) and camera is None:
         return render_bob_photo(doc, out_path, size=size, spp=spp, frame=frame, timeout=timeout)
-    bob = os.getenv("BOB", str(WORK / "bob/dist/bob-linux-x86_64"))
+    bob = resolve_bob(WORK)
     with tempfile.TemporaryDirectory() as td:
         script = _build_glb_bob_script(glb_path, doc, Path(td), camera=camera, spp=spp, frames=1, fps=16)
         proc = subprocess.run(
@@ -698,7 +755,7 @@ def render_blend_video(
         require(shutil.which("ffmpeg") is not None, "ffmpeg не найден для экспорта MP4")
     out = Path(out_path)
     out.parent.mkdir(parents=True, exist_ok=True)
-    bob = os.getenv("BOB", str(WORK / "bob/dist/bob-linux-x86_64"))
+    bob = resolve_bob(WORK)
     with tempfile.TemporaryDirectory() as td:
         target = out if fmt == "gif" else Path(td) / "anim.y4m"
         script = _build_glb_bob_script(glb_path, doc, Path(td), camera=None, spp=spp, frames=frames, fps=fps)
