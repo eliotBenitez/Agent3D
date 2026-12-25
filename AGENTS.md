@@ -4,7 +4,7 @@
 
 Agent3D Studio runs on Python and the Bob renderer with a clean `src/` layout:
 
-- `src/agent3d/` — core package: `studio.py` (local HTTP server), `server.py` (MCP stdio server), `assembly.py` (transactional revisions), `desk.py` (legacy desk CLI and root path constants), `graph.py` (support graph), `glb_tools.py` (glTF 2.0 I/O and verification), `materials.py` (PBR and lighting presets), `assets.py` (procedural studio asset library), `mesh_gateway.py` (pluggable mesh generation gateway feeding `import_mesh`).
+- `src/agent3d/` — core package: `studio.py` (local HTTP server), `server.py` (MCP stdio server with `assembly`, `run_code`, `desk`), `sdk.py` (Code Mode `Scene` API and `run_code_snippet`), `assembly.py` (transactional revisions), `desk.py` (legacy desk CLI and root path constants), `graph.py` (support graph), `glb_tools.py` (glTF 2.0 I/O, verification, and PBR texture export to Bob), `materials.py` (PBR and lighting presets), `assets.py` (procedural studio asset library), `mesh_gateway.py` (pluggable mesh generation gateway feeding `import_mesh`).
 - `demos/` — bundled demo projects (e.g., `demos/lamp`, `demos/joint`, `demos/physics`) containing `assembly.json` and numbered `.glb` revisions.
 - `examples/` — JSON specifications for scenes and tests.
 - `tests/` — `unittest` modules (`test_*.py`), Playwright E2E scripts (`studio_test.py`, `v*_ui_test.py`), and LLM/VLM benchmark harness (`benchmark_llm.py`).

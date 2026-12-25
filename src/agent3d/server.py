@@ -7,6 +7,7 @@ from mcp.server.mcpserver.exceptions import ToolError
 
 from agent3d.desk import execute
 from agent3d.assembly import Engine, execute_scene
+from agent3d.sdk import run_code_snippet
 
 app = MCPServer("Agent3D")
 project = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else None
@@ -60,6 +61,15 @@ def assembly(
     try:
         return execute_scene(project, action, data, expected, worker, actor="MCP")
     except (ValueError, RuntimeError, OSError) as exc:
+        raise ToolError(str(exc)) from exc
+
+
+@app.tool()
+def run_code(code: str) -> dict:
+    """Code Mode: execute a short Python script against the pre-bound `scene` (Scene) object in a single turn. Available API: scene.catalog(), scene.apply(doc), scene.set_params(**k), scene.patch(updates), scene.add_asset(asset, ...), scene.import_mesh(path, ...), scene.generate_mesh(prompt, ...), scene.set_material(obj_id, preset=..., **fields), scene.set_lighting(scene_preset), scene.region(data), scene.animate(data), scene.mesh_op(data), scene.query(filters), scene.faces(obj_id, side, ...), scene.verify(), scene.rollback(), scene.preview(), scene.render_photo(size, spp, ...), scene.render_video(...), scene.summary(). Modules `math` and `json` are preloaded; file I/O and imports are disabled. Use `print(...)` and assign `result = ...` to return compact output."""
+    try:
+        return run_code_snippet(project, code, engine=worker, actor="MCP")
+    except (ValueError, RuntimeError, OSError, KeyError, TypeError, NameError, SyntaxError) as exc:
         raise ToolError(str(exc)) from exc
 
 
