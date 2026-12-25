@@ -628,19 +628,29 @@ def _build_glb_bob_script(glb_path, doc, td_p, camera=None, spp=16, frames=1, fp
     return "\n".join([*header, *lines, *extra]) + "\n"
 
 
-def render_blend_photo(glb_path, doc, out_path, size="800x600", spp=32, camera=None, frame=None, timeout=240):
-    """Render a still PNG strictly via Bob's path tracer (zero Blender)."""
+def native_photo_enabled(doc):
+    return (doc.get("scene") or {}).get("render", {}).get("engine") == "agent3d"
+
+
+def render_blend_photo(glb_path, doc, out_path, size="800x600", spp=32, camera=None, frame=None, timeout=None):
+    """Render a still with the selected hybrid photo engine."""
     from agent3d.desk import WORK
     from agent3d.animate import render_bob_photo
 
     w, h = validate_render_size(size, max_dim=1920)
     require(type(spp) == int and 4 <= spp <= 256, "spp must be 4..256")
+    out = Path(out_path)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    if native_photo_enabled(doc):
+        from agent3d.native_photo import render_native
+
+        # A full-resolution CPU still can exceed four minutes on a busy machine.
+        return render_native(glb_path, doc, out, w, h, spp, camera, 600 if timeout is None else timeout)
+    if timeout is None:
+        timeout = 240
     ops = doc.get("blender_ops") or []
     if any(op.get("op") in FX_OPS for op in ops) and camera is None:
         return render_bob_photo(doc, out_path, size=size, spp=spp, frame=frame, timeout=timeout)
-
-    out = Path(out_path)
-    out.parent.mkdir(parents=True, exist_ok=True)
     bob = os.getenv("BOB", str(WORK / "bob/dist/bob-linux-x86_64"))
     with tempfile.TemporaryDirectory() as td:
         script = _build_glb_bob_script(glb_path, doc, Path(td), camera=camera, spp=spp, frames=1, fps=16)

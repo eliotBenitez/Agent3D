@@ -26,6 +26,7 @@ export function initTimeline(ctx) {
   function syncTimeline() {
     const info = getAnimInfo();
     const bar = $("timeline");
+    ctx.onTimelineSync?.(info);
     if (!info.clips.length) {
       bar.hidden = true;
       return;
@@ -60,6 +61,7 @@ export function initTimeline(ctx) {
   $("clipSelect").onchange = () => {
     selectClip($("clipSelect").value);
     const info = getAnimInfo();
+    ctx.onTimelineSync?.(info);
     $("scrub").max = String(info.duration || 1);
     $("timeLabel").textContent = `0.00 / ${info.duration.toFixed(2)} с`;
   };

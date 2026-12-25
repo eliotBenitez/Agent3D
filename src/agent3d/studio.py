@@ -28,8 +28,9 @@ from agent3d.assembly import (
     solve,
 )
 from agent3d.assets import list_assets
+from agent3d.factory_live import factory_live, factory_sessions
 from agent3d.graph import check_id
-from agent3d.hybrid import render_blend_photo, render_blend_video
+from agent3d.hybrid import native_photo_enabled, render_blend_photo, render_blend_video
 from agent3d.materials import list_presets, render_photo
 from agent3d.mesh_gateway import list_mesh_generators
 from agent3d.multiview import normalize_references
@@ -68,6 +69,23 @@ def export(root, entry):
 pending = {}
 diffs = {}
 media_cache = {}
+_history_cache = {}
+
+
+def _history_entry(root):
+    manifest = root / "assembly.json"
+    st = manifest.stat()
+    stamp = (st.st_mtime_ns, st.st_size)
+    with lock:
+        cached = _history_cache.get(root)
+        if cached and cached[:2] == stamp:
+            return cached[2], cached[3]
+    entries = json.loads(manifest.read_text())
+    raw = json.dumps(entries).encode()
+    etag = f'"{stamp[0]:x}-{stamp[1]:x}"'
+    with lock:
+        _cache_put(_history_cache, 32, root, (*stamp, raw, etag))
+    return raw, etag
 
 
 def remove(token):
@@ -141,13 +159,24 @@ class Studio(BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass
 
-    def send(self, data, kind="application/json", code=200):
+    def send(self, data, kind="application/json", code=200, headers=None):
+        if code == 304:
+            self.send_response(304)
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Cache-Control", "no-store")
+            for k, v in (headers or {}).items():
+                self.send_header(k, v)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
         if not isinstance(data, bytes):
             data = json.dumps(data).encode()
         self.send_response(code)
         self.send_header("Content-Type", kind)
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Cache-Control", "no-store" if "json" in kind else "no-cache")
+        for k, v in (headers or {}).items():
+            self.send_header(k, v)
         self.send_header("Content-Length", str(len(data)))
         self.end_headers()
         self.wfile.write(data)
@@ -214,6 +243,16 @@ class Studio(BaseHTTPRequestHandler):
                 )
             if path == "/projects":
                 return self.send(list(self.server.projects))
+            # Only the bundled comparison and its stills are public here.
+            if path == "/renders/glass_caustic.png" or re.fullmatch(
+                r"/renders/lodge(?:_compare\.html|(?:_deck|_dock|_dock_neutral|"
+                r"_(?:agent3d|optics|final|caustics|v4)_(?:lake|deck|dock))?\.png)",
+                path,
+            ):
+                root = HERE / "renders"
+                f = (root / Path(path).name).resolve()
+                if f.parent == root and f.is_file():
+                    return self.send(f.read_bytes(), mimetypes.guess_type(f.name)[0])
             f = (WEB / ("index.html" if path == "/" else path[1:])).resolve()
             if f.is_relative_to(WEB) and f.is_file():
                 return self.send(f.read_bytes(), mimetypes.guess_type(f.name)[0])
@@ -273,6 +312,8 @@ class Studio(BaseHTTPRequestHandler):
             expected = command["expected"]
             require(type(expected) == int and expected > 0, "Missing revision")
             action = command["action"]
+            if action == "factory_live":
+                return self.send(factory_live(root, expected, command.get("data"), history_fn=history))
             if action == "diff":
                 entries = history(root)
                 require(expected == len(entries), "Stale revision")
@@ -328,7 +369,7 @@ class Studio(BaseHTTPRequestHandler):
                 transparent = bool(cfg.get("transparent", False))
                 with render_sem, tempfile.TemporaryDirectory(dir=root) as td:
                     out = Path(td) / "photo.png"
-                    if has_hybrid(doc):
+                    if has_hybrid(doc) or native_photo_enabled(doc):
                         src = root / last["file"]
                         require(
                             src.resolve().parent == root and sha(src) == last["sha256"],
@@ -438,6 +479,7 @@ class Studio(BaseHTTPRequestHandler):
                         result = execute_scene(
                             root, "publish", item, expected, engine, actor=item["actor"]
                         )
+                        _history_cache.pop(root, None)
                     remove(token)
                 return self.send(result)
             require(
@@ -474,10 +516,14 @@ class Studio(BaseHTTPRequestHandler):
                 result = execute_scene(
                     root, action, data, expected, engine, actor="Studio"
                 )
+                _history_cache.pop(root, None)
             return self.send(result)
-        entries = history(root)
         if m[2] == "history":
-            return self.send(entries)
+            raw, etag = _history_entry(root)
+            if self.headers.get("If-None-Match") == etag:
+                return self.send(b"", code=304, headers={"ETag": etag})
+            return self.send(raw, headers={"ETag": etag})
+        entries = history(root)
         require(m[2].endswith(".glb"), "Missing model")
         with lock:
             blob = export(root, entries[int(m[2][:-4]) - 1])
@@ -525,6 +571,9 @@ def main():
             "lamp",
             "character",
             "showcase",
+            "factory",
+            "valley",
+            "lodge",
             "physics",
             "lidar_scan",
             "lidar_pointnet_hag",

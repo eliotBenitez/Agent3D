@@ -95,8 +95,8 @@ def compile_doc(doc):
         isinstance(params, dict)
         and isinstance(items, dict)
         and isinstance(imports, dict)
-        and 1 <= len(items) + len(imports) <= 128,
-        "Expected 1..128 solids or imports",
+        and 1 <= len(items) + len(imports) <= 1024,
+        "Expected 1..1024 solids or imports",
     )
 
     num, vec = make_resolvers(params)

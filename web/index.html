@@ -55,6 +55,7 @@
           ><button id="grid" class="active">Сетка</button
           ><button id="fit" title="Вписать модель">⛶</button>
         </div>
+        <div id="lodgeViews" role="group" aria-label="Ракурсы сцены" hidden></div>
         <div id="manip">
           <button id="translate" title="Перемещение XYZ">✥</button
           ><button id="rotate" title="Вращение XYZ">↻</button
@@ -79,8 +80,20 @@
           <option value="2">2×</option>
         </select>
         <button id="skelBtn" hidden title="Показать кости скелета">Скелет</button>
+        <button id="simStart" class="primary" hidden>Живая физика</button>
         <button id="exportGif" title="Экспорт анимации в GIF">GIF</button>
         <button id="exportMp4" title="Экспорт видео в MP4">MP4</button>
+      </div>
+      <div id="simBar">
+        <button id="simPlay" class="primary">Пауза</button>
+        <button id="simStep" title="Один кадр при 24 кадрах/с">+1 кадр</button>
+        <button id="simReset">Сначала</button>
+        <progress id="simProgress" aria-label="Ход симуляции"></progress>
+        <span id="simTime"></span>
+        <select id="simSpeed" aria-label="Скорость симуляции">
+          <option value="0.25">0.25×</option><option value="0.5">0.5×</option>
+          <option value="1" selected>1×</option><option value="2">2×</option>
+        </select>
       </div>
       <div id="activity">
         <h2>
@@ -108,6 +121,50 @@
       </div>
     </div>
     <aside id="right">
+      <section id="simPanel" aria-label="Живая физика">
+        <h2>Живая физика <button id="simExit">Выйти</button></h2>
+        <div class="simSection">
+          <div class="simLine"><strong id="simState" role="status"></strong><small id="simHz"></small></div>
+          <p id="simStatus"></p>
+          <label for="scenario">Сценарий</label>
+          <select id="scenario">
+            <option value="standard">Штатный режим</option>
+            <option value="loose">Скользкий захват</option>
+            <option value="slip">Скользкие подошвы</option>
+            <option value="moon">Лунная гравитация</option>
+            <option value="custom" disabled>Свои настройки</option>
+          </select>
+          <label for="obstacle">Испытание с упором</label>
+          <select id="obstacle">
+            <option value="">Без упора</option>
+            <option value="pallet">Конвейер</option>
+            <option value="loader">Левый манипулятор</option>
+            <option value="press">Пресс</option>
+            <option value="installer">Правый манипулятор</option>
+          </select>
+          <div id="simInputs"></div>
+          <p>Ползунки действуют сразу. Смена сценария или упора перезапускает цикл.</p>
+          <div class="simLine">
+            <label for="simImpulse">Импульс, Н·с</label>
+            <input id="simImpulse" required type="number" min="0.5" max="20" step="0.5" value="6" />
+            <button id="simPush" title="Толчок корпуса к переднему краю платформы">Толкнуть</button>
+          </div>
+        </div>
+        <div class="simSection">
+          <div class="simLine"><b>Нагрузка приводов</b><span>% лимита</span></div>
+          <div id="simDrives"></div>
+        </div>
+        <div class="simSection">
+          <div class="simLine"><b>Силы контакта</b><span>Н</span></div>
+          <div id="simForces"></div>
+          <p class="simLine">Макс. проникновение <span id="simDepth"></span></p>
+        </div>
+        <div class="simSection">
+          <b>Сборка</b>
+          <div id="simEvents"></div>
+          <p>Параметры действуют только в этом сеансе. Версия проекта не меняется.</p>
+        </div>
+      </section>
       <h2>Инспектор <small id="rev"></small></h2>
       <div id="props"></div>
       <footer>

@@ -24,6 +24,7 @@ SHADERS = (
 )
 LIGHT_KINDS = ("area", "point", "spot", "sun")
 TONEMAPS = ("aces", "filmic", "agx", "none")
+WORLD_ENVIRONMENTS = {"misty_pines": "misty_pines.jpg"}
 
 MATERIAL_PRESETS = {
     "steel": {"color": "#a8b8cb", "metallic": 0.9, "roughness": 0.28},
@@ -453,7 +454,20 @@ def validate_scene_cfg(scene_cfg, num_fn, vec_fn):
         for lt in lights:
             require(isinstance(lt, dict), "Expected light object")
             require(
-                set(lt) <= {"kind", "at", "look", "dir", "color", "power", "size", "angle", "blend"},
+                set(lt)
+                <= {
+                    "kind",
+                    "at",
+                    "look",
+                    "dir",
+                    "color",
+                    "power",
+                    "size",
+                    "angle",
+                    "blend",
+                    "visible_glossy",
+                    "visible_transmission",
+                },
                 "Unknown light field",
             )
             require(lt.get("kind") in LIGHT_KINDS, f"Unknown light kind: {lt.get('kind')}")
@@ -474,14 +488,19 @@ def validate_scene_cfg(scene_cfg, num_fn, vec_fn):
                 require(5 <= num_fn(lt["angle"]) <= 175, "Spot angle out of range")
             if "blend" in lt:
                 require(0 <= num_fn(lt["blend"]) <= 1, "Spot blend out of range")
+            for vis_key in ("visible_glossy", "visible_transmission"):
+                if vis_key in lt:
+                    require(isinstance(lt[vis_key], bool), f"Expected boolean light.{vis_key}")
     if "world" in scene_cfg:
         w = scene_cfg["world"]
         require(isinstance(w, dict), "Expected world object")
         require(
             set(w)
-            <= {"physical", "sun", "sun_strength", "top", "horizon", "bottom", "color", "strength", "fog", "fog_height", "mist"},
+            <= {"physical", "sun", "sun_strength", "top", "horizon", "bottom", "color", "strength", "fog", "fog_height", "mist", "environment"},
             "Unknown world field",
         )
+        if "environment" in w:
+            require(w["environment"] in WORLD_ENVIRONMENTS, "Unknown world environment")
         if "mist" in w:
             mist = w["mist"]
             require(isinstance(mist, dict), "Expected world.mist object")
@@ -519,7 +538,8 @@ def validate_scene_cfg(scene_cfg, num_fn, vec_fn):
         cam = scene_cfg["camera"]
         require(isinstance(cam, dict), "Expected camera object")
         require(
-            set(cam) <= {"at", "look", "fov", "aperture", "focus", "ortho", "ortho_scale", "shift_x", "shift_y"},
+            set(cam) <= {"at", "look", "fov", "aperture", "focus", "ortho", "ortho_scale",
+                         "shift_x", "shift_y", "exposure_bias"},
             "Unknown camera field",
         )
         vec_fn(cam.get("at"), 3)
@@ -530,6 +550,8 @@ def validate_scene_cfg(scene_cfg, num_fn, vec_fn):
             require(0 <= num_fn(cam["aperture"]) <= 0.2, "Camera aperture out of range")
         if "focus" in cam:
             require(0.05 <= num_fn(cam["focus"]) <= 100, "Camera focus out of range")
+        if "exposure_bias" in cam:
+            require(-6 <= num_fn(cam["exposure_bias"]) <= 6, "Camera exposure bias out of range")
         if "ortho" in cam:
             require(isinstance(cam["ortho"], bool), "Expected boolean camera.ortho")
         if "ortho_scale" in cam:
@@ -579,11 +601,23 @@ def validate_scene_cfg(scene_cfg, num_fn, vec_fn):
         rd = scene_cfg["render"]
         require(isinstance(rd, dict), "Expected render object")
         require(
-            set(rd) <= {"photo", "spp", "tonemap", "exposure", "bloom", "lens", "round", "transparent", "engine", "look", "adaptive_threshold"},
+            set(rd) <= {"photo", "spp", "tonemap", "exposure", "bloom", "lens", "round", "transparent", "engine", "look", "adaptive_threshold", "water_material",
+                        "caustic_photons", "caustic_radius", "volume_bounces"},
             "Unknown render field",
         )
+        if "volume_bounces" in rd:
+            vb = rd["volume_bounces"]
+            require(type(vb) is int and 0 <= vb <= 8, "Invalid volume_bounces: expected 0..8")
+        if "caustic_photons" in rd:
+            count = rd["caustic_photons"]
+            require(type(count) is int and 10000 <= count <= 4000000, "Invalid caustic photon count")
+        if "caustic_radius" in rd:
+            require(0.001 <= num_fn(rd["caustic_radius"]) <= 2, "Invalid caustic radius in metres")
+        if "water_material" in rd:
+            require(isinstance(rd["water_material"], str) and 1 <= len(rd["water_material"]) <= 128,
+                    "Expected water material name")
         if "engine" in rd:
-            require(rd["engine"] in ("cycles", "eevee"), "render.engine must be cycles or eevee")
+            require(rd["engine"] in ("cycles", "eevee", "agent3d"), "Unknown render.engine")
         if "look" in rd:
             require(isinstance(rd["look"], str) and 1 <= len(rd["look"]) <= 48, "Invalid render.look")
         if "adaptive_threshold" in rd:

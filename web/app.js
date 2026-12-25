@@ -11,6 +11,8 @@ import {
   getCameraPose,
 } from "./view.js";
 import { refreshMorphSection, renderInspector, sideTitles } from "./inspector.js";
+import { resolveSceneProfile } from "./lodge.js";
+import { initFactoryLive } from "./factory-live.js";
 import { initTimeline } from "./timeline.js";
 import { initVision } from "./vision.js";
 
@@ -23,6 +25,9 @@ const titles = {
   lamp: "Настольная лампа",
   character: "Персонаж",
   showcase: "Витрина",
+  factory: "Фабрика роботов",
+  valley: "Горная долина",
+  lodge: "Дом у озера",
   physics: "Физика · Pure-Bob",
 };
 const names = {
@@ -109,7 +114,9 @@ let project,
   errors = [],
   version = 0,
   draft,
-  stale = false;
+  stale = false,
+  activeProfile = { outdoor: false },
+  historyEtag = null;
 
 const current = () => entries[rev - 1];
 const url = (path) => "/api/" + project + "/" + path;
@@ -139,7 +146,7 @@ function log(source, msg, bad = false) {
   $("events").prepend(e);
   if ($("events").children.length > 50) $("events").lastChild.remove();
 }
-async function request(path, cmd) {
+async function request(path, cmd, opts = {}) {
   const r = await fetch(
     url(path),
     cmd
@@ -150,8 +157,9 @@ async function request(path, cmd) {
             "X-Agent3D": "studio",
           },
           body: JSON.stringify(cmd),
+          ...opts,
         }
-      : {},
+      : opts,
   );
   const data = await r.json();
   if (!r.ok) throw Error(data.error);
@@ -167,6 +175,7 @@ let vision, timeline;
 
 function buttons() {
   const frozen = busy || !!proposal;
+  $("simStart").disabled = frozen || comparing || dirty || stale;
   $("settings").disabled = frozen;
   $("verify").hidden = busy || !!proposal;
   $("diffBtn").hidden = frozen || !vision?.hasRefs();
@@ -247,7 +256,7 @@ function renderTree() {
     b.style.paddingLeft = 10 + Math.min(level, 6) * 10 + "px";
     if (parent) node("span", b, "└", "hint");
     node("i", b).style.background = o.color || "#c78c53";
-    node("b", b, names[k] || k);
+    node("b", b, ctx.names[k] || k);
     if (errors.includes(k)) node("em", b, "!");
     else if (comparing) {
       const [a, c] = pair().map((n) => entries[n - 1]);
@@ -342,13 +351,15 @@ async function triggerPhotoRender(spp = 24, useViewportCam = true) {
   if (busy || draft?.mode !== "solid") return;
   busy = true;
   buttons();
-  note(`Фоторендер (${spp} spp)…`);
+  const native = current().spec.scene?.render?.engine === "agent3d";
+  const size = native ? "1920x1200" : "800x600";
+  note(`${native ? "Agent3D" : "Фоторендер"} · ${size} · ${spp} spp…`);
   try {
     const res = await request("edit", {
       action: "render_photo",
       expected: rev,
       data: {
-        size: "800x600",
+        size,
         spp,
         camera: useViewportCam ? getCameraPose() : undefined,
       },
@@ -370,6 +381,8 @@ async function triggerPhotoRender(spp = 24, useViewportCam = true) {
 }
 
 async function render(reset) {
+  $("simStart").hidden = true;
+  $("lodgeViews").hidden = true;
   stopTransform();
   const ticket = ++version;
   const nums = pair();
@@ -378,10 +391,31 @@ async function render(reset) {
   if (comparing) nums.forEach((n) => node("span", $("labels"), "Версия " + n));
   $("loading").textContent = "Загрузка модели…";
   try {
+    activeProfile = resolveSceneProfile(current()?.spec, project);
     await show(
       nums.map((n) => url(n + ".glb")),
       reset,
+      activeProfile,
     );
+    if (ticket === version) {
+      const bar = clear("lodgeViews");
+      if (activeProfile.views) {
+        for (const key of Object.keys(activeProfile.views)) {
+          const btn = node("button", bar, activeProfile.viewLabels?.[key] || key);
+          btn.id = key;
+          btn.onclick = () => fit(key);
+        }
+        if (project === "lodge") {
+          const link = node("a", bar, "Сравнить рендеры");
+          link.href = "/renders/lodge_compare.html";
+          link.target = "_blank";
+          link.rel = "noopener";
+          link.title = "Открыть сохранённые кадры Agent3D и Cycles";
+        }
+        bar.hidden = false;
+      }
+      renderTree();
+    }
     timeline.syncTimeline();
     refreshMorphSection(ctx);
     if (ticket === version) $("loading").textContent = "";
@@ -417,9 +451,20 @@ async function display(n, reset = true) {
 }
 
 async function refresh(force = false, reset = false) {
-  const name = project,
-    list = await request("history");
+  const name = project;
+  const headers = !force && historyEtag ? { "If-None-Match": historyEtag } : undefined;
+  const r = await fetch(url("history"), headers ? { headers } : {});
+  if (r.status === 304) {
+    if (project !== name || (!force && busy)) return;
+    $("live").textContent = "●  На связи";
+    $("live").className = "";
+    return;
+  }
+  const list = await r.json();
+  if (!r.ok) throw Error(list.error);
+  const etag = r.headers.get("ETag");
   if (project !== name || (!force && busy)) return;
+  historyEtag = etag;
   if (proposal && !force) {
     if (list.length !== rev) {
       stale = true;
@@ -516,6 +561,7 @@ async function openProject() {
   if ($("provider").value === "silhouette") $("provider").value = "local";
   chosen = null;
   entries = [];
+  historyEtag = null;
   comparing = false;
   clear("events");
   await refresh(true, true);
@@ -740,7 +786,10 @@ $("remove").onclick = () => {
   if (confirm("Удалить деталь " + chosen + "?"))
     edit("patch", { [chosen]: null });
 };
-$("photoBtn").onclick = () => triggerPhotoRender(24, true);
+$("photoBtn").onclick = () => {
+  const render = current().spec.scene?.render;
+  triggerPhotoRender(render?.engine === "agent3d" ? render.spp ?? 32 : 24);
+};
 $("importBtn").onclick = () => $("importFile").click();
 $("importFile").onchange = async () => {
   const file = $("importFile").files[0];
@@ -766,7 +815,7 @@ const ctx = {
   request,
   buttons,
   url,
-  names,
+  get names() { return activeProfile.names || names; },
   regionDraft,
   getDraft: () => draft,
   getChosen: () => chosen,
@@ -792,6 +841,7 @@ const ctx = {
 };
 
 timeline = initTimeline(ctx);
+initFactoryLive(ctx);
 ctx.cycleTitles = timeline.cycleTitles;
 vision = initVision(ctx);
 

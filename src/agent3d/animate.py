@@ -40,9 +40,11 @@ def compile_keys(spec, num_fn, vec_fn, dim=1):
         "Unknown keyframe field",
     )
     entries = spec.get("keys")
+    # A sampled linear track may include both endpoints of a 480-frame clip.
+    limit = 481 if spec.get("ease") == "linear" else 64
     require(
-        isinstance(entries, list) and 2 <= len(entries) <= 64,
-        "Expected 2..64 keyframes",
+        isinstance(entries, list) and 2 <= len(entries) <= limit,
+        f"Expected 2..{limit} keyframes",
     )
     ease = spec.get("ease", "smooth")
     require(ease in EASE_MODES, f"Unknown ease mode: {ease}")
@@ -217,7 +219,7 @@ def validate_anim(doc, num_fn, vec_fn):
         fps = anim_cfg.get("fps", 24)
         require(type(fps) == int and 1 <= fps <= 60, "Expected fps 1..60")
         frames = anim_cfg.get("frames", 48)
-        require(type(frames) == int and 2 <= frames <= 300, "Expected frames 2..300")
+        require(type(frames) == int and 2 <= frames <= 480, "Expected frames 2..480")
         if "shutter" in anim_cfg:
             sh = num_fn(anim_cfg["shutter"])
             require(0 <= sh <= 1, "Expected shutter 0..1")

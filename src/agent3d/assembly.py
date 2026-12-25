@@ -16,6 +16,7 @@ from agent3d.graph import constraints, query
 from agent3d.graph import solve as supports
 from agent3d.hybrid import (
     apply_blender_op,
+    native_photo_enabled,
     render_blend_photo,
     render_blend_video,
     store_mesh_asset,
@@ -338,7 +339,7 @@ def execute_scene(project, action, data=None, expected=None, engine=None, actor=
             photo = cfg.get("photo")
             transparent = bool(cfg.get("transparent", False))
             dest = root / f"photo-{rev:03}.png"
-            if has_hybrid(doc):
+            if has_hybrid(doc) or native_photo_enabled(doc):
                 info = render_blend_photo(
                     path, doc, dest, size=size, spp=spp, camera=camera
                 )

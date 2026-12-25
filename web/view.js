@@ -126,13 +126,27 @@ let picked = () => {};
 export function onPick(f) {
   picked = f;
 }
-function dispose(scene) {
-  scene.traverse((m) => {
+function disposeObject(root, keepTextures = new Set()) {
+  const maps = new Set();
+  root.traverse((m) => {
+    m.shadow?.dispose();
     m.geometry?.dispose();
-    m.material?.dispose();
+    if (!m.material) return;
+    const materials = Array.isArray(m.material) ? m.material : [m.material];
+    for (const mat of materials) {
+      for (const value of Object.values(mat)) {
+        if (value?.isTexture && !keepTextures.has(value)) maps.add(value);
+      }
+      mat.dispose();
+    }
   });
+  for (const map of maps) map.dispose();
 }
-function make(model, bounds) {
+function dispose(scene) {
+  scene.userData.reflection?.dispose();
+  disposeObject(scene, new Set(envCache.values()));
+}
+function make(model, bounds, outdoor, sky, views, setupScene) {
   const scene = new T.Scene();
   scene.environment = env.texture;
   scene.environmentIntensity = 0.68;
@@ -140,6 +154,19 @@ function make(model, bounds) {
   sun.position.set(3, 6, 4);
   const rim = new T.DirectionalLight(0xe4f0ff, 1.3);
   rim.position.set(-4, 3, -4);
+  if (outdoor) {
+    scene.environmentIntensity = 0.53;
+    sun.position.set(-14, 23, 12);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.normalBias = 0.014;
+    sun.shadow.bias = -0.00015;
+    Object.assign(sun.shadow.camera, {
+      left: -radius, right: radius, top: radius, bottom: -radius, far: 60,
+    });
+    sun.shadow.camera.updateProjectionMatrix();
+    rim.intensity = 0.6;
+  }
   const helper = new T.GridHelper(radius * 14, 84, 0x82919b, 0x64737e);
   helper.position.y = bounds.min.y - 0.002 * radius;
   helper.material.transparent = true;
@@ -147,8 +174,10 @@ function make(model, bounds) {
   helper.name = "grid";
   scene.add(model, helper, sun, rim);
   scene.userData.model = model;
+  scene.userData.outdoor = outdoor;
   model.traverse((o) => {
     if (!o.isMesh) return;
+    o.castShadow = o.receiveShadow = outdoor;
     let node = o;
     while (node && !node.name.startsWith("p_")) node = node.parent;
     o.userData.id = (node?.name || o.name).replace(/^p_/, "");
@@ -157,10 +186,27 @@ function make(model, bounds) {
       ? o.material.emissive.clone()
       : new T.Color(0);
   });
+  if (views) scene.userData.views = views;
+  if (setupScene) setupScene(scene, sky, sun, rim);
   return scene;
 }
-export async function show(urls, reset) {
+const envCache = new Map();
+export async function show(
+  urls,
+  reset,
+  { outdoor = false, environmentUrl = null, views = null, setupScene = null } = {},
+) {
   const ticket = ++generation;
+  let sky = null;
+  if (environmentUrl) {
+    sky = envCache.get(environmentUrl);
+    if (!sky) {
+      sky = await new T.TextureLoader().loadAsync(environmentUrl);
+      sky.colorSpace = T.SRGBColorSpace;
+      sky.mapping = T.EquirectangularReflectionMapping;
+      envCache.set(environmentUrl, sky);
+    }
+  }
   const loaded = await Promise.all(
     urls.map((url) => loader.loadAsync(url)),
   );
@@ -184,7 +230,8 @@ export async function show(urls, reset) {
   for (const m of models) bounds.expandByObject(m, true);
   radius = bounds.getSize(new T.Vector3()).length() / 2;
   bounds.getCenter(pivot);
-  scenes = models.map((m) => make(m, bounds));
+  renderer.shadowMap.enabled = outdoor;
+  scenes = models.map((m) => make(m, bounds, outdoor, sky, views, setupScene));
   const clipMap = new Map();
   loaded.forEach((gl, idx) => {
     const sc = scenes[idx];
@@ -233,22 +280,35 @@ export async function show(urls, reset) {
     triangles.toLocaleString("ru") + " треугольников";
 }
 export function fit(view = "iso") {
-  const dir = {
-    iso: [0.8, 0.52, 2],
-    front: [0, 0, 1],
-    side: [1, 0, 0],
-    top: [0, 1, 0.00001],
-  }[view];
-  controls.target.copy(pivot);
+  const views = scenes[0]?.userData.views;
+  const preset =
+    views?.[view] ?? (view === "iso" && views ? Object.values(views)[0] : null);
   const ratio = stage.clientWidth / stage.clientHeight / (scenes.length || 1);
-  const d = (radius * (view == "iso" ? 3.55 : 3.85)) / Math.min(1, ratio);
-  camera.position
-    .copy(pivot)
-    .addScaledVector(new T.Vector3(...dir).normalize(), d);
-  camera.near = radius * 0.005;
+  camera.fov = preset?.[2].fov ?? 36;
+  if (preset) {
+    controls.target.fromArray(preset[1]);
+    camera.position.fromArray(preset[0]);
+    camera.position.sub(controls.target).multiplyScalar(Math.max(1, 1.32 / ratio)).add(controls.target);
+  } else {
+    const landscape = scenes[0]?.userData.outdoor && view === "iso";
+    const dir = {
+      iso: landscape ? [0.4, 1.12, 2] : [0.8, 0.52, 2],
+      front: [0, 0, 1],
+      side: [1, 0, 0],
+      top: [0, 1, 0.00001],
+    }[view];
+    if (!dir) return;
+    controls.target.copy(pivot);
+    if (landscape) controls.target.y -= radius * 0.12;
+    const d = landscape
+      ? radius * 2.45 / Math.min(1, ratio / 1.48)
+      : (radius * (view === "iso" ? 3.55 : 3.85)) / Math.min(1, ratio);
+    camera.position.copy(controls.target).addScaledVector(new T.Vector3(...dir).normalize(), d);
+  }
+  camera.near = views ? 0.035 : radius * 0.005;
   camera.far = radius * 200;
   controls.maxDistance = radius * 80;
-  controls.minDistance = radius * 0.06;
+  controls.minDistance = views ? 0.2 : radius * 0.06;
   controls.update();
   draw();
 }
@@ -263,6 +323,12 @@ function draw() {
   scenes.forEach((s, i) => {
     renderer.setViewport(i * width, 0, width, h);
     renderer.setScissor(i * width, 0, width, h);
+    if (s.fog) {
+      const offset = Math.max(0, camera.position.distanceTo(controls.target) - 22);
+      s.fog.near = 19 + offset;
+      s.fog.far = 52 + offset;
+    }
+    s.userData.reflection?.render(renderer, camera, width, h);
     renderer.render(s, camera);
   });
 }
@@ -345,10 +411,7 @@ export function setRegionMode(enabled, callback) {
 }
 export function showRegion(worldPoint, worldNormal) {
   if (regionMarker) {
-    regionMarker.traverse((m) => {
-      m.geometry?.dispose();
-      m.material?.dispose();
-    });
+    disposeObject(regionMarker);
     regionMarker.removeFromParent();
     regionMarker = null;
   }
@@ -459,12 +522,18 @@ export function setMorphInfluence(id, name, value) {
   draw();
 }
 export function getCameraPose() {
+  const views = scenes[0]?.userData.views;
+  const preset = views && Object.values(views).find(([eye, target]) =>
+    camera.position.distanceToSquared(new T.Vector3(...eye)) < 1e-6 &&
+    controls.target.distanceToSquared(new T.Vector3(...target)) < 1e-6
+  );
   const at = camera.position.clone().applyQuaternion(yToZ).toArray();
   const look = controls.target.clone().applyQuaternion(yToZ).toArray();
   return {
     at: at.map((n) => +n.toFixed(4)),
     look: look.map((n) => +n.toFixed(4)),
-    fov: +camera.fov.toFixed(1),
+    fov: +camera.fov.toFixed(2),
+    ...preset?.[2],
   };
 }
 export function localFrame(p, q, parent) {
@@ -482,4 +551,8 @@ export function localFrame(p, q, parent) {
       .slice(0, 3)
       .map((n) => (n * 180) / Math.PI),
   };
+}
+
+export function getViewport() {
+  return { scene: scenes[0], camera, mixers, draw };
 }

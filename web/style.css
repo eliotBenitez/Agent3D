@@ -780,3 +780,129 @@ dialog#config {
   background: transparent;
   accent-color: var(--accent);
 }
+
+/* Factory simulation shares the viewport and temporarily replaces the inspector. */
+#simBar, #simPanel,
+.simulating #left, .simulating #activity, .simulating #timeline,
+.simulating #right > :not(#simPanel), .simulating #download {
+  display: none;
+}
+.simulating main {
+  grid-template-columns: minmax(0, 1fr) clamp(296px, 23vw, 350px);
+}
+.simulating #simPanel {
+  display: block;
+  overflow: auto;
+  font-size: 13px;
+  scrollbar-width: thin;
+}
+.simulating #simBar, .simLine {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: space-between;
+  font-variant-numeric: tabular-nums;
+}
+#simBar {
+  padding: 12px 16px;
+  background: #191c20;
+  font-size: 13px;
+  flex-wrap: wrap;
+  border-top: 1px solid var(--line);
+}
+#simPlay { min-width: 90px; }
+#simProgress {
+  flex: 1;
+  min-width: 72px;
+  accent-color: var(--accent);
+}
+#simPanel h2 { font-size: 16px; }
+#simExit { font-size: 13px; }
+.simSection {
+  padding: 12px 18px;
+  border-top: 1px solid var(--line);
+}
+#simState { font-size: 15px; color: var(--accent); letter-spacing: 0; }
+#simState.bad, #simDepth.bad { color: #ff9981; }
+.simSection p {
+  margin: 10px 0 0;
+  color: #adb8c3;
+  font-size: 12px;
+}
+#simStatus { margin: 4px 0 14px; }
+#scenario, #obstacle { display: block; width: 100%; margin-top: 5px; }
+#simPanel label, #simEvents > div, #simForces > div {
+  margin-top: 8px;
+}
+#simPanel #simImpulse {
+  width: 65px;
+  padding: 5px;
+}
+#simPanel label[for=simImpulse] { margin: 0; }
+#simPanel .simLine:has(#simImpulse) { margin-top: 12px; }
+#simPush { padding: 6px 8px; }
+#simPanel output, #simEvents span, #simDepth {
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+#simPanel input[type=range] {
+  display: block;
+  width: 100%;
+  margin: 5px 0;
+  padding: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+#simForces progress {
+  display: block;
+  width: 100%;
+  height: 7px;
+  margin-top: 3px;
+  accent-color: #69d7cc;
+}
+#timeline:has(#simStart:not([hidden])) { flex-wrap: wrap; }
+@media (max-width: 800px) {
+  .simulating main { display: block; }
+  .simulating #middle { height: 58vh; }
+  .simulating #right { height: auto; }
+}
+
+#simPanel h2 {
+  position: sticky;
+  top: 0;
+  background: var(--bg);
+  z-index: 1;
+}
+#simPanel label[for=obstacle] { display: block; }
+#simDrives > div { display: grid; grid-template-columns: 1fr 30% 52px; margin-top: 6px; }
+#simDrives progress { width: 100%; accent-color: var(--accent); height: 9px; }
+#simDrives span { text-align: right; }
+#simDrives .bad progress { accent-color: #ff765e; }
+
+#lodgeViews:not([hidden]) {
+  display: flex;
+  position: absolute;
+  z-index: 2;
+  bottom: 34px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #191c20eb;
+  border: 1px solid var(--line);
+  padding: 4px;
+  border-radius: 9px;
+}
+#lodgeViews button, #lodgeViews a {
+  white-space: nowrap;
+  background: none;
+  border: none;
+  padding: 6px 12px;
+  font-size: 12px;
+}
+#lodgeViews a {
+  display: flex;
+  align-items: center;
+  color: var(--accent);
+  text-decoration: none;
+  border-left: 1px solid var(--line);
+}
+#lodgeViews :is(button, a):hover { background: #363c42; }
