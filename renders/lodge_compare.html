@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Дом у озера · Сравнение рендеров Agent3D</title>
+  <style>
+    :root { color-scheme: dark; font: 15px/1.45 system-ui,sans-serif; background: #101413; color: #f0f3f1; }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    main { width: min(96vw, 1540px, max(880px, 123vh)); margin: 0 auto; padding: 18px 0 24px; }
+    header, nav, footer, section, label { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+    header, section, footer { justify-content: space-between; }
+    h1 { font-size: 20px; font-weight: 580; margin: 0; }
+    h1 span { color: #bbec8c; font-weight: 720; margin-right: 14px; }
+    nav { gap: 3px; border-radius: 10px; padding: 3px; background: #212725; }
+    button, select { font: inherit; color: inherit; background: #212725; border: 0; border-radius: 7px; padding: 7px 14px; cursor: pointer; }
+    button[aria-pressed=true] { background: #bbec8c; color: #182318; }
+    select { border: 1px solid #434c47; max-width: 100%; }
+    button:hover, select:hover { filter: brightness(1.16); }
+    section { margin: 15px 0 10px; }
+    section, footer, p { color: #b7c1bc; font-size: 14px; }
+    select { color: #f0f3f1; }
+    a { color: #bbec8c; text-underline-offset: 3px; }
+    figure { position: relative; margin: 0; width: 100%; aspect-ratio: 8/5; overflow: hidden;
+      background: #1b201d; border-radius: 10px; --split: 50%; }
+    img, input { position: absolute; inset: 0; width: 100%; height: 100%; }
+    #left { clip-path: inset(0 calc(100% - var(--split)) 0 0); }
+    input { cursor: ew-resize; opacity: 0; margin: 0; touch-action: pan-y; }
+    figure:focus-within { outline: 2px solid #bbec8c; outline-offset: 3px; }
+    figure::after { content: ''; pointer-events: none; position: absolute; top: 0; bottom: 0;
+      left: var(--split); width: 2px; background: white; box-shadow: 0 0 5px #0008; }
+    #handle { position: absolute; left: var(--split); top: 50%; transform: translate(-50%, -50%);
+      color: #171d19; background: #fff; padding: 5px 10px; border-radius: 99px;
+      box-shadow: 0 2px 10px #0006; font-size: 20px; z-index: 1; pointer-events: none; }
+    footer { margin-top: 12px; }
+    p { margin: 12px 0 0; }
+    @media (max-width: 690px) {
+      main { width: 94vw; }
+      nav, label { width: 100%; }
+      select,button { flex: 1; padding: 6px; }
+      label { justify-content: space-between; }
+      footer span { order: 1; width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1><span>Agent3D</span>Дом у озера</h1>
+      <nav aria-label="Ракурс">
+        <button data-view="lake" aria-pressed="true">С озера</button>
+        <button data-view="deck" aria-pressed="false">Терраса</button>
+        <button data-view="dock" aria-pressed="false">Причал</button>
+      </nav>
+    </header>
+    <section aria-label="Рендеры">
+      <label>Слева <select id="a"></select></label>
+      <label>Справа <select id="b"></select></label>
+    </section>
+    <figure>
+      <img id="right" alt="">
+      <img id="left" alt="">
+      <span id="handle">↔</span>
+      <input type="range" min="0" max="100" value="50" aria-label="Доля левого кадра в процентах">
+    </figure>
+    <footer>
+      <a id="openLeft" target="_blank" rel="noopener">Открыть левый PNG</a>
+      <span>Перетащите границу или используйте клавиши ← и →</span>
+      <a id="openRight" target="_blank" rel="noopener">Открыть правый PNG</a>
+    </footer>
+    <p id="note" aria-live="polite"></p>
+    <a href="glass_caustic.png" target="_blank" rel="noopener">Как стеклянный шар фокусирует свет ↗</a>
+  </main>
+  <script>
+    const get = id => document.getElementById(id);
+    const versions = {
+      cycles: "Cycles · эталон",
+      agent3d: "Agent3D v1 · исходный кадр",
+      optics: "Agent3D v2 · стекло и туман",
+      final: "Agent3D v3 · прежний расчёт",
+      caustics: "Agent3D v3 · каустики",
+      v4: "Agent3D v4 · AgX, HDRI и материалы",
+    };
+    const notes = {
+      lake: "Сравните освещение террасы перед большими окнами, туман за домом и валуны.",
+      deck: "Посмотрите на свет от ламп перед окнами, оттенок стен и тени от стоек на настиле.",
+      dock: "В обоих вариантах v3 у камеры поправка +0,45 EV; в v4 все ракурсы используют единую экспозицию Cycles +0,08 EV.",
+    };
+    let view = "lake";
+    for (const id of ["a", "b"]) {
+      for (const [key, title] of Object.entries(versions)) get(id).add(new Option(title, key));
+      get(id).onchange = update;
+    }
+    get("b").value = "v4";
+    function update() {
+      for (const [select, img, link] of [["a", "left", "openLeft"], ["b", "right", "openRight"]]) {
+        const menu = get(select);
+        const neutral = menu.querySelector('[value="neutral"]');
+        if (view === "dock" && !neutral) {
+          menu.add(new Option("Agent3D v3 · без коррекции", "neutral"));
+        } else if (view !== "dock" && neutral) {
+          if (menu.value === "neutral") menu.value = "final";
+          neutral.remove();
+        }
+        const version = menu.value;
+        let suffix = "_" + version + "_" + view;
+        if (version === "cycles") suffix = view === "lake" ? "" : "_" + view;
+        if (version === "neutral") suffix = "_dock_neutral";
+        get(img).src = get(link).href = "lodge" + suffix + ".png";
+        get(img).alt = menu.selectedOptions[0].textContent + " · " + document.querySelector('[aria-pressed=true]').textContent;
+      }
+      get("note").textContent = notes[view] + " Чтобы увидеть эффект каустик, выберите два кадра v3. Камеры, стекло и источники света в них одинаковые.";
+    }
+    for (const button of document.querySelectorAll("button")) {
+      button.onclick = () => {
+        view = button.dataset.view;
+        for (const other of document.querySelectorAll("button")) {
+          other.setAttribute("aria-pressed", other === button);
+        }
+        update();
+      };
+    }
+    const slider = document.querySelector("input");
+    slider.oninput = () => slider.parentElement.style.setProperty("--split", slider.value + "%");
+    update();
+  </script>
+</body>
+</html>

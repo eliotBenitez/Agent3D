@@ -1,0 +1,1177 @@
+{
+  "mujoco": "3.3.7",
+  "trials": {
+    "nominal": {
+      "steps": 10800,
+      "stall": null,
+      "axes": {
+        "pallet": {
+          "peak_effort": 149.6093459004187,
+          "limit": 320.0,
+          "peak_error": 0.0025789920747861217,
+          "hinge": false
+        },
+        "press": {
+          "peak_effort": 160.51411838497734,
+          "limit": 480.0,
+          "peak_error": 0.0005752629205293402,
+          "hinge": false
+        },
+        "shuttle": {
+          "peak_effort": 193.1261985461315,
+          "limit": 520.0,
+          "peak_error": 0.0024997071688144246,
+          "hinge": false
+        },
+        "lift": {
+          "peak_effort": 49.18283884989796,
+          "limit": 250.0,
+          "peak_error": 0.00033980808864253476,
+          "hinge": false
+        },
+        "loader_upper": {
+          "peak_effort": 175.71080755309958,
+          "limit": 620.0,
+          "peak_error": 0.00046094225018675217,
+          "hinge": true
+        },
+        "loader_lower": {
+          "peak_effort": 121.76622344757197,
+          "limit": 340.0,
+          "peak_error": 0.0006012846764940072,
+          "hinge": true
+        },
+        "loader_tool": {
+          "peak_effort": 17.207094933023427,
+          "limit": 120.0,
+          "peak_error": 0.000274546400847564,
+          "hinge": true
+        },
+        "left": {
+          "peak_effort": 62.05390218055254,
+          "limit": 85.0,
+          "peak_error": 0.0017129069366258465,
+          "hinge": false
+        },
+        "right": {
+          "peak_effort": 60.64503806045104,
+          "limit": 85.0,
+          "peak_error": 0.0016826085638168564,
+          "hinge": false
+        },
+        "installer_upper": {
+          "peak_effort": 75.62463615924935,
+          "limit": 620.0,
+          "peak_error": 0.00017665967060531695,
+          "hinge": true
+        },
+        "installer_lower": {
+          "peak_effort": 71.4747649054043,
+          "limit": 340.0,
+          "peak_error": 0.0003307618495458353,
+          "hinge": true
+        },
+        "installer_tool": {
+          "peak_effort": 7.8990923039236804,
+          "limit": 120.0,
+          "peak_error": 7.78535312930817e-05,
+          "hinge": true
+        }
+      },
+      "hz": 576,
+      "worst": [
+        12.977430555555555,
+        "pallet",
+        "sole0"
+      ],
+      "max_penetration_mm": 0.5170875026679603,
+      "events": {
+        "magnet": 7.364583333333333,
+        "neck_lock": 7.840277777777778,
+        "socket_lock": 11.37673611111111
+      },
+      "peak_normal_N": {
+        "bulb+tip": 42.021,
+        "ear0+left": 58.521,
+        "ear1+right": 57.944,
+        "head+lift": 13.009,
+        "head+neck": 410.288,
+        "head+press": 200.839,
+        "head+socket": 67.978,
+        "magazine+socket": 8.936,
+        "pallet+sole0": 122.667,
+        "pallet+sole1": 129.428,
+        "shuttle+sole0": 122.997,
+        "shuttle+sole1": 125.781
+      },
+      "contacts": {
+        "bulb+tip": 1.7222,
+        "ear0+left": 3.8819,
+        "ear1+right": 3.8819,
+        "head+lift": 1.0017,
+        "head+neck": 13.7934,
+        "head+press": 0.401,
+        "head+socket": 7.2795,
+        "magazine+socket": 7.3941,
+        "pallet+sole0": 13.0312,
+        "pallet+sole1": 13.4618,
+        "shuttle+sole0": 4.2812,
+        "shuttle+sole1": 4.2639
+      },
+      "end_error_mm": 10.365923225733589,
+      "passed": true,
+      "seconds": 1.4304617930001768,
+      "grip": 1.5,
+      "traction": 1.2,
+      "settings": {},
+      "samples_s": [
+        1.4304617930001768,
+        1.4434338119999666,
+        1.4277589389994318
+      ],
+      "simulated_s": 18.75,
+      "realtime_factor": 13.107655228368397
+    },
+    "coarse": {
+      "steps": 5400,
+      "stall": null,
+      "axes": {
+        "pallet": {
+          "peak_effort": 163.86621220511734,
+          "limit": 320.0,
+          "peak_error": 0.0025798711320752167,
+          "hinge": false
+        },
+        "press": {
+          "peak_effort": 189.57708991476102,
+          "limit": 480.0,
+          "peak_error": 0.0005750601646825615,
+          "hinge": false
+        },
+        "shuttle": {
+          "peak_effort": 220.0370833059278,
+          "limit": 520.0,
+          "peak_error": 0.0025138791720635822,
+          "hinge": false
+        },
+        "lift": {
+          "peak_effort": 60.71942033054074,
+          "limit": 250.0,
+          "peak_error": 0.00033980808864297884,
+          "hinge": false
+        },
+        "loader_upper": {
+          "peak_effort": 219.63771623608773,
+          "limit": 620.0,
+          "peak_error": 0.00046041462321898263,
+          "hinge": true
+        },
+        "loader_lower": {
+          "peak_effort": 174.01832081066095,
+          "limit": 340.0,
+          "peak_error": 0.0006015709607756214,
+          "hinge": true
+        },
+        "loader_tool": {
+          "peak_effort": 22.271705492647015,
+          "limit": 120.0,
+          "peak_error": 0.0002755364361214374,
+          "hinge": true
+        },
+        "left": {
+          "peak_effort": 61.376785840951925,
+          "limit": 85.0,
+          "peak_error": 0.0016810697254469043,
+          "hinge": false
+        },
+        "right": {
+          "peak_effort": 59.68605540064891,
+          "limit": 85.0,
+          "peak_error": 0.0016554219282748361,
+          "hinge": false
+        },
+        "installer_upper": {
+          "peak_effort": 100.20379442063859,
+          "limit": 620.0,
+          "peak_error": 0.0001763290607793011,
+          "hinge": true
+        },
+        "installer_lower": {
+          "peak_effort": 84.82904775044881,
+          "limit": 340.0,
+          "peak_error": 0.0003821221845861089,
+          "hinge": true
+        },
+        "installer_tool": {
+          "peak_effort": 10.952223087668244,
+          "limit": 120.0,
+          "peak_error": 7.828608655491287e-05,
+          "hinge": true
+        }
+      },
+      "hz": 288,
+      "worst": [
+        14.059027777777779,
+        "shuttle",
+        "sole0"
+      ],
+      "max_penetration_mm": 1.389667070980142,
+      "events": {
+        "magnet": 7.364583333333333,
+        "neck_lock": 7.840277777777778,
+        "socket_lock": 11.378472222222221
+      },
+      "peak_normal_N": {
+        "bulb+tip": 46.178,
+        "ear0+left": 57.783,
+        "ear1+right": 57.64,
+        "head+lift": 13.01,
+        "head+neck": 645.306,
+        "head+press": 135.935,
+        "head+socket": 60.316,
+        "magazine+socket": 5.5,
+        "pallet+sole0": 143.225,
+        "pallet+sole1": 134.206,
+        "shuttle+sole0": 179.244,
+        "shuttle+sole1": 135.162
+      },
+      "contacts": {
+        "bulb+tip": 2.3368,
+        "ear0+left": 3.8785,
+        "ear1+right": 3.8785,
+        "head+lift": 1.0035,
+        "head+neck": 9.5868,
+        "head+press": 0.4062,
+        "head+socket": 6.3924,
+        "magazine+socket": 7.3924,
+        "pallet+sole0": 12.5764,
+        "pallet+sole1": 13.0,
+        "shuttle+sole0": 4.0208,
+        "shuttle+sole1": 4.0
+      },
+      "end_error_mm": 14.876463834367328,
+      "passed": true,
+      "seconds": 0.8191706050001812,
+      "grip": 1.5,
+      "traction": 1.2,
+      "settings": {
+        "substeps": 12
+      },
+      "samples_s": [
+        0.8191706050001812
+      ],
+      "simulated_s": 18.75,
+      "realtime_factor": 22.889004910028298
+    },
+    "fine": {
+      "steps": 21600,
+      "stall": null,
+      "axes": {
+        "pallet": {
+          "peak_effort": 141.34546679128835,
+          "limit": 320.0,
+          "peak_error": 0.002579877759007747,
+          "hinge": false
+        },
+        "press": {
+          "peak_effort": 143.7813250158215,
+          "limit": 480.0,
+          "peak_error": 0.0005761161033306372,
+          "hinge": false
+        },
+        "shuttle": {
+          "peak_effort": 181.97980819606164,
+          "limit": 520.0,
+          "peak_error": 0.002499542150768974,
+          "hinge": false
+        },
+        "lift": {
+          "peak_effort": 43.325199471611995,
+          "limit": 250.0,
+          "peak_error": 0.00033980808864297884,
+          "hinge": false
+        },
+        "loader_upper": {
+          "peak_effort": 155.4813465626794,
+          "limit": 620.0,
+          "peak_error": 0.00046130050975760895,
+          "hinge": true
+        },
+        "loader_lower": {
+          "peak_effort": 103.28732833242975,
+          "limit": 340.0,
+          "peak_error": 0.0006019232297260757,
+          "hinge": true
+        },
+        "loader_tool": {
+          "peak_effort": 15.435384989164277,
+          "limit": 120.0,
+          "peak_error": 0.00027383018597886,
+          "hinge": true
+        },
+        "left": {
+          "peak_effort": 62.00073972907194,
+          "limit": 85.0,
+          "peak_error": 0.0017133009458752957,
+          "hinge": false
+        },
+        "right": {
+          "peak_effort": 60.510653608842404,
+          "limit": 85.0,
+          "peak_error": 0.0016794921451003253,
+          "hinge": false
+        },
+        "installer_upper": {
+          "peak_effort": 63.209269460101495,
+          "limit": 620.0,
+          "peak_error": 0.00017667844364227525,
+          "hinge": true
+        },
+        "installer_lower": {
+          "peak_effort": 68.96509732608683,
+          "limit": 340.0,
+          "peak_error": 0.0003338758625599514,
+          "hinge": true
+        },
+        "installer_tool": {
+          "peak_effort": 7.692290041872184,
+          "limit": 120.0,
+          "peak_error": 8.112203717391964e-05,
+          "hinge": true
+        }
+      },
+      "hz": 1152,
+      "worst": [
+        12.977430555555555,
+        "pallet",
+        "sole0"
+      ],
+      "max_penetration_mm": 0.4228799026349326,
+      "events": {
+        "magnet": 7.364583333333333,
+        "neck_lock": 7.840277777777778,
+        "socket_lock": 11.375
+      },
+      "peak_normal_N": {
+        "bulb+tip": 45.162,
+        "ear0+left": 58.564,
+        "ear1+right": 57.814,
+        "head+lift": 13.449,
+        "head+neck": 164.1,
+        "head+press": 200.215,
+        "head+socket": 57.281,
+        "magazine+socket": 9.025,
+        "pallet+sole0": 121.001,
+        "pallet+sole1": 127.159,
+        "shuttle+sole0": 122.23,
+        "shuttle+sole1": 126.934
+      },
+      "contacts": {
+        "bulb+tip": 1.4201,
+        "ear0+left": 3.8802,
+        "ear1+right": 3.8819,
+        "head+lift": 1.0026,
+        "head+neck": 13.8984,
+        "head+press": 0.3993,
+        "head+socket": 7.3082,
+        "magazine+socket": 7.3932,
+        "pallet+sole0": 13.0347,
+        "pallet+sole1": 13.4731,
+        "shuttle+sole0": 4.2839,
+        "shuttle+sole1": 4.2726
+      },
+      "end_error_mm": 10.587137442441865,
+      "passed": true,
+      "seconds": 2.858400070999778,
+      "grip": 1.5,
+      "traction": 1.2,
+      "settings": {
+        "substeps": 48
+      },
+      "samples_s": [
+        2.858400070999778
+      ],
+      "simulated_s": 18.75,
+      "realtime_factor": 6.559613607007028
+    },
+    "drag_25": {
+      "steps": 10800,
+      "stall": null,
+      "axes": {
+        "pallet": {
+          "peak_effort": 265.9199789909144,
+          "limit": 320.0,
+          "peak_error": 0.005862900449529196,
+          "hinge": false
+        },
+        "press": {
+          "peak_effort": 174.66025367565453,
+          "limit": 480.0,
+          "peak_error": 0.0007591083986264735,
+          "hinge": false
+        },
+        "shuttle": {
+          "peak_effort": 461.11626353679094,
+          "limit": 520.0,
+          "peak_error": 0.007616510397650267,
+          "hinge": false
+        },
+        "lift": {
+          "peak_effort": 66.74240225180984,
+          "limit": 250.0,
+          "peak_error": 0.0006629016868067161,
+          "hinge": false
+        },
+        "loader_upper": {
+          "peak_effort": 176.8017555184124,
+          "limit": 620.0,
+          "peak_error": 0.0004987739732665863,
+          "hinge": true
+        },
+        "loader_lower": {
+          "peak_effort": 165.76888521233923,
+          "limit": 340.0,
+          "peak_error": 0.001001454163258364,
+          "hinge": true
+        },
+        "loader_tool": {
+          "peak_effort": 38.84258774342743,
+          "limit": 120.0,
+          "peak_error": 0.0008560925327740776,
+          "hinge": true
+        },
+        "left": {
+          "peak_effort": 61.85354730085601,
+          "limit": 85.0,
+          "peak_error": 0.0017088153143967055,
+          "hinge": false
+        },
+        "right": {
+          "peak_effort": 60.66852522688714,
+          "limit": 85.0,
+          "peak_error": 0.0016832231221020066,
+          "hinge": false
+        },
+        "installer_upper": {
+          "peak_effort": 144.18096665065968,
+          "limit": 620.0,
+          "peak_error": 0.0004910901248943444,
+          "hinge": true
+        },
+        "installer_lower": {
+          "peak_effort": 69.5233722506091,
+          "limit": 340.0,
+          "peak_error": 0.0003936160434510061,
+          "hinge": true
+        },
+        "installer_tool": {
+          "peak_effort": 28.00322868850708,
+          "limit": 120.0,
+          "peak_error": 0.0006170679803660928,
+          "hinge": true
+        }
+      },
+      "hz": 576,
+      "worst": [
+        12.977430555555555,
+        "pallet",
+        "sole0"
+      ],
+      "max_penetration_mm": 0.5170868035711129,
+      "events": {
+        "magnet": 7.364583333333333,
+        "neck_lock": 7.842013888888889,
+        "socket_lock": 11.37673611111111
+      },
+      "peak_normal_N": {
+        "bulb+tip": 41.562,
+        "ear0+left": 58.454,
+        "ear1+right": 57.975,
+        "head+lift": 14.043,
+        "head+neck": 410.46,
+        "head+press": 199.902,
+        "head+socket": 55.703,
+        "magazine+socket": 8.798,
+        "pallet+sole0": 122.658,
+        "pallet+sole1": 130.25,
+        "shuttle+sole0": 122.977,
+        "shuttle+sole1": 125.76
+      },
+      "contacts": {
+        "bulb+tip": 1.75,
+        "ear0+left": 3.8819,
+        "ear1+right": 3.8819,
+        "head+lift": 1.0017,
+        "head+neck": 13.7934,
+        "head+press": 0.3993,
+        "head+socket": 7.276,
+        "magazine+socket": 7.3941,
+        "pallet+sole0": 13.0312,
+        "pallet+sole1": 13.4635,
+        "shuttle+sole0": 4.2812,
+        "shuttle+sole1": 4.2674
+      },
+      "end_error_mm": 10.41206945643055,
+      "passed": true,
+      "seconds": 1.4251224029994773,
+      "grip": 1.5,
+      "traction": 1.2,
+      "settings": {
+        "drag": 25
+      },
+      "samples_s": [
+        1.4251224029994773
+      ],
+      "simulated_s": 18.75,
+      "realtime_factor": 13.156764612314412
+    },
+    "drag_70": {
+      "steps": 4663,
+      "stall": {
+        "drive": "press",
+        "axis": "press",
+        "time": 8.09548611111111,
+        "effort": 480.0,
+        "limit": 480.0,
+        "error": 0.02156743032436914,
+        "hinge": false
+      },
+      "axes": {
+        "pallet": {
+          "peak_effort": 320.0,
+          "limit": 320.0,
+          "peak_error": 0.30142719204280977,
+          "hinge": false
+        },
+        "press": {
+          "peak_effort": 480.0,
+          "limit": 480.0,
+          "peak_error": 0.02156743032436914,
+          "hinge": false
+        },
+        "shuttle": {
+          "peak_effort": 520.0,
+          "limit": 520.0,
+          "peak_error": 1.41519831797555,
+          "hinge": false
+        },
+        "lift": {
+          "peak_effort": 165.94350411355845,
+          "limit": 250.0,
+          "peak_error": 0.0017307550883782774,
+          "hinge": false
+        },
+        "loader_upper": {
+          "peak_effort": 385.38352789590135,
+          "limit": 620.0,
+          "peak_error": 0.0013536822730048637,
+          "hinge": true
+        },
+        "loader_lower": {
+          "peak_effort": 340.0,
+          "limit": 340.0,
+          "peak_error": 0.06563003512810406,
+          "hinge": true
+        },
+        "loader_tool": {
+          "peak_effort": 111.44089399221411,
+          "limit": 120.0,
+          "peak_error": 0.0023898258111607618,
+          "hinge": true
+        },
+        "left": {
+          "peak_effort": 70.25040058794548,
+          "limit": 85.0,
+          "peak_error": 0.0018197987712311736,
+          "hinge": false
+        },
+        "right": {
+          "peak_effort": 60.67013116705493,
+          "limit": 85.0,
+          "peak_error": 0.0016832215648507898,
+          "hinge": false
+        },
+        "installer_upper": {
+          "peak_effort": 257.48717598832445,
+          "limit": 620.0,
+          "peak_error": 0.0009124004971203803,
+          "hinge": true
+        },
+        "installer_lower": {
+          "peak_effort": 135.63430148590123,
+          "limit": 340.0,
+          "peak_error": 0.000886865890751265,
+          "hinge": true
+        },
+        "installer_tool": {
+          "peak_effort": 9.010285351494531,
+          "limit": 120.0,
+          "peak_error": 0.0001989603161567377,
+          "hinge": true
+        }
+      },
+      "hz": 576,
+      "worst": [
+        7.697916666666667,
+        "head",
+        "press"
+      ],
+      "max_penetration_mm": 1.1848870096689188,
+      "events": {
+        "magnet": 7.366319444444445
+      },
+      "peak_normal_N": {
+        "bulb+tip": 7.375,
+        "ear0+left": 63.049,
+        "ear1+right": 57.993,
+        "head+lift": 12.98,
+        "head+neck": 923.54,
+        "head+press": 989.381,
+        "head+shell": 56.373,
+        "magazine+socket": 8.584,
+        "pallet+sole0": 765.516,
+        "pallet+sole1": 192.502
+      },
+      "contacts": {
+        "bulb+tip": 0.2153,
+        "ear0+left": 3.8715,
+        "ear1+right": 3.8802,
+        "head+lift": 1.0017,
+        "head+neck": 3.0365,
+        "head+press": 0.401,
+        "head+shell": 0.1892,
+        "magazine+socket": 7.3941,
+        "pallet+sole0": 7.8628,
+        "pallet+sole1": 7.6528
+      },
+      "end_error_mm": 4502.55246015153,
+      "passed": false,
+      "seconds": 0.6558595759997843,
+      "grip": 1.5,
+      "traction": 1.2,
+      "settings": {
+        "drag": 70
+      },
+      "samples_s": [
+        0.6558595759997843
+      ],
+      "simulated_s": 8.09548611111111,
+      "realtime_factor": 12.343322271037136
+    },
+    "stop_loader": {
+      "steps": 1448,
+      "stall": {
+        "drive": "loader",
+        "axis": "loader_upper",
+        "time": 2.513888888888889,
+        "effort": 620.0,
+        "limit": 620.0,
+        "error": 0.10927689070507962,
+        "hinge": true
+      },
+      "axes": {
+        "pallet": {
+          "peak_effort": 97.79806223607739,
+          "limit": 320.0,
+          "peak_error": 0.0015981627581140856,
+          "hinge": false
+        },
+        "press": {
+          "peak_effort": 0.0,
+          "limit": 480.0,
+          "peak_error": 0.0,
+          "hinge": false
+        },
+        "shuttle": {
+          "peak_effort": 66.4344574016286,
+          "limit": 520.0,
+          "peak_error": 0.0008037727365950431,
+          "hinge": false
+        },
+        "lift": {
+          "peak_effort": 15.373047859349754,
+          "limit": 250.0,
+          "peak_error": 0.0001361152819137068,
+          "hinge": false
+        },
+        "loader_upper": {
+          "peak_effort": 620.0,
+          "limit": 620.0,
+          "peak_error": 0.10927689070507962,
+          "hinge": true
+        },
+        "loader_lower": {
+          "peak_effort": 340.0,
+          "limit": 340.0,
+          "peak_error": 0.004034054119805841,
+          "hinge": true
+        },
+        "loader_tool": {
+          "peak_effort": 120.0,
+          "limit": 120.0,
+          "peak_error": 0.008930260770479648,
+          "hinge": true
+        },
+        "left": {
+          "peak_effort": 85.0,
+          "limit": 85.0,
+          "peak_error": 0.007855839247802532,
+          "hinge": false
+        },
+        "right": {
+          "peak_effort": 85.0,
+          "limit": 85.0,
+          "peak_error": 0.03097239139091501,
+          "hinge": false
+        },
+        "installer_upper": {
+          "peak_effort": 0.0,
+          "limit": 620.0,
+          "peak_error": 0.0,
+          "hinge": true
+        },
+        "installer_lower": {
+          "peak_effort": 0.0,
+          "limit": 340.0,
+          "peak_error": 0.0,
+          "hinge": true
+        },
+        "installer_tool": {
+          "peak_effort": 0.0,
+          "limit": 120.0,
+          "peak_error": 0.0,
+          "hinge": true
+        }
+      },
+      "hz": 576,
+      "worst": [
+        2.4635416666666665,
+        "ear0",
+        "left"
+      ],
+      "max_penetration_mm": 1.5948641206552243,
+      "events": {},
+      "peak_normal_N": {
+        "ear0+left": 189.904,
+        "ear1+right": 143.474,
+        "head+lift": 13.009,
+        "loader_wrist+stop_loader": 4219.173,
+        "magazine+socket": 6.067,
+        "pallet+sole0": 42.553,
+        "pallet+sole1": 42.553
+      },
+      "contacts": {
+        "ear0+left": 1.5017,
+        "ear1+right": 1.526,
+        "head+lift": 1.0017,
+        "loader_wrist+stop_loader": 0.1111,
+        "magazine+socket": 2.5035,
+        "pallet+sole0": 2.5104,
+        "pallet+sole1": 2.5104
+      },
+      "end_error_mm": 2426.0565929977856,
+      "passed": false,
+      "seconds": 0.20011595500000112,
+      "grip": 1.5,
+      "traction": 1.2,
+      "settings": {
+        "obstacle": "loader"
+      },
+      "samples_s": [
+        0.20011595500000112
+      ],
+      "simulated_s": 2.513888888888889,
+      "realtime_factor": 12.562161217424542
+    },
+    "stop_press": {
+      "steps": 4385,
+      "stall": {
+        "drive": "press",
+        "axis": "press",
+        "time": 7.612847222222222,
+        "effort": 480.0,
+        "limit": 480.0,
+        "error": 0.10303188663773133,
+        "hinge": false
+      },
+      "axes": {
+        "pallet": {
+          "peak_effort": 149.6093459004187,
+          "limit": 320.0,
+          "peak_error": 0.0025789920747861217,
+          "hinge": false
+        },
+        "press": {
+          "peak_effort": 480.0,
+          "limit": 480.0,
+          "peak_error": 0.10303188663773133,
+          "hinge": false
+        },
+        "shuttle": {
+          "peak_effort": 66.4344574016286,
+          "limit": 520.0,
+          "peak_error": 0.0008304623325869898,
+          "hinge": false
+        },
+        "lift": {
+          "peak_effort": 49.18283884989796,
+          "limit": 250.0,
+          "peak_error": 0.00033980808864253476,
+          "hinge": false
+        },
+        "loader_upper": {
+          "peak_effort": 175.71080755309958,
+          "limit": 620.0,
+          "peak_error": 0.00046094225018675217,
+          "hinge": true
+        },
+        "loader_lower": {
+          "peak_effort": 121.76622344757197,
+          "limit": 340.0,
+          "peak_error": 0.0006012846764940072,
+          "hinge": true
+        },
+        "loader_tool": {
+          "peak_effort": 17.207094933023427,
+          "limit": 120.0,
+          "peak_error": 0.000274546400847564,
+          "hinge": true
+        },
+        "left": {
+          "peak_effort": 62.05390218055254,
+          "limit": 85.0,
+          "peak_error": 0.0017129069366258465,
+          "hinge": false
+        },
+        "right": {
+          "peak_effort": 60.64503806045104,
+          "limit": 85.0,
+          "peak_error": 0.0016826085638168564,
+          "hinge": false
+        },
+        "installer_upper": {
+          "peak_effort": 63.03012727294117,
+          "limit": 620.0,
+          "peak_error": 0.00011857555875338655,
+          "hinge": true
+        },
+        "installer_lower": {
+          "peak_effort": 16.50616757478565,
+          "limit": 340.0,
+          "peak_error": 5.002021130273704e-05,
+          "hinge": true
+        },
+        "installer_tool": {
+          "peak_effort": 1.404398680148006,
+          "limit": 120.0,
+          "peak_error": 1.4792409244041016e-05,
+          "hinge": true
+        }
+      },
+      "hz": 576,
+      "worst": [
+        7.493055555555555,
+        "press",
+        "stop_press"
+      ],
+      "max_penetration_mm": 0.32858732841879734,
+      "events": {
+        "magnet": 7.364583333333333
+      },
+      "peak_normal_N": {
+        "bulb+tip": 7.703,
+        "ear0+left": 58.521,
+        "ear1+right": 57.944,
+        "head+lift": 13.009,
+        "head+neck": 111.201,
+        "magazine+socket": 8.936,
+        "pallet+sole0": 57.707,
+        "pallet+sole1": 58.303,
+        "press+stop_press": 8476.111
+      },
+      "contacts": {
+        "bulb+tip": 0.1753,
+        "ear0+left": 3.8819,
+        "ear1+right": 3.8819,
+        "head+lift": 1.0017,
+        "head+neck": 2.7691,
+        "magazine+socket": 7.3941,
+        "pallet+sole0": 7.6094,
+        "pallet+sole1": 7.6094,
+        "press+stop_press": 0.1233
+      },
+      "end_error_mm": 4484.134354770811,
+      "passed": false,
+      "seconds": 0.5939611529993272,
+      "grip": 1.5,
+      "traction": 1.2,
+      "settings": {
+        "obstacle": "press"
+      },
+      "samples_s": [
+        0.5939611529993272
+      ],
+      "simulated_s": 7.612847222222222,
+      "realtime_factor": 12.817079338908965
+    },
+    "stop_installer": {
+      "steps": 5621,
+      "stall": {
+        "drive": "installer",
+        "axis": "installer_upper",
+        "time": 9.758680555555555,
+        "effort": 620.0,
+        "limit": 620.0,
+        "error": 0.11490360769902697,
+        "hinge": true
+      },
+      "axes": {
+        "pallet": {
+          "peak_effort": 149.6093459004187,
+          "limit": 320.0,
+          "peak_error": 0.0025789920747861217,
+          "hinge": false
+        },
+        "press": {
+          "peak_effort": 160.51411838497734,
+          "limit": 480.0,
+          "peak_error": 0.0005752629205293402,
+          "hinge": false
+        },
+        "shuttle": {
+          "peak_effort": 66.4344574016286,
+          "limit": 520.0,
+          "peak_error": 0.0008304623325869898,
+          "hinge": false
+        },
+        "lift": {
+          "peak_effort": 49.18283884989796,
+          "limit": 250.0,
+          "peak_error": 0.00033980808864253476,
+          "hinge": false
+        },
+        "loader_upper": {
+          "peak_effort": 175.71080755309958,
+          "limit": 620.0,
+          "peak_error": 0.00046094225018675217,
+          "hinge": true
+        },
+        "loader_lower": {
+          "peak_effort": 121.76622344757197,
+          "limit": 340.0,
+          "peak_error": 0.0006012846764940072,
+          "hinge": true
+        },
+        "loader_tool": {
+          "peak_effort": 17.207094933023427,
+          "limit": 120.0,
+          "peak_error": 0.000274546400847564,
+          "hinge": true
+        },
+        "left": {
+          "peak_effort": 62.05390218055254,
+          "limit": 85.0,
+          "peak_error": 0.0017129069366258465,
+          "hinge": false
+        },
+        "right": {
+          "peak_effort": 60.64503806045104,
+          "limit": 85.0,
+          "peak_error": 0.0016826085638168564,
+          "hinge": false
+        },
+        "installer_upper": {
+          "peak_effort": 620.0,
+          "limit": 620.0,
+          "peak_error": 0.11490360769902697,
+          "hinge": true
+        },
+        "installer_lower": {
+          "peak_effort": 340.0,
+          "limit": 340.0,
+          "peak_error": 0.005856363274419074,
+          "hinge": true
+        },
+        "installer_tool": {
+          "peak_effort": 120.0,
+          "limit": 120.0,
+          "peak_error": 0.021352430382286736,
+          "hinge": true
+        }
+      },
+      "hz": 576,
+      "worst": [
+        9.637152777777779,
+        "installer_wrist",
+        "stop_installer"
+      ],
+      "max_penetration_mm": 1.0785285795117137,
+      "events": {
+        "magnet": 7.364583333333333,
+        "neck_lock": 7.840277777777778
+      },
+      "peak_normal_N": {
+        "bulb+tip": 20.927,
+        "ear0+left": 58.521,
+        "ear1+right": 57.944,
+        "head+lift": 13.009,
+        "head+neck": 164.572,
+        "head+press": 200.839,
+        "installer_wrist+stop_installer": 4252.535,
+        "magazine+socket": 8.936,
+        "pallet+sole0": 112.413,
+        "pallet+sole1": 112.104
+      },
+      "contacts": {
+        "bulb+tip": 0.6858,
+        "ear0+left": 3.8819,
+        "ear1+right": 3.8819,
+        "head+lift": 1.0017,
+        "head+neck": 4.9149,
+        "head+press": 0.401,
+        "installer_wrist+stop_installer": 0.125,
+        "magazine+socket": 7.3941,
+        "pallet+sole0": 9.7552,
+        "pallet+sole1": 9.7552
+      },
+      "end_error_mm": 5137.000489839695,
+      "passed": false,
+      "seconds": 0.7552615230006268,
+      "grip": 1.5,
+      "traction": 1.2,
+      "settings": {
+        "obstacle": "installer"
+      },
+      "samples_s": [
+        0.7552615230006268
+      ],
+      "simulated_s": 9.758680555555555,
+      "realtime_factor": 12.920929053534556
+    },
+    "stop_pallet": {
+      "steps": 1177,
+      "stall": {
+        "drive": "pallet",
+        "axis": "pallet",
+        "time": 2.0434027777777777,
+        "effort": 320.0,
+        "limit": 320.0,
+        "error": 0.19581503558916324,
+        "hinge": false
+      },
+      "axes": {
+        "pallet": {
+          "peak_effort": 320.0,
+          "limit": 320.0,
+          "peak_error": 0.19581503558916324,
+          "hinge": false
+        },
+        "press": {
+          "peak_effort": 0.0,
+          "limit": 480.0,
+          "peak_error": 0.0,
+          "hinge": false
+        },
+        "shuttle": {
+          "peak_effort": 66.4344574016286,
+          "limit": 520.0,
+          "peak_error": 0.0008037727365950431,
+          "hinge": false
+        },
+        "lift": {
+          "peak_effort": 15.373047859349754,
+          "limit": 250.0,
+          "peak_error": 0.0001361152819137068,
+          "hinge": false
+        },
+        "loader_upper": {
+          "peak_effort": 114.41858629710623,
+          "limit": 620.0,
+          "peak_error": 0.00031215937304007735,
+          "hinge": true
+        },
+        "loader_lower": {
+          "peak_effort": 71.31711213034578,
+          "limit": 340.0,
+          "peak_error": 0.0003117641783261238,
+          "hinge": true
+        },
+        "loader_tool": {
+          "peak_effort": 17.207094933023427,
+          "limit": 120.0,
+          "peak_error": 0.000274546400847564,
+          "hinge": true
+        },
+        "left": {
+          "peak_effort": 62.05390218055254,
+          "limit": 85.0,
+          "peak_error": 0.0017129069366258465,
+          "hinge": false
+        },
+        "right": {
+          "peak_effort": 54.76247795053496,
+          "limit": 85.0,
+          "peak_error": 0.001514139304028328,
+          "hinge": false
+        },
+        "installer_upper": {
+          "peak_effort": 0.0,
+          "limit": 620.0,
+          "peak_error": 0.0,
+          "hinge": true
+        },
+        "installer_lower": {
+          "peak_effort": 0.0,
+          "limit": 340.0,
+          "peak_error": 0.0,
+          "hinge": true
+        },
+        "installer_tool": {
+          "peak_effort": 0.0,
+          "limit": 120.0,
+          "peak_error": 0.0,
+          "hinge": true
+        }
+      },
+      "hz": 576,
+      "worst": [
+        1.9340277777777777,
+        "pallet",
+        "stop_pallet"
+      ],
+      "max_penetration_mm": 0.8043483993291147,
+      "events": {},
+      "peak_normal_N": {
+        "ear0+left": 58.521,
+        "ear1+right": 54.382,
+        "head+lift": 13.009,
+        "magazine+socket": 6.067,
+        "pallet+sole0": 511.658,
+        "pallet+sole1": 542.417,
+        "pallet+stop_pallet": 13025.315
+      },
+      "contacts": {
+        "ear0+left": 1.1076,
+        "ear1+right": 1.1076,
+        "head+lift": 1.0017,
+        "magazine+socket": 2.033,
+        "pallet+sole0": 1.9306,
+        "pallet+sole1": 1.9392,
+        "pallet+stop_pallet": 0.1128
+      },
+      "end_error_mm": 1831.8281614785985,
+      "passed": false,
+      "seconds": 0.16299763299957704,
+      "grip": 1.5,
+      "traction": 1.2,
+      "settings": {
+        "obstacle": "pallet"
+      },
+      "samples_s": [
+        0.16299763299957704
+      ],
+      "simulated_s": 2.0434027777777777,
+      "realtime_factor": 12.536395407552208
+    }
+  }
+}

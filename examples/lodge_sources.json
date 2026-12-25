@@ -1,0 +1,142 @@
+{
+  "rough_wood_Diffuse.jpg": [
+    "Textures/jpg/2k/rough_wood/rough_wood_diff_2k.jpg",
+    "0bd2b3195db9b54d55aa0f842801220ec5e1d389f5fc1e670b378bdaca3f8e7b"
+  ],
+  "rough_wood_nor_gl.jpg": [
+    "Textures/jpg/2k/rough_wood/rough_wood_nor_gl_2k.jpg",
+    "b75cb1e989407e442c3255f3e05ea8c40162c0e5dc2efc9ef2515fce61319194"
+  ],
+  "rough_wood_arm.jpg": [
+    "Textures/jpg/2k/rough_wood/rough_wood_arm_2k.jpg",
+    "bd7597ff0d2d6682e6990a0204b67260c001cdffe01acf95e8f8b43881edb4af"
+  ],
+  "weathered_brown_planks_Diffuse.jpg": [
+    "Textures/jpg/2k/weathered_brown_planks/weathered_brown_planks_diff_2k.jpg",
+    "070ebc4c56a6729ca73a791f7cd3bab7670eb03bfa9ac0218864a554228bcc30"
+  ],
+  "weathered_brown_planks_nor_gl.jpg": [
+    "Textures/jpg/2k/weathered_brown_planks/weathered_brown_planks_nor_gl_2k.jpg",
+    "1c4882afd62de8da66b6e0730894e1a08db1e0cdd2370bd8bce77a6935d8812b"
+  ],
+  "weathered_brown_planks_arm.jpg": [
+    "Textures/jpg/2k/weathered_brown_planks/weathered_brown_planks_arm_2k.jpg",
+    "61fbdcbd05b7fd66f11f691833dbca6fe458038e97695cfd4b8a96c4e0425311"
+  ],
+  "stained_pine_Diffuse.jpg": [
+    "Textures/jpg/2k/stained_pine/stained_pine_diff_2k.jpg",
+    "461c48044a54d13621ab8ba726397099ffd33343e1cf29ef092c1007fad06b29"
+  ],
+  "stained_pine_nor_gl.jpg": [
+    "Textures/jpg/2k/stained_pine/stained_pine_nor_gl_2k.jpg",
+    "43d085ed09ee6744d157836471409be237895486658909e8eae056cd5bb961fe"
+  ],
+  "stained_pine_arm.jpg": [
+    "Textures/jpg/2k/stained_pine/stained_pine_arm_2k.jpg",
+    "c8320cf83bff25e489c8f47364f9dfddf4b1e4b260e0c039c9b79ced3a15a723"
+  ],
+  "black_painted_planks_Diffuse.jpg": [
+    "Textures/jpg/2k/black_painted_planks/black_painted_planks_diff_2k.jpg",
+    "36d7fa384d81d52da800d6dec9a0d992fe8444fee05a1e5cc692cf2b07947e83"
+  ],
+  "black_painted_planks_nor_gl.jpg": [
+    "Textures/jpg/2k/black_painted_planks/black_painted_planks_nor_gl_2k.jpg",
+    "b02246c35bb5ac4020afb57479469b8019dbf8c0419a8312c2df2c83438cb724"
+  ],
+  "black_painted_planks_arm.jpg": [
+    "Textures/jpg/2k/black_painted_planks/black_painted_planks_arm_2k.jpg",
+    "b0e017f696235195b182f6a60c42e7d50c98ae98d053dae6c14418dfe2c7979d"
+  ],
+  "forest_ground_04_Diffuse.jpg": [
+    "Textures/jpg/2k/forest_ground_04/forest_ground_04_diff_2k.jpg",
+    "24b8aaf4c8547305d80b0e029ec365219ab1b90748d4ca5651bdc9e75bfde5e6"
+  ],
+  "forest_ground_04_nor_gl.jpg": [
+    "Textures/jpg/2k/forest_ground_04/forest_ground_04_nor_gl_2k.jpg",
+    "b37ac799ed410976541e0011c246fca254e74eaa3f096ae7a7d74178db5a6d9b"
+  ],
+  "forest_ground_04_arm.jpg": [
+    "Textures/jpg/2k/forest_ground_04/forest_ground_04_arm_2k.jpg",
+    "a6086cb5611fabcc3dd4c9ac74bcf6cf8ed5d07e136ebe51255a5a3bea9e42c6"
+  ],
+  "mossy_rock_Diffuse.jpg": [
+    "Textures/jpg/2k/mossy_rock/mossy_rock_diff_2k.jpg",
+    "98ecbd1d19953433f5909b79958992b1da2b45addbee772d1d4c27287f368499"
+  ],
+  "mossy_rock_nor_gl.jpg": [
+    "Textures/jpg/2k/mossy_rock/mossy_rock_nor_gl_2k.jpg",
+    "78c05b52eb78617fcce4fde7a9ac4872a9725fb2d13aff33248cbdb9c6330563"
+  ],
+  "mossy_rock_arm.jpg": [
+    "Textures/jpg/2k/mossy_rock/mossy_rock_arm_2k.jpg",
+    "fa508677559b4848a514a91428917a1545ef16d303fba2931e0c0abbbb32309d"
+  ],
+  "rock_moss_set_01_1k.gltf": [
+    "Models/gltf/1k/rock_moss_set_01/rock_moss_set_01_1k.gltf",
+    "c36675aca9c6b2be7785c2534cf413b03ec82a5a2a5407a2b1c0cdb0346c9727"
+  ],
+  "rock_moss_set_01.bin": [
+    "Models/gltf/8k/rock_moss_set_01/rock_moss_set_01.bin",
+    "de8360e6175879aaf02c171911069cf5f1852547f9ca7f10e440085dbcc3315e"
+  ],
+  "rock_moss_set_01_Diffuse.jpg": [
+    "Models/jpg/2k/rock_moss_set_01/rock_moss_set_01_diff_2k.jpg",
+    "bdee6da8baba67bd7e85e414e669cd46aab9afaf755114fb5163f0e68775c3d6"
+  ],
+  "rock_moss_set_01_nor_gl.jpg": [
+    "Models/jpg/2k/rock_moss_set_01/rock_moss_set_01_nor_gl_2k.jpg",
+    "f11c238a203eebd5e82da3a50468040a78d25fd2e46783c4ad79b1022b144c0d"
+  ],
+  "rock_moss_set_01_arm.jpg": [
+    "Models/jpg/2k/rock_moss_set_01/rock_moss_set_01_arm_2k.jpg",
+    "6950db6ff777260ac42158103c9f00a0cfe30b86b78d8747804549601d309860"
+  ],
+  "pine_bark_Diffuse.jpg": [
+    "Textures/jpg/2k/pine_bark/pine_bark_diff_2k.jpg",
+    "741f333ab9f8a0996d8a53905b5ac792fab77d7ccb8cac5fbaed8c99b9f6abd5"
+  ],
+  "pine_bark_nor_gl.jpg": [
+    "Textures/jpg/2k/pine_bark/pine_bark_nor_gl_2k.jpg",
+    "e91d024441a698523472ef2001be2eade2f73005d798466c7acd3ec5d585667f"
+  ],
+  "pine_bark_arm.jpg": [
+    "Textures/jpg/2k/pine_bark/pine_bark_arm_2k.jpg",
+    "34b678403ce3d069d590c407b2bef54ab5b0da1a55a8a7b64f420861b3986e2b"
+  ],
+  "fern_02_1k.gltf": [
+    "Models/gltf/1k/fern_02/fern_02_1k.gltf",
+    "33974295ee19670af4877705fc7d91f33f42d6302f0d44a625e072271223031f"
+  ],
+  "fern_02.bin": [
+    "Models/gltf/8k/fern_02/fern_02.bin",
+    "fe1abb762bcbbc7ad9e86925c8080437a62add257d9280e9142fdc85c226e64c"
+  ],
+  "fern_02_diff_1k.jpg": [
+    "Models/jpg/1k/fern_02/fern_02_diff_1k.jpg",
+    "a828a6e7b4c01c826911e2eac4b3afc7457dab7b3b392a31c681ed88b7d50029"
+  ],
+  "fern_02_alpha_1k.png": [
+    "Models/png/1k/fern_02/fern_02_alpha_1k.png",
+    "ea3c64284c7ebdeedf484d2d816eae92825ec526140c3bb83859ddc7a64001f9"
+  ],
+  "fern_02_nor_gl_1k.jpg": [
+    "Models/jpg/1k/fern_02/fern_02_nor_gl_1k.jpg",
+    "45bce132c6e96a0864bc89ab5da51361ab3f4afa83a6669ae499ab5ca811f621"
+  ],
+  "fir_tree_01_twig_diff_2k.jpg": [
+    "Models/jpg/2k/fir_tree_01/fir_tree_01_twig_diff_2k.jpg",
+    "5504646d484a08649a9cd14402860063e69fd10072238f5afe72214e6bf478be"
+  ],
+  "fir_tree_01_twig_alpha_2k.png": [
+    "Models/png/2k/fir_tree_01/fir_tree_01_twig_alpha_2k.png",
+    "6eecd1cf1e059488be2a41d15bb3c8cb3d844765ed11be8087e6e02acd58b181"
+  ],
+  "fir_tree_01_twig_nor_gl_2k.jpg": [
+    "Models/jpg/2k/fir_tree_01/fir_tree_01_twig_nor_gl_2k.jpg",
+    "874596561e6fa69ae6fc381e77180298441bd469b3918bb493436ea829ccd815"
+  ],
+  "misty_pines.hdr": [
+    "HDRIs/hdr/2k/misty_pines_2k.hdr",
+    "3fcc1574bd6b07bddc2c946a7025d47d48aa4ec84e8454b1ffb22c0c996ec5b3"
+  ]
+}

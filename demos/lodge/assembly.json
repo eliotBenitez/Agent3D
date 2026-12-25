@@ -1,0 +1,5848 @@
+[
+  {
+    "revision": 1,
+    "file": "assembly-001.glb",
+    "sha256": "5e59c2710aca3caac6d10974d88ec380bd146356fc0dfe9e1b4029c07dd5f9a0",
+    "changed": [
+      "bank",
+      "bark",
+      "boulders",
+      "brass",
+      "cedar",
+      "deck",
+      "ferns",
+      "glass",
+      "grass",
+      "lake",
+      "lamp",
+      "leather",
+      "lining",
+      "needles",
+      "pages",
+      "rushes",
+      "siding",
+      "steel",
+      "stone",
+      "wool",
+      "zinc"
+    ],
+    "geometry": {
+      "cedar": {
+        "bounds": [
+          [
+            -4.0,
+            -9.46500015258789,
+            0.010059568099677563
+          ],
+          [
+            4.0,
+            7.71999979019165,
+            8.656999588012695
+          ]
+        ],
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "q": [
+          1.0,
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "volume": 9.270931623291284,
+        "area": 210.58249048288127,
+        "genus": 0,
+        "components": 153,
+        "faces": 2764,
+        "open": false,
+        "uv_layers": [
+          "UVMap"
+        ],
+        "shape_keys": [],
+        "material": "m_cedar",
+        "surface_hits": [
+          "deck",
+          "lining",
+          "siding",
+          "stone",
+          "bark",
+          "ferns",
+          "needles",
+          "zinc",
+          "steel",
+          "wool",
+          "leather",
+          "glass",
+          "grass",
+          "rushes",
+          "lamp",
+          "pages"
+        ]
+      },
+      "deck": {
+        "bounds": [
+          [
+            -3.9700000286102295,
+            -9.41100025177002,
+            0.20900000631809235
+          ],
+          [
+            3.9700000286102295,
+            -0.013000000268220901,
+            1.3114999532699585
+          ]
+        ],
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "q": [
+          1.0,
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "volume": 3.630982608849247,
+        "area": 116.41709833237019,
+        "genus": 0,
+        "components": 57,
+        "faces": 684,
+        "open": false,
+        "uv_layers": [
+          "UVMap"
+        ],
+        "shape_keys": [],
+        "material": "m_deck",
+        "surface_hits": [
+          "cedar",
+          "lining",
+          "siding",
+          "stone",
+          "bark",
+          "steel",
+          "grass",
+          "rushes"
+        ]
+      },
+      "lining": {
+        "bounds": [
+          [
+            -3.783073902130127,
+            -1.149999976158142,
+            1.225000023841858
+          ],
+          [
+            3.783073902130127,
+            7.789999961853027,
+            8.648371696472168
+          ]
+        ],
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "q": [
+          1.0,
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "volume": -3.480186095729061,
+        "area": 536.531130874055,
+        "genus": 1,
+        "components": 73,
+        "faces": 865,
+        "open": true,
+        "uv_layers": [
+          "UVMap"
+        ],
+        "shape_keys": [],
+        "material": "m_lining",
+        "surface_hits": [
+          "cedar",
+          "deck",
+          "siding",
+          "stone",
+          "needles",
+          "zinc",
+          "steel",
+          "wool",
+          "leather",
+          "glass",
+          "rushes",
+          "pages"
+        ]
+      },
+      "siding": {
+        "bounds": [
+          [
+            -3.484999895095825,
+            -0.03400000184774399,
+            1.190000057220459
+          ],
+          [
+            3.484999895095825,
+            7.440000057220459,
+            4.349999904632568
+          ]
+        ],
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "q": [
+          1.0,
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "volume": 10.53889809267271,
+        "area": 216.84630587670992,
+        "genus": 0,
+        "components": 129,
+        "faces": 1548,
+        "open": false,
+        "uv_layers": [
+          "UVMap"
+        ],
+        "shape_keys": [],
+        "material": "m_siding",
+        "surface_hits": [
+          "cedar",
+          "deck",
+          "lining",
+          "stone",
+          "needles",
+          "steel",
+          "glass",
+          "grass"
+        ]
+      },
+      "bank": {
+        "bounds": [
+          [
+            -23.0,
+            -9.0,
+            -3.7118301391601562
+          ],
+          [
+            23.0,
+            23.0,
+            16.005863189697266
+          ]
+        ],
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "q": [
+          1.0,
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "volume": -1118.2031764010846,
+        "area": 1732.9435156572267,
+        "genus": 1,
+        "components": 1,
+        "faces": 51800,
+        "open": true,
+        "uv_layers": [
+          "UVMap"
+        ],
+        "shape_keys": [],
+        "material": "m_bank",
+        "surface_hits": [
+          "stone",
+          "boulders",
+          "bark",
+          "ferns",
+          "needles",
+          "zinc",
+          "steel",
+          "lake",
+          "grass",
+          "rushes"
+        ]
+      },
+      "stone": {
+        "bounds": [
+          [
+            -11.096179008483887,
+            -5.16698694229126,
+            -0.3598587214946747
+          ],
+          [
+            13.163671493530273,
+            7.28000020980835,
+            1.2700127363204956
+          ]
+        ],
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "q": [
+          1.0,
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "volume": 67.94731563587561,
+        "area": 197.45842127184744,
+        "genus": 0,
+        "components": 366,
+        "faces": 20452,
+        "open": false,
+        "uv_layers": [
+          "UVMap"
+        ],
+        "shape_keys": [],
+        "material": "m_stone",
+        "surface_hits": [
+          "cedar",
+          "deck",
+          "lining",
+          "siding",
+          "bank",
+          "boulders",
+          "bark",
+          "ferns",
+          "steel",
+          "lake",
+          "grass",
+          "rushes"
+        ]
+      },
+      "boulders": {
+        "bounds": [
+          [
+            -11.451615333557129,
+            -11.298184394836426,
+            -0.5881667733192444
+          ],
+          [
+            11.59326457977295,
+            -1.7207778692245483,
+            0.8387072682380676
+          ]
+        ],
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "q": [
+          1.0,
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "volume": 12.498483104277977,
+        "area": 98.49554021538103,
+        "genus": 80,
+        "components": 28,
+        "faces": 290093,
+        "open": true,
+        "uv_layers": [
+          "UVMap"
+        ],
+        "shape_keys": [],
+        "material": "m_boulders",
+        "surface_hits": [
+          "bank",
+          "stone",
+          "bark",
+          "ferns",
+          "steel",
+          "lake",
+          "grass",
+          "rushes"
+        ]
+      },
+      "bark": {
+        "bounds": [
+          [
+            -21.05617332458496,
+            -9.324999809265137,
+            -0.6000000238418579
+          ],
+          [
+            20.03921890258789,
+            21.034507751464844,
+            32.67235565185547
+          ]
+        ],
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "q": [
+          1.0,
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "volume": 68.05298345995664,
+        "area": 1539.0962070438072,
+        "genus": 0,
+        "components": 4464,
+        "faces": 56364,
+        "open": false,
+        "uv_layers": [
+          "UVMap"
+        ],
+        "shape_keys": [],
+        "material": "m_bark",
+        "surface_hits": [
+          "cedar",
+          "deck",
+          "bank",
+          "stone",
+          "boulders",
+          "ferns",
+          "needles",
+          "steel",
+          "lake",
+          "grass",
+          "rushes"
+        ]
+      },
+      "ferns": {
+        "bounds": [
+          [
+            -8.808774948120117,
+            -4.691773414611816,
+            0.1144351065158844
+          ],
+          [
+            11.967514991760254,
+            1.7202041149139404,
+            1.7113407850265503
+          ]
+        ],
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "q": [
+          1.0,
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "volume": 11.630764749154539,
+        "area": 62.50535445741253,
+        "genus": 364,
+        "components": 728,
+        "faces": 85648,
+        "open": true,
+        "uv_layers": [
+          "UVMap"
+        ],
+        "shape_keys": [],
+        "material": "m_ferns",
+        "surface_hits": [
+          "cedar",
+          "bank",
+          "stone",
+          "boulders",
+          "bark",
+          "needles",
+          "steel",
+          "grass",
+          "rushes"
+        ]
+      },
+      "needles": {
+        "bounds": [
+          [
+            -22.466384887695312,
+            -8.176602363586426,
+            0.37227439880371094
+          ],
+          [
+            21.131567001342773,
+            25.10202980041504,
+            31.693389892578125
+          ]
+        ],
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "q": [
+          1.0,
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "volume": 143010.9210871136,
+        "area": 45640.4700658925,
+        "genus": 11133,
+        "components": 22266,
+        "faces": 44532,
+        "open": true,
+        "uv_layers": [
+          "UVMap"
+        ],
+        "shape_keys": [],
+        "material": "m_needles",
+        "surface_hits": [
+          "cedar",
+          "lining",
+          "siding",
+          "bank",
+          "bark",
+          "ferns",
+          "zinc",
+          "steel",
+          "glass",
+          "grass",
+          "rushes"
+        ]
+      },
+      "zinc": {
+        "bounds": [
+          [
+            -3.974733829498291,
+            -1.340000033378601,
+            0.5400000214576721
+          ],
+          [
+            3.974733829498291,
+            7.900000095367432,
+            8.911999702453613
+          ]
+        ],
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "q": [
+          1.0,
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "volume": 15.053805361354119,
+        "area": 336.9325328682853,
+        "genus": 0,
+        "components": 56,
+        "faces": 1040,
+        "open": false,
+        "uv_layers": [
+          "UVMap"
+        ],
+        "shape_keys": [],
+        "material": "m_zinc",
+        "surface_hits": [
+          "cedar",
+          "lining",
+          "bank",
+          "needles",
+          "steel"
+        ]
+      },
+      "steel": {
+        "bounds": [
+          [
+            -3.9586665630340576,
+            -9.347999572753906,
+            -0.25999999046325684
+          ],
+          [
+            3.9586665630340576,
+            7.3979997634887695,
+            8.852100372314453
+          ]
+        ],
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "q": [
+          1.0,
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "volume": 2.4940610722459344,
+        "area": 88.81460360252855,
+        "genus": 0,
+        "components": 326,
+        "faces": 7616,
+        "open": false,
+        "uv_layers": [
+          "UVMap"
+        ],
+        "shape_keys": [],
+        "material": "m_steel",
+        "surface_hits": [
+          "cedar",
+          "deck",
+          "lining",
+          "siding",
+          "bank",
+          "stone",
+          "boulders",
+          "bark",
+          "ferns",
+          "needles",
+          "zinc",
+          "brass",
+          "glass",
+          "lake",
+          "grass",
+          "rushes",
+          "lamp"
+        ]
+      },
+      "brass": {
+        "bounds": [
+          [
+            -3.130000114440918,
+            -8.930000305175781,
+            0.36000001430511475
+          ],
+          [
+            2.8380000591278076,
+            4.317999839782715,
+            6.335000038146973
+          ]
+        ],
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "q": [
+          1.0,
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "volume": 0.09866639524254375,
+        "area": 2.750358540750632,
+        "genus": 0,
+        "components": 35,
+        "faces": 868,
+        "open": false,
+        "uv_layers": [
+          "UVMap"
+        ],
+        "shape_keys": [],
+        "material": "m_brass",
+        "surface_hits": [
+          "steel",
+          "lamp"
+        ]
+      },
+      "wool": {
+        "bounds": [
+          [
+            -1.4305000305175781,
+            1.2599999904632568,
+            1.465000033378601
+          ],
+          [
+            3.0,
+            6.96999979019165,
+            4.412341117858887
+          ]
+        ],
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "q": [
+          1.0,
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "volume": 1.8779723995957345,
+        "area": 28.123020442811885,
+        "genus": 0,
+        "components": 64,
+        "faces": 768,
+        "open": false,
+        "uv_layers": [
+          "UVMap"
+        ],
+        "shape_keys": [],
+        "material": "m_wool",
+        "surface_hits": [
+          "cedar",
+          "lining",
+          "leather"
+        ]
+      },
+      "leather": {
+        "bounds": [
+          [
+            -1.2484999895095825,
+            1.875,
+            1.6859999895095825
+          ],
+          [
+            2.563499927520752,
+            6.96999979019165,
+            4.416817665100098
+          ]
+        ],
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "q": [
+          1.0,
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "volume": 0.35795794688781757,
+        "area": 11.920632076531085,
+        "genus": 0,
+        "components": 47,
+        "faces": 564,
+        "open": false,
+        "uv_layers": [
+          "UVMap"
+        ],
+        "shape_keys": [],
+        "material": "m_leather",
+        "surface_hits": [
+          "cedar",
+          "lining",
+          "wool"
+        ]
+      },
+      "glass": {
+        "bounds": [
+          [
+            -3.4089999198913574,
+            -0.010499999858438969,
+            1.3049999475479126
+          ],
+          [
+            3.4089999198913574,
+            4.034999847412109,
+            8.59000015258789
+          ]
+        ],
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "q": [
+          1.0,
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "volume": 0.5382099937629583,
+        "area": 69.65064096813363,
+        "genus": 1,
+        "components": 11,
+        "faces": 121,
+        "open": true,
+        "uv_layers": [
+          "UVMap"
+        ],
+        "shape_keys": [],
+        "material": "m_glass",
+        "surface_hits": [
+          "cedar",
+          "lining",
+          "siding",
+          "needles",
+          "steel"
+        ]
+      },
+      "lake": {
+        "bounds": [
+          [
+            -24.0,
+            -23.0,
+            -0.01181874144822359
+          ],
+          [
+            25.0,
+            1.0,
+            0.011884652078151703
+          ]
+        ],
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "q": [
+          1.0,
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "volume": -0.3543765128583668,
+        "area": 1177.5289149817966,
+        "genus": 1,
+        "components": 1,
+        "faces": 107520,
+        "open": true,
+        "uv_layers": [
+          "UVMap"
+        ],
+        "shape_keys": [],
+        "material": "m_lake",
+        "surface_hits": [
+          "bank",
+          "stone",
+          "boulders",
+          "bark",
+          "steel",
+          "grass",
+          "rushes"
+        ]
+      },
+      "grass": {
+        "bounds": [
+          [
+            -12.208736419677734,
+            -5.636653423309326,
+            -0.3614260256290436
+          ],
+          [
+            13.174416542053223,
+            2.9484212398529053,
+            2.5966944694519043
+          ]
+        ],
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "q": [
+          1.0,
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "volume": 5.286946191859229,
+        "area": 34.25510115533977,
+        "genus": 4401,
+        "components": 8802,
+        "faces": 26406,
+        "open": true,
+        "uv_layers": [
+          "UVMap"
+        ],
+        "shape_keys": [],
+        "material": "m_grass",
+        "surface_hits": [
+          "cedar",
+          "deck",
+          "siding",
+          "bank",
+          "stone",
+          "boulders",
+          "bark",
+          "ferns",
+          "needles",
+          "steel",
+          "lake",
+          "rushes"
+        ]
+      },
+      "rushes": {
+        "bounds": [
+          [
+            -12.02046012878418,
+            -5.029133319854736,
+            -0.3139039874076843
+          ],
+          [
+            13.074557304382324,
+            3.110915422439575,
+            2.424623727798462
+          ]
+        ],
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "q": [
+          1.0,
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "volume": 1.0259370946864987,
+        "area": 8.512983363838877,
+        "genus": 1080,
+        "components": 2160,
+        "faces": 6480,
+        "open": true,
+        "uv_layers": [
+          "UVMap"
+        ],
+        "shape_keys": [],
+        "material": "m_rushes",
+        "surface_hits": [
+          "cedar",
+          "deck",
+          "lining",
+          "bank",
+          "stone",
+          "boulders",
+          "bark",
+          "ferns",
+          "needles",
+          "steel",
+          "lake",
+          "grass"
+        ]
+      },
+      "lamp": {
+        "bounds": [
+          [
+            -3.377000093460083,
+            -8.895999908447266,
+            0.3720000088214874
+          ],
+          [
+            3.377000093460083,
+            4.289999961853027,
+            6.11299991607666
+          ]
+        ],
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "q": [
+          1.0,
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "volume": 0.07175062149307801,
+        "area": 2.234839977161995,
+        "genus": 0,
+        "components": 13,
+        "faces": 604,
+        "open": false,
+        "uv_layers": [
+          "UVMap"
+        ],
+        "shape_keys": [],
+        "material": "m_lamp",
+        "surface_hits": [
+          "cedar",
+          "steel",
+          "brass"
+        ]
+      },
+      "pages": {
+        "bounds": [
+          [
+            -1.3394999504089355,
+            6.730000019073486,
+            1.6859999895095825
+          ],
+          [
+            2.6545000076293945,
+            6.96999979019165,
+            4.376276016235352
+          ]
+        ],
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "q": [
+          1.0,
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "volume": 0.3246779966953667,
+        "area": 12.899670773707197,
+        "genus": 0,
+        "components": 56,
+        "faces": 672,
+        "open": false,
+        "uv_layers": [
+          "UVMap"
+        ],
+        "shape_keys": [],
+        "material": "m_pages",
+        "surface_hits": [
+          "cedar",
+          "lining"
+        ]
+      }
+    },
+    "spec": {
+      "mode": "solid",
+      "objects": {},
+      "params": {},
+      "imports": {
+        "cedar": {
+          "file": "assets/ae92fa93a1f44f2e.glb",
+          "sha256": "ae92fa93a1f44f2e4aa3a4fadbb15052bf322b1065160516b9e89dea9f200b89"
+        },
+        "deck": {
+          "file": "assets/f58c54ec3ca15b4f.glb",
+          "sha256": "f58c54ec3ca15b4fd34fc98e425a64b0824fbab8ac6f406cb1c33fc21a253178"
+        },
+        "lining": {
+          "file": "assets/0296fd647de7521b.glb",
+          "sha256": "0296fd647de7521b760e85c2d7774e25eba5e89388bee84b9e45aaaae109474b"
+        },
+        "siding": {
+          "file": "assets/73f0f7a810445f22.glb",
+          "sha256": "73f0f7a810445f2237477e7d294499369ab66527c43894482dc6cc6425911118"
+        },
+        "bank": {
+          "file": "assets/e3f48ff3b860669a.glb",
+          "sha256": "e3f48ff3b860669ae073195de776c3ecc96df98a48cd4773de97fd2742bf785e"
+        },
+        "stone": {
+          "file": "assets/787882e5c0f5567a.glb",
+          "sha256": "787882e5c0f5567aa0c0fbff9647475c11e1dec82c06080b698465722354e9c4"
+        },
+        "boulders": {
+          "file": "assets/65d78ca02a075276.glb",
+          "sha256": "65d78ca02a075276f5515d7e2fe246b68952db95b36fe10f7e78e5d6b60c33e4"
+        },
+        "bark": {
+          "file": "assets/f2260181b29e1c5b.glb",
+          "sha256": "f2260181b29e1c5b3a4434869ab831e232e10545c5f7b22bd2bb94a6123d4eab"
+        },
+        "ferns": {
+          "file": "assets/578f273227ce9777.glb",
+          "sha256": "578f273227ce9777ad1baf37ce2fce1b8540626b055382a332be5a6eb4f3f3d2"
+        },
+        "needles": {
+          "file": "assets/80ae5bc776120ffd.glb",
+          "sha256": "80ae5bc776120ffdebb1a53c247afddb62d8a8cc5b5c4fc103959aa30a0d4ba5"
+        },
+        "zinc": {
+          "file": "assets/a52f69c490289104.glb",
+          "sha256": "a52f69c490289104eaa5e9252f86e1834ba10992d20c8501e890db8657a27447",
+          "color": "#343b3c",
+          "metallic": 0.62,
+          "material": {
+            "roughness": 0.39
+          }
+        },
+        "steel": {
+          "file": "assets/f669ed8e009088f0.glb",
+          "sha256": "f669ed8e009088f078019ad3a740c4d9e8ad6bf188c2cf0b6c07d3efff9b7a0d",
+          "color": "#181c1d",
+          "metallic": 0.53,
+          "material": {
+            "roughness": 0.32
+          }
+        },
+        "brass": {
+          "file": "assets/73866eda9d9108d3.glb",
+          "sha256": "73866eda9d9108d32702e9d918b4c210911adfeed38a8e1fa9315d44ac888609",
+          "color": "#ba7543",
+          "metallic": 0.65,
+          "material": {
+            "roughness": 0.36
+          }
+        },
+        "wool": {
+          "file": "assets/59ad8d09a8c0ea51.glb",
+          "sha256": "59ad8d09a8c0ea514c514d38a41cb302a0cab1601a4d88f8fa7af48031c986f5",
+          "color": "#b6ab93",
+          "metallic": 0,
+          "material": {
+            "roughness": 0.94
+          }
+        },
+        "leather": {
+          "file": "assets/bad6fffeb352f77a.glb",
+          "sha256": "bad6fffeb352f77a74d324181eb808b067c9a546c66fef5574bae848a2759614",
+          "color": "#663323",
+          "metallic": 0,
+          "material": {
+            "roughness": 0.56
+          }
+        },
+        "glass": {
+          "file": "assets/830aace2fe636769.glb",
+          "sha256": "830aace2fe6367693b1654a525ad5950d29feb3d915bd17afe9f3625d0260141",
+          "color": "#f4fcff",
+          "metallic": 0,
+          "material": {
+            "roughness": 0.044,
+            "transmission": 1,
+            "ior": 1.48
+          }
+        },
+        "lake": {
+          "file": "assets/39e7806a32ca21dd.glb",
+          "sha256": "39e7806a32ca21ddbd43171351f8d52357caa7c493fd5978d2930ea4204d2743",
+          "color": "#172c2a",
+          "metallic": 0.32,
+          "material": {
+            "roughness": 0.08
+          }
+        },
+        "grass": {
+          "file": "assets/694cc3fc3a941ef5.glb",
+          "sha256": "694cc3fc3a941ef5da860e64b01b80a2cbf2da16ac86bbf5b614e53a7771bd9d",
+          "color": "#6f802f",
+          "metallic": 0,
+          "material": {
+            "roughness": 0.74
+          }
+        },
+        "rushes": {
+          "file": "assets/7250c9fadff38eb7.glb",
+          "sha256": "7250c9fadff38eb7230ff324895609c1692f169f2bf9b1c6b3f54bbd47f6b805",
+          "color": "#a28a51",
+          "metallic": 0,
+          "material": {
+            "roughness": 0.87
+          }
+        },
+        "lamp": {
+          "file": "assets/f677f78eee3b128c.glb",
+          "sha256": "f677f78eee3b128c426a99ca83926676cff1f31326361446bed1bc1072e73806",
+          "color": "#ffd19a",
+          "metallic": 0,
+          "material": {
+            "roughness": 0.42,
+            "emissive": "#ffb05b",
+            "emission": 8
+          }
+        },
+        "pages": {
+          "file": "assets/7b962d40988a96d3.glb",
+          "sha256": "7b962d40988a96d3ce1b480ed52ce7bf0df797e8a334a22f42e0b9ecb32fcc1d",
+          "color": "#d7c6a9",
+          "metallic": 0,
+          "material": {
+            "roughness": 0.82
+          }
+        }
+      },
+      "scene": {
+        "camera": {
+          "at": [
+            10,
+            -19,
+            2.1
+          ],
+          "look": [
+            0,
+            0,
+            3.54
+          ],
+          "fov": 33.83,
+          "aperture": 0.0105,
+          "focus": 20.7
+        },
+        "world": {
+          "environment": "misty_pines",
+          "strength": 0.77,
+          "mist": {
+            "center": [
+              0,
+              22,
+              10
+            ],
+            "size": [
+              84,
+              36,
+              32
+            ],
+            "color": "#c2c7d0",
+            "density": 0.043
+          }
+        },
+        "lights": [
+          {
+            "kind": "area",
+            "at": [
+              4,
+              -11,
+              6
+            ],
+            "look": [
+              0,
+              -4,
+              0
+            ],
+            "power": 1080,
+            "size": 10,
+            "color": "#f0f3ff"
+          },
+          {
+            "kind": "area",
+            "at": [
+              3,
+              -6,
+              13
+            ],
+            "look": [
+              0,
+              0,
+              2
+            ],
+            "power": 2400,
+            "size": 11,
+            "color": "#ddecff"
+          },
+          {
+            "kind": "point",
+            "at": [
+              -0.46,
+              1.08,
+              4.54
+            ],
+            "power": 133,
+            "size": 0.5,
+            "color": "#ffac6e"
+          },
+          {
+            "kind": "point",
+            "at": [
+              1.99,
+              1.32,
+              2.84
+            ],
+            "power": 93,
+            "size": 0.5,
+            "color": "#ffac6e"
+          },
+          {
+            "kind": "point",
+            "at": [
+              -1.4,
+              4.94,
+              3.24
+            ],
+            "power": 163,
+            "size": 0.5,
+            "color": "#ffac6e"
+          },
+          {
+            "kind": "point",
+            "at": [
+              1.3,
+              5.08,
+              5.98
+            ],
+            "power": 170,
+            "size": 0.5,
+            "color": "#ffac6e"
+          },
+          {
+            "kind": "point",
+            "at": [
+              2.1,
+              -1.53,
+              1.95
+            ],
+            "power": 9,
+            "size": 0.104,
+            "color": "#ff984b"
+          },
+          {
+            "kind": "point",
+            "at": [
+              -1.32,
+              -8.84,
+              0.51
+            ],
+            "power": 9,
+            "size": 0.104,
+            "color": "#ff984b"
+          },
+          {
+            "kind": "point",
+            "at": [
+              0.03,
+              -4.97,
+              0.51
+            ],
+            "power": 9,
+            "size": 0.104,
+            "color": "#ff984b"
+          },
+          {
+            "kind": "point",
+            "at": [
+              -3.04,
+              -1.42,
+              1.5
+            ],
+            "power": 9,
+            "size": 0.104,
+            "color": "#ff984b"
+          },
+          {
+            "kind": "point",
+            "at": [
+              -3.31,
+              -1.23,
+              2.52
+            ],
+            "power": 27,
+            "size": 0.18,
+            "color": "#ffac6e"
+          },
+          {
+            "kind": "point",
+            "at": [
+              -3.31,
+              -1.24,
+              3.14
+            ],
+            "power": 21,
+            "size": 0.18,
+            "color": "#ffac6e"
+          },
+          {
+            "kind": "point",
+            "at": [
+              3.31,
+              -1.23,
+              2.52
+            ],
+            "power": 27,
+            "size": 0.18,
+            "color": "#ffac6e"
+          },
+          {
+            "kind": "point",
+            "at": [
+              3.31,
+              -1.24,
+              3.14
+            ],
+            "power": 21,
+            "size": 0.18,
+            "color": "#ffac6e"
+          }
+        ],
+        "render": {
+          "engine": "agent3d",
+          "exposure": -0.42,
+          "water_material": "m_lake",
+          "bloom": 0.042,
+          "spp": 48
+        }
+      }
+    },
+    "action": "apply",
+    "actor": "CLI",
+    "memory": ""
+  },
+  {
+    "revision": 2,
+    "file": "assembly-002.glb",
+    "sha256": "23a616f97c4f9b819d0e004acafedb2fe376618ff62b7a622b9d2b0b4a481ee8",
+    "changed": [
+      "glass"
+    ],
+    "geometry": {
+      "cedar": {
+        "bounds": [
+          [
+            -4.0,
+            -9.46500015258789,
+            0.010059568099677563
+          ],
+          [
+            4.0,
+            7.71999979019165,
+            8.656999588012695
+          ]
+        ],
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "q": [
+          1.0,
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "volume": 9.270931623291284,
+        "area": 210.58249048288127,
+        "genus": 0,
+        "components": 153,
+        "faces": 2764,
+        "open": false,
+        "uv_layers": [
+          "UVMap"
+        ],
+        "shape_keys": [],
+        "material": "m_cedar",
+        "surface_hits": [
+          "deck",
+          "lining",
+          "siding",
+          "stone",
+          "bark",
+          "ferns",
+          "needles",
+          "zinc",
+          "steel",
+          "wool",
+          "leather",
+          "glass",
+          "grass",
+          "rushes",
+          "lamp",
+          "pages"
+        ]
+      },
+      "deck": {
+        "bounds": [
+          [
+            -3.9700000286102295,
+            -9.41100025177002,
+            0.20900000631809235
+          ],
+          [
+            3.9700000286102295,
+            -0.013000000268220901,
+            1.3114999532699585
+          ]
+        ],
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "q": [
+          1.0,
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "volume": 3.630982608849247,
+        "area": 116.41709833237019,
+        "genus": 0,
+        "components": 57,
+        "faces": 684,
+        "open": false,
+        "uv_layers": [
+          "UVMap"
+        ],
+        "shape_keys": [],
+        "material": "m_deck",
+        "surface_hits": [
+          "cedar",
+          "lining",
+          "siding",
+          "stone",
+          "bark",
+          "steel",
+          "grass",
+          "rushes"
+        ]
+      },
+      "lining": {
+        "bounds": [
+          [
+            -3.783073902130127,
+            -1.149999976158142,
+            1.225000023841858
+          ],
+          [
+            3.783073902130127,
+            7.789999961853027,
+            8.648371696472168
+          ]
+        ],
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "q": [
+          1.0,
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "volume": -3.480186095729061,
+        "area": 536.531130874055,
+        "genus": 1,
+        "components": 73,
+        "faces": 865,
+        "open": true,
+        "uv_layers": [
+          "UVMap"
+        ],
+        "shape_keys": [],
+        "material": "m_lining",
+        "surface_hits": [
+          "cedar",
+          "deck",
+          "siding",
+          "stone",
+          "needles",
+          "zinc",
+          "steel",
+          "wool",
+          "leather",
+          "glass",
+          "rushes",
+          "pages"
+        ]
+      },
+      "siding": {
+        "bounds": [
+          [
+            -3.484999895095825,
+            -0.03400000184774399,
+            1.190000057220459
+          ],
+          [
+            3.484999895095825,
+            7.440000057220459,
+            4.349999904632568
+          ]
+        ],
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "q": [
+          1.0,
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "volume": 10.53889809267271,
+        "area": 216.84630587670992,
+        "genus": 0,
+        "components": 129,
+        "faces": 1548,
+        "open": false,
+        "uv_layers": [
+          "UVMap"
+        ],
+        "shape_keys": [],
+        "material": "m_siding",
+        "surface_hits": [
+          "cedar",
+          "deck",
+          "lining",
+          "stone",
+          "needles",
+          "steel",
+          "glass",
+          "grass"
+        ]
+      },
+      "bank": {
+        "bounds": [
+          [
+            -23.0,
+            -9.0,
+            -3.7118301391601562
+          ],
+          [
+            23.0,
+            23.0,
+            16.005863189697266
+          ]
+        ],
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "q": [
+          1.0,
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "volume": -1118.2031764010846,
+        "area": 1732.9435156572267,
+        "genus": 1,
+        "components": 1,
+        "faces": 51800,
+        "open": true,
+        "uv_layers": [
+          "UVMap"
+        ],
+        "shape_keys": [],
+        "material": "m_bank",
+        "surface_hits": [
+          "stone",
+          "boulders",
+          "bark",
+          "ferns",
+          "needles",
+          "zinc",
+          "steel",
+          "lake",
+          "grass",
+          "rushes"
+        ]
+      },
+      "stone": {
+        "bounds": [
+          [
+            -11.096179008483887,
+            -5.16698694229126,
+            -0.3598587214946747
+          ],
+          [
+            13.163671493530273,
+            7.28000020980835,
+            1.2700127363204956
+          ]
+        ],
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "q": [
+          1.0,
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "volume": 67.94731563587561,
+        "area": 197.45842127184744,
+        "genus": 0,
+        "components": 366,
+        "faces": 20452,
+        "open": false,
+        "uv_layers": [
+          "UVMap"
+        ],
+        "shape_keys": [],
+        "material": "m_stone",
+        "surface_hits": [
+          "cedar",
+          "deck",
+          "lining",
+          "siding",
+          "bank",
+          "boulders",
+          "bark",
+          "ferns",
+          "steel",
+          "lake",
+          "grass",
+          "rushes"
+        ]
+      },
+      "boulders": {
+        "bounds": [
+          [
+            -11.451615333557129,
+            -11.298184394836426,
+            -0.5881667733192444
+          ],
+          [
+            11.59326457977295,
+            -1.7207778692245483,
+            0.8387072682380676
+          ]
+        ],
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "q": [
+          1.0,
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "volume": 12.498483104277977,
+        "area": 98.49554021538103,
+        "genus": 80,
+        "components": 28,
+        "faces": 290093,
+        "open": true,
+        "uv_layers": [
+          "UVMap"
+        ],
+        "shape_keys": [],
+        "material": "m_boulders",
+        "surface_hits": [
+          "bank",
+          "stone",
+          "bark",
+          "ferns",
+          "steel",
+          "lake",
+          "grass",
+          "rushes"
+        ]
+      },
+      "bark": {
+        "bounds": [
+          [
+            -21.05617332458496,
+            -9.324999809265137,
+            -0.6000000238418579
+          ],
+          [
+            20.03921890258789,
+            21.034507751464844,
+            32.67235565185547
+          ]
+        ],
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "q": [
+          1.0,
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "volume": 68.05298345995664,
+        "area": 1539.0962070438072,
+        "genus": 0,
+        "components": 4464,
+        "faces": 56364,
+        "open": false,
+        "uv_layers": [
+          "UVMap"
+        ],
+        "shape_keys": [],
+        "material": "m_bark",
+        "surface_hits": [
+          "cedar",
+          "deck",
+          "bank",
+          "stone",
+          "boulders",
+          "ferns",
+          "needles",
+          "steel",
+          "lake",
+          "grass",
+          "rushes"
+        ]
+      },
+      "ferns": {
+        "bounds": [
+          [
+            -8.808774948120117,
+            -4.691773414611816,
+            0.1144351065158844
+          ],
+          [
+            11.967514991760254,
+            1.7202041149139404,
+            1.7113407850265503
+          ]
+        ],
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "q": [
+          1.0,
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "volume": 11.630764749154539,
+        "area": 62.50535445741253,
+        "genus": 364,
+        "components": 728,
+        "faces": 85648,
+        "open": true,
+        "uv_layers": [
+          "UVMap"
+        ],
+        "shape_keys": [],
+        "material": "m_ferns",
+        "surface_hits": [
+          "cedar",
+          "bank",
+          "stone",
+          "boulders",
+          "bark",
+          "needles",
+          "steel",
+          "grass",
+          "rushes"
+        ]
+      },
+      "needles": {
+        "bounds": [
+          [
+            -22.466384887695312,
+            -8.176602363586426,
+            0.37227439880371094
+          ],
+          [
+            21.131567001342773,
+            25.10202980041504,
+            31.693389892578125
+          ]
+        ],
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "q": [
+          1.0,
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "volume": 143010.9210871136,
+        "area": 45640.4700658925,
+        "genus": 11133,
+        "components": 22266,
+        "faces": 44532,
+        "open": true,
+        "uv_layers": [
+          "UVMap"
+        ],
+        "shape_keys": [],
+        "material": "m_needles",
+        "surface_hits": [
+          "cedar",
+          "lining",
+          "siding",
+          "bank",
+          "bark",
+          "ferns",
+          "zinc",
+          "steel",
+          "glass",
+          "grass",
+          "rushes"
+        ]
+      },
+      "zinc": {
+        "bounds": [
+          [
+            -3.974733829498291,
+            -1.340000033378601,
+            0.5400000214576721
+          ],
+          [
+            3.974733829498291,
+            7.900000095367432,
+            8.911999702453613
+          ]
+        ],
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "q": [
+          1.0,
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "volume": 15.053805361354119,
+        "area": 336.9325328682853,
+        "genus": 0,
+        "components": 56,
+        "faces": 1040,
+        "open": false,
+        "uv_layers": [
+          "UVMap"
+        ],
+        "shape_keys": [],
+        "material": "m_zinc",
+        "surface_hits": [
+          "cedar",
+          "lining",
+          "bank",
+          "needles",
+          "steel"
+        ]
+      },
+      "steel": {
+        "bounds": [
+          [
+            -3.9586665630340576,
+            -9.347999572753906,
+            -0.25999999046325684
+          ],
+          [
+            3.9586665630340576,
+            7.3979997634887695,
+            8.852100372314453
+          ]
+        ],
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "q": [
+          1.0,
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "volume": 2.4940610722459344,
+        "area": 88.81460360252855,
+        "genus": 0,
+        "components": 326,
+        "faces": 7616,
+        "open": false,
+        "uv_layers": [
+          "UVMap"
+        ],
+        "shape_keys": [],
+        "material": "m_steel",
+        "surface_hits": [
+          "cedar",
+          "deck",
+          "lining",
+          "siding",
+          "bank",
+          "stone",
+          "boulders",
+          "bark",
+          "ferns",
+          "needles",
+          "zinc",
+          "brass",
+          "glass",
+          "lake",
+          "grass",
+          "rushes",
+          "lamp"
+        ]
+      },
+      "brass": {
+        "bounds": [
+          [
+            -3.130000114440918,
+            -8.930000305175781,
+            0.36000001430511475
+          ],
+          [
+            2.8380000591278076,
+            4.317999839782715,
+            6.335000038146973
+          ]
+        ],
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "q": [
+          1.0,
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "volume": 0.09866639524254375,
+        "area": 2.750358540750632,
+        "genus": 0,
+        "components": 35,
+        "faces": 868,
+        "open": false,
+        "uv_layers": [
+          "UVMap"
+        ],
+        "shape_keys": [],
+        "material": "m_brass",
+        "surface_hits": [
+          "steel",
+          "lamp"
+        ]
+      },
+      "wool": {
+        "bounds": [
+          [
+            -1.4305000305175781,
+            1.2599999904632568,
+            1.465000033378601
+          ],
+          [
+            3.0,
+            6.96999979019165,
+            4.412341117858887
+          ]
+        ],
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "q": [
+          1.0,
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "volume": 1.8779723995957345,
+        "area": 28.123020442811885,
+        "genus": 0,
+        "components": 64,
+        "faces": 768,
+        "open": false,
+        "uv_layers": [
+          "UVMap"
+        ],
+        "shape_keys": [],
+        "material": "m_wool",
+        "surface_hits": [
+          "cedar",
+          "lining",
+          "leather"
+        ]
+      },
+      "leather": {
+        "bounds": [
+          [
+            -1.2484999895095825,
+            1.875,
+            1.6859999895095825
+          ],
+          [
+            2.563499927520752,
+            6.96999979019165,
+            4.416817665100098
+          ]
+        ],
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "q": [
+          1.0,
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "volume": 0.35795794688781757,
+        "area": 11.920632076531085,
+        "genus": 0,
+        "components": 47,
+        "faces": 564,
+        "open": false,
+        "uv_layers": [
+          "UVMap"
+        ],
+        "shape_keys": [],
+        "material": "m_leather",
+        "surface_hits": [
+          "cedar",
+          "lining",
+          "wool"
+        ]
+      },
+      "glass": {
+        "bounds": [
+          [
+            -3.4089999198913574,
+            -0.010499999858438969,
+            1.3049999475479126
+          ],
+          [
+            3.4089999198913574,
+            4.034999847412109,
+            8.59000015258789
+          ]
+        ],
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "q": [
+          1.0,
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "volume": 0.8445159955012982,
+        "area": 84.43934638477685,
+        "genus": 0,
+        "components": 11,
+        "faces": 128,
+        "open": false,
+        "uv_layers": [
+          "UVMap"
+        ],
+        "shape_keys": [],
+        "material": "m_glass",
+        "surface_hits": [
+          "cedar",
+          "lining",
+          "siding",
+          "needles",
+          "steel"
+        ]
+      },
+      "lake": {
+        "bounds": [
+          [
+            -24.0,
+            -23.0,
+            -0.01181874144822359
+          ],
+          [
+            25.0,
+            1.0,
+            0.011884652078151703
+          ]
+        ],
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "q": [
+          1.0,
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "volume": -0.3543765128583668,
+        "area": 1177.5289149817966,
+        "genus": 1,
+        "components": 1,
+        "faces": 107520,
+        "open": true,
+        "uv_layers": [
+          "UVMap"
+        ],
+        "shape_keys": [],
+        "material": "m_lake",
+        "surface_hits": [
+          "bank",
+          "stone",
+          "boulders",
+          "bark",
+          "steel",
+          "grass",
+          "rushes"
+        ]
+      },
+      "grass": {
+        "bounds": [
+          [
+            -12.208736419677734,
+            -5.636653423309326,
+            -0.3614260256290436
+          ],
+          [
+            13.174416542053223,
+            2.9484212398529053,
+            2.5966944694519043
+          ]
+        ],
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "q": [
+          1.0,
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "volume": 5.286946191859229,
+        "area": 34.25510115533977,
+        "genus": 4401,
+        "components": 8802,
+        "faces": 26406,
+        "open": true,
+        "uv_layers": [
+          "UVMap"
+        ],
+        "shape_keys": [],
+        "material": "m_grass",
+        "surface_hits": [
+          "cedar",
+          "deck",
+          "siding",
+          "bank",
+          "stone",
+          "boulders",
+          "bark",
+          "ferns",
+          "needles",
+          "steel",
+          "lake",
+          "rushes"
+        ]
+      },
+      "rushes": {
+        "bounds": [
+          [
+            -12.02046012878418,
+            -5.029133319854736,
+            -0.3139039874076843
+          ],
+          [
+            13.074557304382324,
+            3.110915422439575,
+            2.424623727798462
+          ]
+        ],
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "q": [
+          1.0,
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "volume": 1.0259370946864987,
+        "area": 8.512983363838877,
+        "genus": 1080,
+        "components": 2160,
+        "faces": 6480,
+        "open": true,
+        "uv_layers": [
+          "UVMap"
+        ],
+        "shape_keys": [],
+        "material": "m_rushes",
+        "surface_hits": [
+          "cedar",
+          "deck",
+          "lining",
+          "bank",
+          "stone",
+          "boulders",
+          "bark",
+          "ferns",
+          "needles",
+          "steel",
+          "lake",
+          "grass"
+        ]
+      },
+      "lamp": {
+        "bounds": [
+          [
+            -3.377000093460083,
+            -8.895999908447266,
+            0.3720000088214874
+          ],
+          [
+            3.377000093460083,
+            4.289999961853027,
+            6.11299991607666
+          ]
+        ],
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "q": [
+          1.0,
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "volume": 0.07175062149307801,
+        "area": 2.234839977161995,
+        "genus": 0,
+        "components": 13,
+        "faces": 604,
+        "open": false,
+        "uv_layers": [
+          "UVMap"
+        ],
+        "shape_keys": [],
+        "material": "m_lamp",
+        "surface_hits": [
+          "cedar",
+          "steel",
+          "brass"
+        ]
+      },
+      "pages": {
+        "bounds": [
+          [
+            -1.3394999504089355,
+            6.730000019073486,
+            1.6859999895095825
+          ],
+          [
+            2.6545000076293945,
+            6.96999979019165,
+            4.376276016235352
+          ]
+        ],
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "q": [
+          1.0,
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "volume": 0.3246779966953667,
+        "area": 12.899670773707197,
+        "genus": 0,
+        "components": 56,
+        "faces": 672,
+        "open": false,
+        "uv_layers": [
+          "UVMap"
+        ],
+        "shape_keys": [],
+        "material": "m_pages",
+        "surface_hits": [
+          "cedar",
+          "lining"
+        ]
+      }
+    },
+    "spec": {
+      "mode": "solid",
+      "objects": {},
+      "params": {},
+      "imports": {
+        "cedar": {
+          "file": "assets/ae92fa93a1f44f2e.glb",
+          "sha256": "ae92fa93a1f44f2e4aa3a4fadbb15052bf322b1065160516b9e89dea9f200b89"
+        },
+        "deck": {
+          "file": "assets/f58c54ec3ca15b4f.glb",
+          "sha256": "f58c54ec3ca15b4fd34fc98e425a64b0824fbab8ac6f406cb1c33fc21a253178"
+        },
+        "lining": {
+          "file": "assets/0296fd647de7521b.glb",
+          "sha256": "0296fd647de7521b760e85c2d7774e25eba5e89388bee84b9e45aaaae109474b"
+        },
+        "siding": {
+          "file": "assets/73f0f7a810445f22.glb",
+          "sha256": "73f0f7a810445f2237477e7d294499369ab66527c43894482dc6cc6425911118"
+        },
+        "bank": {
+          "file": "assets/e3f48ff3b860669a.glb",
+          "sha256": "e3f48ff3b860669ae073195de776c3ecc96df98a48cd4773de97fd2742bf785e"
+        },
+        "stone": {
+          "file": "assets/787882e5c0f5567a.glb",
+          "sha256": "787882e5c0f5567aa0c0fbff9647475c11e1dec82c06080b698465722354e9c4"
+        },
+        "boulders": {
+          "file": "assets/65d78ca02a075276.glb",
+          "sha256": "65d78ca02a075276f5515d7e2fe246b68952db95b36fe10f7e78e5d6b60c33e4"
+        },
+        "bark": {
+          "file": "assets/f2260181b29e1c5b.glb",
+          "sha256": "f2260181b29e1c5b3a4434869ab831e232e10545c5f7b22bd2bb94a6123d4eab"
+        },
+        "ferns": {
+          "file": "assets/578f273227ce9777.glb",
+          "sha256": "578f273227ce9777ad1baf37ce2fce1b8540626b055382a332be5a6eb4f3f3d2"
+        },
+        "needles": {
+          "file": "assets/80ae5bc776120ffd.glb",
+          "sha256": "80ae5bc776120ffdebb1a53c247afddb62d8a8cc5b5c4fc103959aa30a0d4ba5"
+        },
+        "zinc": {
+          "file": "assets/a52f69c490289104.glb",
+          "sha256": "a52f69c490289104eaa5e9252f86e1834ba10992d20c8501e890db8657a27447",
+          "color": "#343b3c",
+          "metallic": 0.62,
+          "material": {
+            "roughness": 0.39
+          }
+        },
+        "steel": {
+          "file": "assets/f669ed8e009088f0.glb",
+          "sha256": "f669ed8e009088f078019ad3a740c4d9e8ad6bf188c2cf0b6c07d3efff9b7a0d",
+          "color": "#181c1d",
+          "metallic": 0.53,
+          "material": {
+            "roughness": 0.32
+          }
+        },
+        "brass": {
+          "file": "assets/73866eda9d9108d3.glb",
+          "sha256": "73866eda9d9108d32702e9d918b4c210911adfeed38a8e1fa9315d44ac888609",
+          "color": "#ba7543",
+          "metallic": 0.65,
+          "material": {
+            "roughness": 0.36
+          }
+        },
+        "wool": {
+          "file": "assets/59ad8d09a8c0ea51.glb",
+          "sha256": "59ad8d09a8c0ea514c514d38a41cb302a0cab1601a4d88f8fa7af48031c986f5",
+          "color": "#b6ab93",
+          "metallic": 0,
+          "material": {
+            "roughness": 0.94
+          }
+        },
+        "leather": {
+          "file": "assets/bad6fffeb352f77a.glb",
+          "sha256": "bad6fffeb352f77a74d324181eb808b067c9a546c66fef5574bae848a2759614",
+          "color": "#663323",
+          "metallic": 0,
+          "material": {
+            "roughness": 0.56
+          }
+        },
+        "glass": {
+          "file": "assets/9dc6665c80c28500.glb",
+          "sha256": "9dc6665c80c2850084d624c95499cd860224ee59b71bd70024a123c76c772b7a",
+          "color": "#f4fcff",
+          "metallic": 0,
+          "material": {
+            "roughness": 0.044,
+            "transmission": 1,
+            "ior": 1.48
+          }
+        },
+        "lake": {
+          "file": "assets/39e7806a32ca21dd.glb",
+          "sha256": "39e7806a32ca21ddbd43171351f8d52357caa7c493fd5978d2930ea4204d2743",
+          "color": "#172c2a",
+          "metallic": 0.32,
+          "material": {
+            "roughness": 0.08
+          }
+        },
+        "grass": {
+          "file": "assets/694cc3fc3a941ef5.glb",
+          "sha256": "694cc3fc3a941ef5da860e64b01b80a2cbf2da16ac86bbf5b614e53a7771bd9d",
+          "color": "#6f802f",
+          "metallic": 0,
+          "material": {
+            "roughness": 0.74
+          }
+        },
+        "rushes": {
+          "file": "assets/7250c9fadff38eb7.glb",
+          "sha256": "7250c9fadff38eb7230ff324895609c1692f169f2bf9b1c6b3f54bbd47f6b805",
+          "color": "#a28a51",
+          "metallic": 0,
+          "material": {
+            "roughness": 0.87
+          }
+        },
+        "lamp": {
+          "file": "assets/f677f78eee3b128c.glb",
+          "sha256": "f677f78eee3b128c426a99ca83926676cff1f31326361446bed1bc1072e73806",
+          "color": "#ffd19a",
+          "metallic": 0,
+          "material": {
+            "roughness": 0.42,
+            "emissive": "#ffb05b",
+            "emission": 8
+          }
+        },
+        "pages": {
+          "file": "assets/7b962d40988a96d3.glb",
+          "sha256": "7b962d40988a96d3ce1b480ed52ce7bf0df797e8a334a22f42e0b9ecb32fcc1d",
+          "color": "#d7c6a9",
+          "metallic": 0,
+          "material": {
+            "roughness": 0.82
+          }
+        }
+      },
+      "scene": {
+        "camera": {
+          "at": [
+            10,
+            -19,
+            2.1
+          ],
+          "look": [
+            0,
+            0,
+            3.54
+          ],
+          "fov": 33.83,
+          "aperture": 0.0105,
+          "focus": 20.7
+        },
+        "world": {
+          "environment": "misty_pines",
+          "strength": 0.77,
+          "mist": {
+            "center": [
+              0,
+              22,
+              10
+            ],
+            "size": [
+              84,
+              36,
+              32
+            ],
+            "color": "#c2c7d0",
+            "density": 0.043
+          }
+        },
+        "lights": [
+          {
+            "kind": "area",
+            "at": [
+              4,
+              -11,
+              6
+            ],
+            "look": [
+              0,
+              -4,
+              0
+            ],
+            "power": 1080,
+            "size": 10,
+            "color": "#f0f3ff"
+          },
+          {
+            "kind": "area",
+            "at": [
+              3,
+              -6,
+              13
+            ],
+            "look": [
+              0,
+              0,
+              2
+            ],
+            "power": 2400,
+            "size": 11,
+            "color": "#ddecff"
+          },
+          {
+            "kind": "point",
+            "at": [
+              -0.46,
+              1.08,
+              4.54
+            ],
+            "power": 133,
+            "size": 0.5,
+            "color": "#ffac6e"
+          },
+          {
+            "kind": "point",
+            "at": [
+              1.99,
+              1.32,
+              2.84
+            ],
+            "power": 93,
+            "size": 0.5,
+            "color": "#ffac6e"
+          },
+          {
+            "kind": "point",
+            "at": [
+              -1.4,
+              4.94,
+              3.24
+            ],
+            "power": 163,
+            "size": 0.5,
+            "color": "#ffac6e"
+          },
+          {
+            "kind": "point",
+            "at": [
+              1.3,
+              5.08,
+              5.98
+            ],
+            "power": 170,
+            "size": 0.5,
+            "color": "#ffac6e"
+          },
+          {
+            "kind": "point",
+            "at": [
+              2.1,
+              -1.53,
+              1.95
+            ],
+            "power": 9,
+            "size": 0.104,
+            "color": "#ff984b"
+          },
+          {
+            "kind": "point",
+            "at": [
+              -1.32,
+              -8.84,
+              0.51
+            ],
+            "power": 9,
+            "size": 0.104,
+            "color": "#ff984b"
+          },
+          {
+            "kind": "point",
+            "at": [
+              0.03,
+              -4.97,
+              0.51
+            ],
+            "power": 9,
+            "size": 0.104,
+            "color": "#ff984b"
+          },
+          {
+            "kind": "point",
+            "at": [
+              -3.04,
+              -1.42,
+              1.5
+            ],
+            "power": 9,
+            "size": 0.104,
+            "color": "#ff984b"
+          },
+          {
+            "kind": "point",
+            "at": [
+              -3.31,
+              -1.23,
+              2.52
+            ],
+            "power": 27,
+            "size": 0.18,
+            "color": "#ffac6e"
+          },
+          {
+            "kind": "point",
+            "at": [
+              -3.31,
+              -1.24,
+              3.14
+            ],
+            "power": 21,
+            "size": 0.18,
+            "color": "#ffac6e"
+          },
+          {
+            "kind": "point",
+            "at": [
+              3.31,
+              -1.23,
+              2.52
+            ],
+            "power": 27,
+            "size": 0.18,
+            "color": "#ffac6e"
+          },
+          {
+            "kind": "point",
+            "at": [
+              3.31,
+              -1.24,
+              3.14
+            ],
+            "power": 21,
+            "size": 0.18,
+            "color": "#ffac6e"
+          }
+        ],
+        "render": {
+          "engine": "agent3d",
+          "exposure": -0.42,
+          "water_material": "m_lake",
+          "bloom": 0.042,
+          "spp": 48
+        }
+      }
+    },
+    "action": "apply",
+    "actor": "CLI",
+    "memory": ""
+  },
+  {
+    "revision": 3,
+    "file": "assembly-003.glb",
+    "sha256": "23a616f97c4f9b819d0e004acafedb2fe376618ff62b7a622b9d2b0b4a481ee8",
+    "changed": [],
+    "geometry": {
+      "cedar": {
+        "bounds": [
+          [
+            -4.0,
+            -9.46500015258789,
+            0.010059568099677563
+          ],
+          [
+            4.0,
+            7.71999979019165,
+            8.656999588012695
+          ]
+        ],
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "q": [
+          1.0,
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "volume": 9.270931623291284,
+        "area": 210.58249048288127,
+        "genus": 0,
+        "components": 153,
+        "faces": 2764,
+        "open": false,
+        "uv_layers": [
+          "UVMap"
+        ],
+        "shape_keys": [],
+        "material": "m_cedar",
+        "surface_hits": [
+          "deck",
+          "lining",
+          "siding",
+          "stone",
+          "bark",
+          "ferns",
+          "needles",
+          "zinc",
+          "steel",
+          "wool",
+          "leather",
+          "glass",
+          "grass",
+          "rushes",
+          "lamp",
+          "pages"
+        ]
+      },
+      "deck": {
+        "bounds": [
+          [
+            -3.9700000286102295,
+            -9.41100025177002,
+            0.20900000631809235
+          ],
+          [
+            3.9700000286102295,
+            -0.013000000268220901,
+            1.3114999532699585
+          ]
+        ],
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "q": [
+          1.0,
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "volume": 3.630982608849247,
+        "area": 116.41709833237019,
+        "genus": 0,
+        "components": 57,
+        "faces": 684,
+        "open": false,
+        "uv_layers": [
+          "UVMap"
+        ],
+        "shape_keys": [],
+        "material": "m_deck",
+        "surface_hits": [
+          "cedar",
+          "lining",
+          "siding",
+          "stone",
+          "bark",
+          "steel",
+          "grass",
+          "rushes"
+        ]
+      },
+      "lining": {
+        "bounds": [
+          [
+            -3.783073902130127,
+            -1.149999976158142,
+            1.225000023841858
+          ],
+          [
+            3.783073902130127,
+            7.789999961853027,
+            8.648371696472168
+          ]
+        ],
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "q": [
+          1.0,
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "volume": -3.480186095729061,
+        "area": 536.531130874055,
+        "genus": 1,
+        "components": 73,
+        "faces": 865,
+        "open": true,
+        "uv_layers": [
+          "UVMap"
+        ],
+        "shape_keys": [],
+        "material": "m_lining",
+        "surface_hits": [
+          "cedar",
+          "deck",
+          "siding",
+          "stone",
+          "needles",
+          "zinc",
+          "steel",
+          "wool",
+          "leather",
+          "glass",
+          "rushes",
+          "pages"
+        ]
+      },
+      "siding": {
+        "bounds": [
+          [
+            -3.484999895095825,
+            -0.03400000184774399,
+            1.190000057220459
+          ],
+          [
+            3.484999895095825,
+            7.440000057220459,
+            4.349999904632568
+          ]
+        ],
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "q": [
+          1.0,
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "volume": 10.53889809267271,
+        "area": 216.84630587670992,
+        "genus": 0,
+        "components": 129,
+        "faces": 1548,
+        "open": false,
+        "uv_layers": [
+          "UVMap"
+        ],
+        "shape_keys": [],
+        "material": "m_siding",
+        "surface_hits": [
+          "cedar",
+          "deck",
+          "lining",
+          "stone",
+          "needles",
+          "steel",
+          "glass",
+          "grass"
+        ]
+      },
+      "bank": {
+        "bounds": [
+          [
+            -23.0,
+            -9.0,
+            -3.7118301391601562
+          ],
+          [
+            23.0,
+            23.0,
+            16.005863189697266
+          ]
+        ],
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "q": [
+          1.0,
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "volume": -1118.2031764010846,
+        "area": 1732.9435156572267,
+        "genus": 1,
+        "components": 1,
+        "faces": 51800,
+        "open": true,
+        "uv_layers": [
+          "UVMap"
+        ],
+        "shape_keys": [],
+        "material": "m_bank",
+        "surface_hits": [
+          "stone",
+          "boulders",
+          "bark",
+          "ferns",
+          "needles",
+          "zinc",
+          "steel",
+          "lake",
+          "grass",
+          "rushes"
+        ]
+      },
+      "stone": {
+        "bounds": [
+          [
+            -11.096179008483887,
+            -5.16698694229126,
+            -0.3598587214946747
+          ],
+          [
+            13.163671493530273,
+            7.28000020980835,
+            1.2700127363204956
+          ]
+        ],
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "q": [
+          1.0,
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "volume": 67.94731563587561,
+        "area": 197.45842127184744,
+        "genus": 0,
+        "components": 366,
+        "faces": 20452,
+        "open": false,
+        "uv_layers": [
+          "UVMap"
+        ],
+        "shape_keys": [],
+        "material": "m_stone",
+        "surface_hits": [
+          "cedar",
+          "deck",
+          "lining",
+          "siding",
+          "bank",
+          "boulders",
+          "bark",
+          "ferns",
+          "steel",
+          "lake",
+          "grass",
+          "rushes"
+        ]
+      },
+      "boulders": {
+        "bounds": [
+          [
+            -11.451615333557129,
+            -11.298184394836426,
+            -0.5881667733192444
+          ],
+          [
+            11.59326457977295,
+            -1.7207778692245483,
+            0.8387072682380676
+          ]
+        ],
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "q": [
+          1.0,
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "volume": 12.498483104277977,
+        "area": 98.49554021538103,
+        "genus": 80,
+        "components": 28,
+        "faces": 290093,
+        "open": true,
+        "uv_layers": [
+          "UVMap"
+        ],
+        "shape_keys": [],
+        "material": "m_boulders",
+        "surface_hits": [
+          "bank",
+          "stone",
+          "bark",
+          "ferns",
+          "steel",
+          "lake",
+          "grass",
+          "rushes"
+        ]
+      },
+      "bark": {
+        "bounds": [
+          [
+            -21.05617332458496,
+            -9.324999809265137,
+            -0.6000000238418579
+          ],
+          [
+            20.03921890258789,
+            21.034507751464844,
+            32.67235565185547
+          ]
+        ],
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "q": [
+          1.0,
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "volume": 68.05298345995664,
+        "area": 1539.0962070438072,
+        "genus": 0,
+        "components": 4464,
+        "faces": 56364,
+        "open": false,
+        "uv_layers": [
+          "UVMap"
+        ],
+        "shape_keys": [],
+        "material": "m_bark",
+        "surface_hits": [
+          "cedar",
+          "deck",
+          "bank",
+          "stone",
+          "boulders",
+          "ferns",
+          "needles",
+          "steel",
+          "lake",
+          "grass",
+          "rushes"
+        ]
+      },
+      "ferns": {
+        "bounds": [
+          [
+            -8.808774948120117,
+            -4.691773414611816,
+            0.1144351065158844
+          ],
+          [
+            11.967514991760254,
+            1.7202041149139404,
+            1.7113407850265503
+          ]
+        ],
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "q": [
+          1.0,
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "volume": 11.630764749154539,
+        "area": 62.50535445741253,
+        "genus": 364,
+        "components": 728,
+        "faces": 85648,
+        "open": true,
+        "uv_layers": [
+          "UVMap"
+        ],
+        "shape_keys": [],
+        "material": "m_ferns",
+        "surface_hits": [
+          "cedar",
+          "bank",
+          "stone",
+          "boulders",
+          "bark",
+          "needles",
+          "steel",
+          "grass",
+          "rushes"
+        ]
+      },
+      "needles": {
+        "bounds": [
+          [
+            -22.466384887695312,
+            -8.176602363586426,
+            0.37227439880371094
+          ],
+          [
+            21.131567001342773,
+            25.10202980041504,
+            31.693389892578125
+          ]
+        ],
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "q": [
+          1.0,
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "volume": 143010.9210871136,
+        "area": 45640.4700658925,
+        "genus": 11133,
+        "components": 22266,
+        "faces": 44532,
+        "open": true,
+        "uv_layers": [
+          "UVMap"
+        ],
+        "shape_keys": [],
+        "material": "m_needles",
+        "surface_hits": [
+          "cedar",
+          "lining",
+          "siding",
+          "bank",
+          "bark",
+          "ferns",
+          "zinc",
+          "steel",
+          "glass",
+          "grass",
+          "rushes"
+        ]
+      },
+      "zinc": {
+        "bounds": [
+          [
+            -3.974733829498291,
+            -1.340000033378601,
+            0.5400000214576721
+          ],
+          [
+            3.974733829498291,
+            7.900000095367432,
+            8.911999702453613
+          ]
+        ],
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "q": [
+          1.0,
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "volume": 15.053805361354119,
+        "area": 336.9325328682853,
+        "genus": 0,
+        "components": 56,
+        "faces": 1040,
+        "open": false,
+        "uv_layers": [
+          "UVMap"
+        ],
+        "shape_keys": [],
+        "material": "m_zinc",
+        "surface_hits": [
+          "cedar",
+          "lining",
+          "bank",
+          "needles",
+          "steel"
+        ]
+      },
+      "steel": {
+        "bounds": [
+          [
+            -3.9586665630340576,
+            -9.347999572753906,
+            -0.25999999046325684
+          ],
+          [
+            3.9586665630340576,
+            7.3979997634887695,
+            8.852100372314453
+          ]
+        ],
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "q": [
+          1.0,
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "volume": 2.4940610722459344,
+        "area": 88.81460360252855,
+        "genus": 0,
+        "components": 326,
+        "faces": 7616,
+        "open": false,
+        "uv_layers": [
+          "UVMap"
+        ],
+        "shape_keys": [],
+        "material": "m_steel",
+        "surface_hits": [
+          "cedar",
+          "deck",
+          "lining",
+          "siding",
+          "bank",
+          "stone",
+          "boulders",
+          "bark",
+          "ferns",
+          "needles",
+          "zinc",
+          "brass",
+          "glass",
+          "lake",
+          "grass",
+          "rushes",
+          "lamp"
+        ]
+      },
+      "brass": {
+        "bounds": [
+          [
+            -3.130000114440918,
+            -8.930000305175781,
+            0.36000001430511475
+          ],
+          [
+            2.8380000591278076,
+            4.317999839782715,
+            6.335000038146973
+          ]
+        ],
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "q": [
+          1.0,
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "volume": 0.09866639524254375,
+        "area": 2.750358540750632,
+        "genus": 0,
+        "components": 35,
+        "faces": 868,
+        "open": false,
+        "uv_layers": [
+          "UVMap"
+        ],
+        "shape_keys": [],
+        "material": "m_brass",
+        "surface_hits": [
+          "steel",
+          "lamp"
+        ]
+      },
+      "wool": {
+        "bounds": [
+          [
+            -1.4305000305175781,
+            1.2599999904632568,
+            1.465000033378601
+          ],
+          [
+            3.0,
+            6.96999979019165,
+            4.412341117858887
+          ]
+        ],
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "q": [
+          1.0,
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "volume": 1.8779723995957345,
+        "area": 28.123020442811885,
+        "genus": 0,
+        "components": 64,
+        "faces": 768,
+        "open": false,
+        "uv_layers": [
+          "UVMap"
+        ],
+        "shape_keys": [],
+        "material": "m_wool",
+        "surface_hits": [
+          "cedar",
+          "lining",
+          "leather"
+        ]
+      },
+      "leather": {
+        "bounds": [
+          [
+            -1.2484999895095825,
+            1.875,
+            1.6859999895095825
+          ],
+          [
+            2.563499927520752,
+            6.96999979019165,
+            4.416817665100098
+          ]
+        ],
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "q": [
+          1.0,
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "volume": 0.35795794688781757,
+        "area": 11.920632076531085,
+        "genus": 0,
+        "components": 47,
+        "faces": 564,
+        "open": false,
+        "uv_layers": [
+          "UVMap"
+        ],
+        "shape_keys": [],
+        "material": "m_leather",
+        "surface_hits": [
+          "cedar",
+          "lining",
+          "wool"
+        ]
+      },
+      "glass": {
+        "bounds": [
+          [
+            -3.4089999198913574,
+            -0.010499999858438969,
+            1.3049999475479126
+          ],
+          [
+            3.4089999198913574,
+            4.034999847412109,
+            8.59000015258789
+          ]
+        ],
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "q": [
+          1.0,
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "volume": 0.8445159955012982,
+        "area": 84.43934638477685,
+        "genus": 0,
+        "components": 11,
+        "faces": 128,
+        "open": false,
+        "uv_layers": [
+          "UVMap"
+        ],
+        "shape_keys": [],
+        "material": "m_glass",
+        "surface_hits": [
+          "cedar",
+          "lining",
+          "siding",
+          "needles",
+          "steel"
+        ]
+      },
+      "lake": {
+        "bounds": [
+          [
+            -24.0,
+            -23.0,
+            -0.01181874144822359
+          ],
+          [
+            25.0,
+            1.0,
+            0.011884652078151703
+          ]
+        ],
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "q": [
+          1.0,
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "volume": -0.3543765128583668,
+        "area": 1177.5289149817966,
+        "genus": 1,
+        "components": 1,
+        "faces": 107520,
+        "open": true,
+        "uv_layers": [
+          "UVMap"
+        ],
+        "shape_keys": [],
+        "material": "m_lake",
+        "surface_hits": [
+          "bank",
+          "stone",
+          "boulders",
+          "bark",
+          "steel",
+          "grass",
+          "rushes"
+        ]
+      },
+      "grass": {
+        "bounds": [
+          [
+            -12.208736419677734,
+            -5.636653423309326,
+            -0.3614260256290436
+          ],
+          [
+            13.174416542053223,
+            2.9484212398529053,
+            2.5966944694519043
+          ]
+        ],
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "q": [
+          1.0,
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "volume": 5.286946191859229,
+        "area": 34.25510115533977,
+        "genus": 4401,
+        "components": 8802,
+        "faces": 26406,
+        "open": true,
+        "uv_layers": [
+          "UVMap"
+        ],
+        "shape_keys": [],
+        "material": "m_grass",
+        "surface_hits": [
+          "cedar",
+          "deck",
+          "siding",
+          "bank",
+          "stone",
+          "boulders",
+          "bark",
+          "ferns",
+          "needles",
+          "steel",
+          "lake",
+          "rushes"
+        ]
+      },
+      "rushes": {
+        "bounds": [
+          [
+            -12.02046012878418,
+            -5.029133319854736,
+            -0.3139039874076843
+          ],
+          [
+            13.074557304382324,
+            3.110915422439575,
+            2.424623727798462
+          ]
+        ],
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "q": [
+          1.0,
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "volume": 1.0259370946864987,
+        "area": 8.512983363838877,
+        "genus": 1080,
+        "components": 2160,
+        "faces": 6480,
+        "open": true,
+        "uv_layers": [
+          "UVMap"
+        ],
+        "shape_keys": [],
+        "material": "m_rushes",
+        "surface_hits": [
+          "cedar",
+          "deck",
+          "lining",
+          "bank",
+          "stone",
+          "boulders",
+          "bark",
+          "ferns",
+          "needles",
+          "steel",
+          "lake",
+          "grass"
+        ]
+      },
+      "lamp": {
+        "bounds": [
+          [
+            -3.377000093460083,
+            -8.895999908447266,
+            0.3720000088214874
+          ],
+          [
+            3.377000093460083,
+            4.289999961853027,
+            6.11299991607666
+          ]
+        ],
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "q": [
+          1.0,
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "volume": 0.07175062149307801,
+        "area": 2.234839977161995,
+        "genus": 0,
+        "components": 13,
+        "faces": 604,
+        "open": false,
+        "uv_layers": [
+          "UVMap"
+        ],
+        "shape_keys": [],
+        "material": "m_lamp",
+        "surface_hits": [
+          "cedar",
+          "steel",
+          "brass"
+        ]
+      },
+      "pages": {
+        "bounds": [
+          [
+            -1.3394999504089355,
+            6.730000019073486,
+            1.6859999895095825
+          ],
+          [
+            2.6545000076293945,
+            6.96999979019165,
+            4.376276016235352
+          ]
+        ],
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "q": [
+          1.0,
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "volume": 0.3246779966953667,
+        "area": 12.899670773707197,
+        "genus": 0,
+        "components": 56,
+        "faces": 672,
+        "open": false,
+        "uv_layers": [
+          "UVMap"
+        ],
+        "shape_keys": [],
+        "material": "m_pages",
+        "surface_hits": [
+          "cedar",
+          "lining"
+        ]
+      }
+    },
+    "spec": {
+      "mode": "solid",
+      "objects": {},
+      "params": {},
+      "imports": {
+        "cedar": {
+          "file": "assets/ae92fa93a1f44f2e.glb",
+          "sha256": "ae92fa93a1f44f2e4aa3a4fadbb15052bf322b1065160516b9e89dea9f200b89"
+        },
+        "deck": {
+          "file": "assets/f58c54ec3ca15b4f.glb",
+          "sha256": "f58c54ec3ca15b4fd34fc98e425a64b0824fbab8ac6f406cb1c33fc21a253178"
+        },
+        "lining": {
+          "file": "assets/0296fd647de7521b.glb",
+          "sha256": "0296fd647de7521b760e85c2d7774e25eba5e89388bee84b9e45aaaae109474b"
+        },
+        "siding": {
+          "file": "assets/73f0f7a810445f22.glb",
+          "sha256": "73f0f7a810445f2237477e7d294499369ab66527c43894482dc6cc6425911118"
+        },
+        "bank": {
+          "file": "assets/e3f48ff3b860669a.glb",
+          "sha256": "e3f48ff3b860669ae073195de776c3ecc96df98a48cd4773de97fd2742bf785e"
+        },
+        "stone": {
+          "file": "assets/787882e5c0f5567a.glb",
+          "sha256": "787882e5c0f5567aa0c0fbff9647475c11e1dec82c06080b698465722354e9c4"
+        },
+        "boulders": {
+          "file": "assets/65d78ca02a075276.glb",
+          "sha256": "65d78ca02a075276f5515d7e2fe246b68952db95b36fe10f7e78e5d6b60c33e4"
+        },
+        "bark": {
+          "file": "assets/f2260181b29e1c5b.glb",
+          "sha256": "f2260181b29e1c5b3a4434869ab831e232e10545c5f7b22bd2bb94a6123d4eab"
+        },
+        "ferns": {
+          "file": "assets/578f273227ce9777.glb",
+          "sha256": "578f273227ce9777ad1baf37ce2fce1b8540626b055382a332be5a6eb4f3f3d2"
+        },
+        "needles": {
+          "file": "assets/80ae5bc776120ffd.glb",
+          "sha256": "80ae5bc776120ffdebb1a53c247afddb62d8a8cc5b5c4fc103959aa30a0d4ba5"
+        },
+        "zinc": {
+          "file": "assets/a52f69c490289104.glb",
+          "sha256": "a52f69c490289104eaa5e9252f86e1834ba10992d20c8501e890db8657a27447",
+          "color": "#343b3c",
+          "metallic": 0.62,
+          "material": {
+            "roughness": 0.39
+          }
+        },
+        "steel": {
+          "file": "assets/f669ed8e009088f0.glb",
+          "sha256": "f669ed8e009088f078019ad3a740c4d9e8ad6bf188c2cf0b6c07d3efff9b7a0d",
+          "color": "#181c1d",
+          "metallic": 0.53,
+          "material": {
+            "roughness": 0.32
+          }
+        },
+        "brass": {
+          "file": "assets/73866eda9d9108d3.glb",
+          "sha256": "73866eda9d9108d32702e9d918b4c210911adfeed38a8e1fa9315d44ac888609",
+          "color": "#ba7543",
+          "metallic": 0.65,
+          "material": {
+            "roughness": 0.36
+          }
+        },
+        "wool": {
+          "file": "assets/59ad8d09a8c0ea51.glb",
+          "sha256": "59ad8d09a8c0ea514c514d38a41cb302a0cab1601a4d88f8fa7af48031c986f5",
+          "color": "#b6ab93",
+          "metallic": 0,
+          "material": {
+            "roughness": 0.94
+          }
+        },
+        "leather": {
+          "file": "assets/bad6fffeb352f77a.glb",
+          "sha256": "bad6fffeb352f77a74d324181eb808b067c9a546c66fef5574bae848a2759614",
+          "color": "#663323",
+          "metallic": 0,
+          "material": {
+            "roughness": 0.56
+          }
+        },
+        "glass": {
+          "file": "assets/9dc6665c80c28500.glb",
+          "sha256": "9dc6665c80c2850084d624c95499cd860224ee59b71bd70024a123c76c772b7a",
+          "color": "#f4fcff",
+          "metallic": 0,
+          "material": {
+            "roughness": 0.044,
+            "transmission": 1,
+            "ior": 1.48
+          }
+        },
+        "lake": {
+          "file": "assets/39e7806a32ca21dd.glb",
+          "sha256": "39e7806a32ca21ddbd43171351f8d52357caa7c493fd5978d2930ea4204d2743",
+          "color": "#172c2a",
+          "metallic": 0.32,
+          "material": {
+            "roughness": 0.08
+          }
+        },
+        "grass": {
+          "file": "assets/694cc3fc3a941ef5.glb",
+          "sha256": "694cc3fc3a941ef5da860e64b01b80a2cbf2da16ac86bbf5b614e53a7771bd9d",
+          "color": "#6f802f",
+          "metallic": 0,
+          "material": {
+            "roughness": 0.74
+          }
+        },
+        "rushes": {
+          "file": "assets/7250c9fadff38eb7.glb",
+          "sha256": "7250c9fadff38eb7230ff324895609c1692f169f2bf9b1c6b3f54bbd47f6b805",
+          "color": "#a28a51",
+          "metallic": 0,
+          "material": {
+            "roughness": 0.87
+          }
+        },
+        "lamp": {
+          "file": "assets/f677f78eee3b128c.glb",
+          "sha256": "f677f78eee3b128c426a99ca83926676cff1f31326361446bed1bc1072e73806",
+          "color": "#ffd19a",
+          "metallic": 0,
+          "material": {
+            "roughness": 0.42,
+            "emissive": "#ffb05b",
+            "emission": 8
+          }
+        },
+        "pages": {
+          "file": "assets/7b962d40988a96d3.glb",
+          "sha256": "7b962d40988a96d3ce1b480ed52ce7bf0df797e8a334a22f42e0b9ecb32fcc1d",
+          "color": "#d7c6a9",
+          "metallic": 0,
+          "material": {
+            "roughness": 0.82
+          }
+        }
+      },
+      "scene": {
+        "camera": {
+          "at": [
+            10,
+            -19,
+            2.1
+          ],
+          "look": [
+            0,
+            0,
+            3.54
+          ],
+          "fov": 33.83,
+          "aperture": 0.0105,
+          "focus": 20.7
+        },
+        "world": {
+          "environment": "misty_pines",
+          "strength": 1.09,
+          "mist": {
+            "center": [
+              0,
+              25.55,
+              10
+            ],
+            "size": [
+              84,
+              36,
+              32
+            ],
+            "color": "#eff6ff",
+            "density": 0.051,
+            "anisotropy": 0.37
+          }
+        },
+        "lights": [
+          {
+            "kind": "area",
+            "at": [
+              4,
+              -11,
+              6
+            ],
+            "look": [
+              0,
+              -4,
+              0
+            ],
+            "power": 800,
+            "size": 10,
+            "color": "#f0f3ff"
+          },
+          {
+            "kind": "area",
+            "at": [
+              3,
+              -6,
+              13
+            ],
+            "look": [
+              0,
+              0,
+              2
+            ],
+            "power": 1870,
+            "size": 11,
+            "color": "#ddecff"
+          },
+          {
+            "kind": "area",
+            "at": [
+              0,
+              21,
+              24
+            ],
+            "look": [
+              0,
+              22,
+              0
+            ],
+            "power": 8900,
+            "size": 34,
+            "color": "#dceaff"
+          },
+          {
+            "kind": "point",
+            "at": [
+              -0.46,
+              1.08,
+              4.54
+            ],
+            "power": 133,
+            "size": 0.5,
+            "color": "#ffac6e"
+          },
+          {
+            "kind": "point",
+            "at": [
+              1.99,
+              1.32,
+              2.84
+            ],
+            "power": 93,
+            "size": 0.5,
+            "color": "#ffac6e"
+          },
+          {
+            "kind": "point",
+            "at": [
+              -1.4,
+              4.94,
+              3.24
+            ],
+            "power": 163,
+            "size": 0.5,
+            "color": "#ffac6e"
+          },
+          {
+            "kind": "point",
+            "at": [
+              1.3,
+              5.08,
+              5.98
+            ],
+            "power": 170,
+            "size": 0.5,
+            "color": "#ffac6e"
+          },
+          {
+            "kind": "point",
+            "at": [
+              2.1,
+              -1.53,
+              1.95
+            ],
+            "power": 9,
+            "size": 0.104,
+            "color": "#ff984b"
+          },
+          {
+            "kind": "point",
+            "at": [
+              -1.32,
+              -8.84,
+              0.51
+            ],
+            "power": 9,
+            "size": 0.104,
+            "color": "#ff984b"
+          },
+          {
+            "kind": "point",
+            "at": [
+              0.03,
+              -4.97,
+              0.51
+            ],
+            "power": 9,
+            "size": 0.104,
+            "color": "#ff984b"
+          },
+          {
+            "kind": "point",
+            "at": [
+              -3.04,
+              -1.42,
+              1.5
+            ],
+            "power": 9,
+            "size": 0.104,
+            "color": "#ff984b"
+          },
+          {
+            "kind": "point",
+            "at": [
+              -3.31,
+              -1.23,
+              2.52
+            ],
+            "power": 27,
+            "size": 0.18,
+            "color": "#ffac6e"
+          },
+          {
+            "kind": "point",
+            "at": [
+              -3.31,
+              -1.24,
+              3.14
+            ],
+            "power": 21,
+            "size": 0.18,
+            "color": "#ffac6e"
+          },
+          {
+            "kind": "point",
+            "at": [
+              3.31,
+              -1.23,
+              2.52
+            ],
+            "power": 27,
+            "size": 0.18,
+            "color": "#ffac6e"
+          },
+          {
+            "kind": "point",
+            "at": [
+              3.31,
+              -1.24,
+              3.14
+            ],
+            "power": 21,
+            "size": 0.18,
+            "color": "#ffac6e"
+          }
+        ],
+        "render": {
+          "engine": "agent3d",
+          "exposure": -0.42,
+          "water_material": "m_lake",
+          "bloom": 0.042,
+          "spp": 48
+        }
+      }
+    },
+    "action": "apply",
+    "actor": "CLI",
+    "memory": ""
+  },
+  {
+    "revision": 4,
+    "file": "assembly-004.glb",
+    "sha256": "23a616f97c4f9b819d0e004acafedb2fe376618ff62b7a622b9d2b0b4a481ee8",
+    "changed": [],
+    "geometry": {
+      "cedar": {
+        "bounds": [
+          [
+            -4.0,
+            -9.46500015258789,
+            0.010059568099677563
+          ],
+          [
+            4.0,
+            7.71999979019165,
+            8.656999588012695
+          ]
+        ],
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "q": [
+          1.0,
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "volume": 9.270931623291284,
+        "area": 210.58249048288127,
+        "genus": 0,
+        "components": 153,
+        "faces": 2764,
+        "open": false,
+        "uv_layers": [
+          "UVMap"
+        ],
+        "shape_keys": [],
+        "material": "m_cedar",
+        "surface_hits": [
+          "deck",
+          "lining",
+          "siding",
+          "stone",
+          "bark",
+          "ferns",
+          "needles",
+          "zinc",
+          "steel",
+          "wool",
+          "leather",
+          "glass",
+          "grass",
+          "rushes",
+          "lamp",
+          "pages"
+        ]
+      },
+      "deck": {
+        "bounds": [
+          [
+            -3.9700000286102295,
+            -9.41100025177002,
+            0.20900000631809235
+          ],
+          [
+            3.9700000286102295,
+            -0.013000000268220901,
+            1.3114999532699585
+          ]
+        ],
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "q": [
+          1.0,
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "volume": 3.630982608849247,
+        "area": 116.41709833237019,
+        "genus": 0,
+        "components": 57,
+        "faces": 684,
+        "open": false,
+        "uv_layers": [
+          "UVMap"
+        ],
+        "shape_keys": [],
+        "material": "m_deck",
+        "surface_hits": [
+          "cedar",
+          "lining",
+          "siding",
+          "stone",
+          "bark",
+          "steel",
+          "grass",
+          "rushes"
+        ]
+      },
+      "lining": {
+        "bounds": [
+          [
+            -3.783073902130127,
+            -1.149999976158142,
+            1.225000023841858
+          ],
+          [
+            3.783073902130127,
+            7.789999961853027,
+            8.648371696472168
+          ]
+        ],
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "q": [
+          1.0,
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "volume": -3.480186095729061,
+        "area": 536.531130874055,
+        "genus": 1,
+        "components": 73,
+        "faces": 865,
+        "open": true,
+        "uv_layers": [
+          "UVMap"
+        ],
+        "shape_keys": [],
+        "material": "m_lining",
+        "surface_hits": [
+          "cedar",
+          "deck",
+          "siding",
+          "stone",
+          "needles",
+          "zinc",
+          "steel",
+          "wool",
+          "leather",
+          "glass",
+          "rushes",
+          "pages"
+        ]
+      },
+      "siding": {
+        "bounds": [
+          [
+            -3.484999895095825,
+            -0.03400000184774399,
+            1.190000057220459
+          ],
+          [
+            3.484999895095825,
+            7.440000057220459,
+            4.349999904632568
+          ]
+        ],
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "q": [
+          1.0,
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "volume": 10.53889809267271,
+        "area": 216.84630587670992,
+        "genus": 0,
+        "components": 129,
+        "faces": 1548,
+        "open": false,
+        "uv_layers": [
+          "UVMap"
+        ],
+        "shape_keys": [],
+        "material": "m_siding",
+        "surface_hits": [
+          "cedar",
+          "deck",
+          "lining",
+          "stone",
+          "needles",
+          "steel",
+          "glass",
+          "grass"
+        ]
+      },
+      "bank": {
+        "bounds": [
+          [
+            -23.0,
+            -9.0,
+            -3.7118301391601562
+          ],
+          [
+            23.0,
+            23.0,
+            16.005863189697266
+          ]
+        ],
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "q": [
+          1.0,
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "volume": -1118.2031764010846,
+        "area": 1732.9435156572267,
+        "genus": 1,
+        "components": 1,
+        "faces": 51800,
+        "open": true,
+        "uv_layers": [
+          "UVMap"
+        ],
+        "shape_keys": [],
+        "material": "m_bank",
+        "surface_hits": [
+          "stone",
+          "boulders",
+          "bark",
+          "ferns",
+          "needles",
+          "zinc",
+          "steel",
+          "lake",
+          "grass",
+          "rushes"
+        ]
+      },
+      "stone": {
+        "bounds": [
+          [
+            -11.096179008483887,
+            -5.16698694229126,
+            -0.3598587214946747
+          ],
+          [
+            13.163671493530273,
+            7.28000020980835,
+            1.2700127363204956
+          ]
+        ],
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "q": [
+          1.0,
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "volume": 67.94731563587561,
+        "area": 197.45842127184744,
+        "genus": 0,
+        "components": 366,
+        "faces": 20452,
+        "open": false,
+        "uv_layers": [
+          "UVMap"
+        ],
+        "shape_keys": [],
+        "material": "m_stone",
+        "surface_hits": [
+          "cedar",
+          "deck",
+          "lining",
+          "siding",
+          "bank",
+          "boulders",
+          "bark",
+          "ferns",
+          "steel",
+          "lake",
+          "grass",
+          "rushes"
+        ]
+      },
+      "boulders": {
+        "bounds": [
+          [
+            -11.451615333557129,
+            -11.298184394836426,
+            -0.5881667733192444
+          ],
+          [
+            11.59326457977295,
+            -1.7207778692245483,
+            0.8387072682380676
+          ]
+        ],
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "q": [
+          1.0,
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "volume": 12.498483104277977,
+        "area": 98.49554021538103,
+        "genus": 80,
+        "components": 28,
+        "faces": 290093,
+        "open": true,
+        "uv_layers": [
+          "UVMap"
+        ],
+        "shape_keys": [],
+        "material": "m_boulders",
+        "surface_hits": [
+          "bank",
+          "stone",
+          "bark",
+          "ferns",
+          "steel",
+          "lake",
+          "grass",
+          "rushes"
+        ]
+      },
+      "bark": {
+        "bounds": [
+          [
+            -21.05617332458496,
+            -9.324999809265137,
+            -0.6000000238418579
+          ],
+          [
+            20.03921890258789,
+            21.034507751464844,
+            32.67235565185547
+          ]
+        ],
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "q": [
+          1.0,
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "volume": 68.05298345995664,
+        "area": 1539.0962070438072,
+        "genus": 0,
+        "components": 4464,
+        "faces": 56364,
+        "open": false,
+        "uv_layers": [
+          "UVMap"
+        ],
+        "shape_keys": [],
+        "material": "m_bark",
+        "surface_hits": [
+          "cedar",
+          "deck",
+          "bank",
+          "stone",
+          "boulders",
+          "ferns",
+          "needles",
+          "steel",
+          "lake",
+          "grass",
+          "rushes"
+        ]
+      },
+      "ferns": {
+        "bounds": [
+          [
+            -8.808774948120117,
+            -4.691773414611816,
+            0.1144351065158844
+          ],
+          [
+            11.967514991760254,
+            1.7202041149139404,
+            1.7113407850265503
+          ]
+        ],
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "q": [
+          1.0,
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "volume": 11.630764749154539,
+        "area": 62.50535445741253,
+        "genus": 364,
+        "components": 728,
+        "faces": 85648,
+        "open": true,
+        "uv_layers": [
+          "UVMap"
+        ],
+        "shape_keys": [],
+        "material": "m_ferns",
+        "surface_hits": [
+          "cedar",
+          "bank",
+          "stone",
+          "boulders",
+          "bark",
+          "needles",
+          "steel",
+          "grass",
+          "rushes"
+        ]
+      },
+      "needles": {
+        "bounds": [
+          [
+            -22.466384887695312,
+            -8.176602363586426,
+            0.37227439880371094
+          ],
+          [
+            21.131567001342773,
+            25.10202980041504,
+            31.693389892578125
+          ]
+        ],
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "q": [
+          1.0,
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "volume": 143010.9210871136,
+        "area": 45640.4700658925,
+        "genus": 11133,
+        "components": 22266,
+        "faces": 44532,
+        "open": true,
+        "uv_layers": [
+          "UVMap"
+        ],
+        "shape_keys": [],
+        "material": "m_needles",
+        "surface_hits": [
+          "cedar",
+          "lining",
+          "siding",
+          "bank",
+          "bark",
+          "ferns",
+          "zinc",
+          "steel",
+          "glass",
+          "grass",
+          "rushes"
+        ]
+      },
+      "zinc": {
+        "bounds": [
+          [
+            -3.974733829498291,
+            -1.340000033378601,
+            0.5400000214576721
+          ],
+          [
+            3.974733829498291,
+            7.900000095367432,
+            8.911999702453613
+          ]
+        ],
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "q": [
+          1.0,
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "volume": 15.053805361354119,
+        "area": 336.9325328682853,
+        "genus": 0,
+        "components": 56,
+        "faces": 1040,
+        "open": false,
+        "uv_layers": [
+          "UVMap"
+        ],
+        "shape_keys": [],
+        "material": "m_zinc",
+        "surface_hits": [
+          "cedar",
+          "lining",
+          "bank",
+          "needles",
+          "steel"
+        ]
+      },
+      "steel": {
+        "bounds": [
+          [
+            -3.9586665630340576,
+            -9.347999572753906,
+            -0.25999999046325684
+          ],
+          [
+            3.9586665630340576,
+            7.3979997634887695,
+            8.852100372314453
+          ]
+        ],
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "q": [
+          1.0,
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "volume": 2.4940610722459344,
+        "area": 88.81460360252855,
+        "genus": 0,
+        "components": 326,
+        "faces": 7616,
+        "open": false,
+        "uv_layers": [
+          "UVMap"
+        ],
+        "shape_keys": [],
+        "material": "m_steel",
+        "surface_hits": [
+          "cedar",
+          "deck",
+          "lining",
+          "siding",
+          "bank",
+          "stone",
+          "boulders",
+          "bark",
+          "ferns",
+          "needles",
+          "zinc",
+          "brass",
+          "glass",
+          "lake",
+          "grass",
+          "rushes",
+          "lamp"
+        ]
+      },
+      "brass": {
+        "bounds": [
+          [
+            -3.130000114440918,
+            -8.930000305175781,
+            0.36000001430511475
+          ],
+          [
+            2.8380000591278076,
+            4.317999839782715,
+            6.335000038146973
+          ]
+        ],
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "q": [
+          1.0,
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "volume": 0.09866639524254375,
+        "area": 2.750358540750632,
+        "genus": 0,
+        "components": 35,
+        "faces": 868,
+        "open": false,
+        "uv_layers": [
+          "UVMap"
+        ],
+        "shape_keys": [],
+        "material": "m_brass",
+        "surface_hits": [
+          "steel",
+          "lamp"
+        ]
+      },
+      "wool": {
+        "bounds": [
+          [
+            -1.4305000305175781,
+            1.2599999904632568,
+            1.465000033378601
+          ],
+          [
+            3.0,
+            6.96999979019165,
+            4.412341117858887
+          ]
+        ],
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "q": [
+          1.0,
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "volume": 1.8779723995957345,
+        "area": 28.123020442811885,
+        "genus": 0,
+        "components": 64,
+        "faces": 768,
+        "open": false,
+        "uv_layers": [
+          "UVMap"
+        ],
+        "shape_keys": [],
+        "material": "m_wool",
+        "surface_hits": [
+          "cedar",
+          "lining",
+          "leather"
+        ]
+      },
+      "leather": {
+        "bounds": [
+          [
+            -1.2484999895095825,
+            1.875,
+            1.6859999895095825
+          ],
+          [
+            2.563499927520752,
+            6.96999979019165,
+            4.416817665100098
+          ]
+        ],
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "q": [
+          1.0,
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "volume": 0.35795794688781757,
+        "area": 11.920632076531085,
+        "genus": 0,
+        "components": 47,
+        "faces": 564,
+        "open": false,
+        "uv_layers": [
+          "UVMap"
+        ],
+        "shape_keys": [],
+        "material": "m_leather",
+        "surface_hits": [
+          "cedar",
+          "lining",
+          "wool"
+        ]
+      },
+      "glass": {
+        "bounds": [
+          [
+            -3.4089999198913574,
+            -0.010499999858438969,
+            1.3049999475479126
+          ],
+          [
+            3.4089999198913574,
+            4.034999847412109,
+            8.59000015258789
+          ]
+        ],
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "q": [
+          1.0,
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "volume": 0.8445159955012982,
+        "area": 84.43934638477685,
+        "genus": 0,
+        "components": 11,
+        "faces": 128,
+        "open": false,
+        "uv_layers": [
+          "UVMap"
+        ],
+        "shape_keys": [],
+        "material": "m_glass",
+        "surface_hits": [
+          "cedar",
+          "lining",
+          "siding",
+          "needles",
+          "steel"
+        ]
+      },
+      "lake": {
+        "bounds": [
+          [
+            -24.0,
+            -23.0,
+            -0.01181874144822359
+          ],
+          [
+            25.0,
+            1.0,
+            0.011884652078151703
+          ]
+        ],
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "q": [
+          1.0,
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "volume": -0.3543765128583668,
+        "area": 1177.5289149817966,
+        "genus": 1,
+        "components": 1,
+        "faces": 107520,
+        "open": true,
+        "uv_layers": [
+          "UVMap"
+        ],
+        "shape_keys": [],
+        "material": "m_lake",
+        "surface_hits": [
+          "bank",
+          "stone",
+          "boulders",
+          "bark",
+          "steel",
+          "grass",
+          "rushes"
+        ]
+      },
+      "grass": {
+        "bounds": [
+          [
+            -12.208736419677734,
+            -5.636653423309326,
+            -0.3614260256290436
+          ],
+          [
+            13.174416542053223,
+            2.9484212398529053,
+            2.5966944694519043
+          ]
+        ],
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "q": [
+          1.0,
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "volume": 5.286946191859229,
+        "area": 34.25510115533977,
+        "genus": 4401,
+        "components": 8802,
+        "faces": 26406,
+        "open": true,
+        "uv_layers": [
+          "UVMap"
+        ],
+        "shape_keys": [],
+        "material": "m_grass",
+        "surface_hits": [
+          "cedar",
+          "deck",
+          "siding",
+          "bank",
+          "stone",
+          "boulders",
+          "bark",
+          "ferns",
+          "needles",
+          "steel",
+          "lake",
+          "rushes"
+        ]
+      },
+      "rushes": {
+        "bounds": [
+          [
+            -12.02046012878418,
+            -5.029133319854736,
+            -0.3139039874076843
+          ],
+          [
+            13.074557304382324,
+            3.110915422439575,
+            2.424623727798462
+          ]
+        ],
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "q": [
+          1.0,
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "volume": 1.0259370946864987,
+        "area": 8.512983363838877,
+        "genus": 1080,
+        "components": 2160,
+        "faces": 6480,
+        "open": true,
+        "uv_layers": [
+          "UVMap"
+        ],
+        "shape_keys": [],
+        "material": "m_rushes",
+        "surface_hits": [
+          "cedar",
+          "deck",
+          "lining",
+          "bank",
+          "stone",
+          "boulders",
+          "bark",
+          "ferns",
+          "needles",
+          "steel",
+          "lake",
+          "grass"
+        ]
+      },
+      "lamp": {
+        "bounds": [
+          [
+            -3.377000093460083,
+            -8.895999908447266,
+            0.3720000088214874
+          ],
+          [
+            3.377000093460083,
+            4.289999961853027,
+            6.11299991607666
+          ]
+        ],
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "q": [
+          1.0,
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "volume": 0.07175062149307801,
+        "area": 2.234839977161995,
+        "genus": 0,
+        "components": 13,
+        "faces": 604,
+        "open": false,
+        "uv_layers": [
+          "UVMap"
+        ],
+        "shape_keys": [],
+        "material": "m_lamp",
+        "surface_hits": [
+          "cedar",
+          "steel",
+          "brass"
+        ]
+      },
+      "pages": {
+        "bounds": [
+          [
+            -1.3394999504089355,
+            6.730000019073486,
+            1.6859999895095825
+          ],
+          [
+            2.6545000076293945,
+            6.96999979019165,
+            4.376276016235352
+          ]
+        ],
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "q": [
+          1.0,
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "volume": 0.3246779966953667,
+        "area": 12.899670773707197,
+        "genus": 0,
+        "components": 56,
+        "faces": 672,
+        "open": false,
+        "uv_layers": [
+          "UVMap"
+        ],
+        "shape_keys": [],
+        "material": "m_pages",
+        "surface_hits": [
+          "cedar",
+          "lining"
+        ]
+      }
+    },
+    "spec": {
+      "mode": "solid",
+      "objects": {},
+      "params": {},
+      "imports": {
+        "cedar": {
+          "file": "assets/ae92fa93a1f44f2e.glb",
+          "sha256": "ae92fa93a1f44f2e4aa3a4fadbb15052bf322b1065160516b9e89dea9f200b89"
+        },
+        "deck": {
+          "file": "assets/f58c54ec3ca15b4f.glb",
+          "sha256": "f58c54ec3ca15b4fd34fc98e425a64b0824fbab8ac6f406cb1c33fc21a253178"
+        },
+        "lining": {
+          "file": "assets/0296fd647de7521b.glb",
+          "sha256": "0296fd647de7521b760e85c2d7774e25eba5e89388bee84b9e45aaaae109474b"
+        },
+        "siding": {
+          "file": "assets/73f0f7a810445f22.glb",
+          "sha256": "73f0f7a810445f2237477e7d294499369ab66527c43894482dc6cc6425911118"
+        },
+        "bank": {
+          "file": "assets/e3f48ff3b860669a.glb",
+          "sha256": "e3f48ff3b860669ae073195de776c3ecc96df98a48cd4773de97fd2742bf785e"
+        },
+        "stone": {
+          "file": "assets/787882e5c0f5567a.glb",
+          "sha256": "787882e5c0f5567aa0c0fbff9647475c11e1dec82c06080b698465722354e9c4"
+        },
+        "boulders": {
+          "file": "assets/65d78ca02a075276.glb",
+          "sha256": "65d78ca02a075276f5515d7e2fe246b68952db95b36fe10f7e78e5d6b60c33e4"
+        },
+        "bark": {
+          "file": "assets/f2260181b29e1c5b.glb",
+          "sha256": "f2260181b29e1c5b3a4434869ab831e232e10545c5f7b22bd2bb94a6123d4eab"
+        },
+        "ferns": {
+          "file": "assets/578f273227ce9777.glb",
+          "sha256": "578f273227ce9777ad1baf37ce2fce1b8540626b055382a332be5a6eb4f3f3d2"
+        },
+        "needles": {
+          "file": "assets/80ae5bc776120ffd.glb",
+          "sha256": "80ae5bc776120ffdebb1a53c247afddb62d8a8cc5b5c4fc103959aa30a0d4ba5"
+        },
+        "zinc": {
+          "file": "assets/a52f69c490289104.glb",
+          "sha256": "a52f69c490289104eaa5e9252f86e1834ba10992d20c8501e890db8657a27447",
+          "color": "#343b3c",
+          "metallic": 0.62,
+          "material": {
+            "roughness": 0.39
+          }
+        },
+        "steel": {
+          "file": "assets/f669ed8e009088f0.glb",
+          "sha256": "f669ed8e009088f078019ad3a740c4d9e8ad6bf188c2cf0b6c07d3efff9b7a0d",
+          "color": "#181c1d",
+          "metallic": 0.53,
+          "material": {
+            "roughness": 0.32
+          }
+        },
+        "brass": {
+          "file": "assets/73866eda9d9108d3.glb",
+          "sha256": "73866eda9d9108d32702e9d918b4c210911adfeed38a8e1fa9315d44ac888609",
+          "color": "#ba7543",
+          "metallic": 0.65,
+          "material": {
+            "roughness": 0.36
+          }
+        },
+        "wool": {
+          "file": "assets/59ad8d09a8c0ea51.glb",
+          "sha256": "59ad8d09a8c0ea514c514d38a41cb302a0cab1601a4d88f8fa7af48031c986f5",
+          "color": "#b6ab93",
+          "metallic": 0,
+          "material": {
+            "roughness": 0.94
+          }
+        },
+        "leather": {
+          "file": "assets/bad6fffeb352f77a.glb",
+          "sha256": "bad6fffeb352f77a74d324181eb808b067c9a546c66fef5574bae848a2759614",
+          "color": "#663323",
+          "metallic": 0,
+          "material": {
+            "roughness": 0.56
+          }
+        },
+        "glass": {
+          "file": "assets/9dc6665c80c28500.glb",
+          "sha256": "9dc6665c80c2850084d624c95499cd860224ee59b71bd70024a123c76c772b7a",
+          "color": "#f4fcff",
+          "metallic": 0,
+          "material": {
+            "roughness": 0.044,
+            "transmission": 1,
+            "ior": 1.48
+          }
+        },
+        "lake": {
+          "file": "assets/39e7806a32ca21dd.glb",
+          "sha256": "39e7806a32ca21ddbd43171351f8d52357caa7c493fd5978d2930ea4204d2743",
+          "color": "#172c2a",
+          "metallic": 0.32,
+          "material": {
+            "roughness": 0.08
+          }
+        },
+        "grass": {
+          "file": "assets/694cc3fc3a941ef5.glb",
+          "sha256": "694cc3fc3a941ef5da860e64b01b80a2cbf2da16ac86bbf5b614e53a7771bd9d",
+          "color": "#6f802f",
+          "metallic": 0,
+          "material": {
+            "roughness": 0.74
+          }
+        },
+        "rushes": {
+          "file": "assets/7250c9fadff38eb7.glb",
+          "sha256": "7250c9fadff38eb7230ff324895609c1692f169f2bf9b1c6b3f54bbd47f6b805",
+          "color": "#a28a51",
+          "metallic": 0,
+          "material": {
+            "roughness": 0.87
+          }
+        },
+        "lamp": {
+          "file": "assets/f677f78eee3b128c.glb",
+          "sha256": "f677f78eee3b128c426a99ca83926676cff1f31326361446bed1bc1072e73806",
+          "color": "#ffd19a",
+          "metallic": 0,
+          "material": {
+            "roughness": 0.42,
+            "emissive": "#ffb05b",
+            "emission": 8
+          }
+        },
+        "pages": {
+          "file": "assets/7b962d40988a96d3.glb",
+          "sha256": "7b962d40988a96d3ce1b480ed52ce7bf0df797e8a334a22f42e0b9ecb32fcc1d",
+          "color": "#d7c6a9",
+          "metallic": 0,
+          "material": {
+            "roughness": 0.82
+          }
+        }
+      },
+      "scene": {
+        "camera": {
+          "at": [
+            10,
+            -19,
+            2.1
+          ],
+          "look": [
+            0,
+            0,
+            3.54
+          ],
+          "fov": 33.83,
+          "aperture": 0.0105,
+          "focus": 20.7
+        },
+        "world": {
+          "environment": "misty_pines",
+          "strength": 1.28,
+          "mist": {
+            "center": [
+              0,
+              22,
+              10
+            ],
+            "size": [
+              84,
+              36,
+              32
+            ],
+            "color": "#daecff",
+            "density": 0.051,
+            "anisotropy": 0.0
+          }
+        },
+        "lights": [
+          {
+            "kind": "area",
+            "at": [
+              3,
+              -6,
+              13
+            ],
+            "look": [
+              0,
+              0,
+              2
+            ],
+            "power": 1500,
+            "size": 11,
+            "color": "#deedff",
+            "visible_glossy": false
+          },
+          {
+            "kind": "point",
+            "at": [
+              -0.46,
+              1.08,
+              4.54
+            ],
+            "power": 133.2,
+            "size": 0.5,
+            "color": "#ffad6e",
+            "visible_glossy": false,
+            "visible_transmission": false
+          },
+          {
+            "kind": "point",
+            "at": [
+              1.99,
+              1.32,
+              2.84
+            ],
+            "power": 92.5,
+            "size": 0.5,
+            "color": "#ffad6e",
+            "visible_glossy": false,
+            "visible_transmission": false
+          },
+          {
+            "kind": "point",
+            "at": [
+              -1.4,
+              4.94,
+              3.24
+            ],
+            "power": 162.8,
+            "size": 0.5,
+            "color": "#ffad6e",
+            "visible_glossy": false,
+            "visible_transmission": false
+          },
+          {
+            "kind": "point",
+            "at": [
+              1.3,
+              5.08,
+              5.98
+            ],
+            "power": 170.2,
+            "size": 0.5,
+            "color": "#ffad6e",
+            "visible_glossy": false,
+            "visible_transmission": false
+          },
+          {
+            "kind": "point",
+            "at": [
+              2.1,
+              -1.53,
+              1.95
+            ],
+            "power": 8.88,
+            "size": 0.104,
+            "color": "#ff994a",
+            "visible_glossy": false,
+            "visible_transmission": false
+          },
+          {
+            "kind": "point",
+            "at": [
+              -1.32,
+              -8.84,
+              0.51
+            ],
+            "power": 8.88,
+            "size": 0.104,
+            "color": "#ff994a",
+            "visible_glossy": false,
+            "visible_transmission": false
+          },
+          {
+            "kind": "point",
+            "at": [
+              0.03,
+              -4.97,
+              0.51
+            ],
+            "power": 8.88,
+            "size": 0.104,
+            "color": "#ff994a",
+            "visible_glossy": false,
+            "visible_transmission": false
+          },
+          {
+            "kind": "point",
+            "at": [
+              -3.04,
+              -1.42,
+              1.5
+            ],
+            "power": 8.88,
+            "size": 0.104,
+            "color": "#ff994a",
+            "visible_glossy": false,
+            "visible_transmission": false
+          },
+          {
+            "kind": "point",
+            "at": [
+              -3.31,
+              -1.23,
+              2.52
+            ],
+            "power": 26.64,
+            "size": 0.18,
+            "color": "#ffad6e",
+            "visible_glossy": false,
+            "visible_transmission": false
+          },
+          {
+            "kind": "point",
+            "at": [
+              -3.31,
+              -1.24,
+              3.14
+            ],
+            "power": 21.46,
+            "size": 0.18,
+            "color": "#ffad6e",
+            "visible_glossy": false,
+            "visible_transmission": false
+          },
+          {
+            "kind": "point",
+            "at": [
+              3.31,
+              -1.23,
+              2.52
+            ],
+            "power": 26.64,
+            "size": 0.18,
+            "color": "#ffad6e",
+            "visible_glossy": false,
+            "visible_transmission": false
+          },
+          {
+            "kind": "point",
+            "at": [
+              3.31,
+              -1.24,
+              3.14
+            ],
+            "power": 21.46,
+            "size": 0.18,
+            "color": "#ffad6e",
+            "visible_glossy": false,
+            "visible_transmission": false
+          }
+        ],
+        "render": {
+          "engine": "agent3d",
+          "tonemap": "agx",
+          "look": "AgX - Medium High Contrast",
+          "exposure": 0.08,
+          "volume_bounces": 0,
+          "water_material": "m_lake",
+          "bloom": 0.0,
+          "spp": 48
+        }
+      }
+    },
+    "action": "material",
+    "actor": "CLI",
+    "memory": ""
+  }
+]
