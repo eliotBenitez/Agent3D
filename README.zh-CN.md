@@ -79,13 +79,6 @@ uv pip install -r requirements-dev.txt
 
 ### Geometry Nodes、雕刻与 Vulkan GPU 路径追踪器
 
-<table>
-  <tr>
-    <td width="50%"><img src="renders/geo_nodes_garden_gpu.png" alt="使用 Agent3D Vulkan GPU 路径追踪器渲染的 Geometry Nodes 花园" width="100%" /><br/><sub><b>Geometry Nodes 花园</b> · Vulkan GPU · 960×600 · 48 spp</sub></td>
-    <td width="50%"><img src="renders/sculpted_bust_gpu.png" alt="使用 Agent3D Vulkan GPU 路径追踪器渲染的雕刻胸像" width="100%" /><br/><sub><b>雕刻胸像</b> · clay/crease/snake_hook + 对称 · 48 spp</sub></td>
-  </tr>
-</table>
-
 全程零 Blender、零 Bob 依赖构建与渲染：
 
 - **Geometry Nodes**（[examples/geo_nodes_garden.json](examples/geo_nodes_garden.json)）：21 种节点（基础图元、贝塞尔/Catmull-Rom 扫掠、修改器、泊松分布与实例化）以及 6 种支持 `$param` 的程序化场。

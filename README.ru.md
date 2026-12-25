@@ -79,13 +79,6 @@ uv pip install -r requirements-dev.txt
 
 ### Geometry Nodes, скульптинг и Vulkan GPU path tracer
 
-<table>
-  <tr>
-    <td width="50%"><img src="renders/geo_nodes_garden_gpu.png" alt="Сад Geometry Nodes, отрендеренный через Vulkan GPU path tracer" width="100%" /><br/><sub><b>Сад Geometry Nodes</b> · Vulkan GPU · 960×600 · 48 spp</sub></td>
-    <td width="50%"><img src="renders/sculpted_bust_gpu.png" alt="Скульпт-бюст, отрендеренный через Vulkan GPU path tracer" width="100%" /><br/><sub><b>Скульпт-бюст</b> · clay/crease/snake_hook + симметрия · 48 spp</sub></td>
-  </tr>
-</table>
-
 Собрано и отрендерено без Blender и Bob:
 
 - **Geometry Nodes** ([examples/geo_nodes_garden.json](examples/geo_nodes_garden.json)): 21 тип узлов (примитивы, кривые Безье и Catmull-Rom, модификаторы, Poisson-рассеивание и инстансинг) и 6 процедурных полей с привязками `$param`.

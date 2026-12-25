@@ -79,13 +79,6 @@ Open a bundled demo project directly:
 
 ### Geometry Nodes, Sculpting & Vulkan GPU Path Tracer
 
-<table>
-  <tr>
-    <td width="50%"><img src="renders/geo_nodes_garden_gpu.png" alt="Geometry Nodes garden rendered with Agent3D Vulkan GPU path tracer" width="100%" /><br/><sub><b>Geometry Nodes garden</b> · Vulkan GPU · 960×600 · 48 spp</sub></td>
-    <td width="50%"><img src="renders/sculpted_bust_gpu.png" alt="Sculpted icosphere rendered with Agent3D Vulkan GPU path tracer" width="100%" /><br/><sub><b>Sculpted bust</b> · clay/crease/snake_hook + symmetry · 48 spp</sub></td>
-  </tr>
-</table>
-
 Built and rendered with zero Blender and zero Bob dependency:
 
 - **Geometry Nodes** ([examples/geo_nodes_garden.json](examples/geo_nodes_garden.json)): 21 node types (primitives, Bezier/Catmull-Rom sweeps, modifiers, Poisson scattering & instancing) and 6 procedural fields with `$param` bindings.

@@ -79,13 +79,6 @@ Abrir directamente una demostración incluida:
 
 ### Geometry Nodes, escultura y trazador GPU Vulkan
 
-<table>
-  <tr>
-    <td width="50%"><img src="renders/geo_nodes_garden_gpu.png" alt="Jardín Geometry Nodes renderizado con el trazador GPU Vulkan" width="100%" /><br/><sub><b>Jardín Geometry Nodes</b> · Vulkan GPU · 960×600 · 48 spp</sub></td>
-    <td width="50%"><img src="renders/sculpted_bust_gpu.png" alt="Busto esculpido renderizado con el trazador GPU Vulkan" width="100%" /><br/><sub><b>Busto esculpido</b> · clay/crease/snake_hook + simetría · 48 spp</sub></td>
-  </tr>
-</table>
-
 Construido y renderizado sin dependencia de Blender ni de Bob:
 
 - **Geometry Nodes** ([examples/geo_nodes_garden.json](examples/geo_nodes_garden.json)): 21 tipos de nodos (primitivas, barridos Bezier/Catmull-Rom, modificadores, dispersión Poisson e instanciado) y 6 campos procedimentales con enlaces `$param`.
