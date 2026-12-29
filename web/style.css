@@ -254,10 +254,16 @@ canvas {
   pointer-events: none;
 }
 #copyCam,
+#copyContext,
 #verify,
+#diagLayer,
+#diagBtn,
 #photoBtn {
   font-size: 13px;
   padding: 7px 10px;
+}
+#diagLayer {
+  max-width: 120px;
 }
 #props {
   flex: 1;

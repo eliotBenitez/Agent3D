@@ -19,7 +19,21 @@
     ><span class="grow"></span><span id="live"></span
     ><button id="compare">◫ &nbsp; Сравнить</button
     ><button id="copyCam" title="Скопировать позу камеры для ИИ-агента">📋 Камера</button
+    ><button id="copyContext" title="Скопировать контекст выбранного объекта и камеры для ИИ-агента">📎 Контекст</button
     ><button id="verify" title="Проверить целостность и геометрию GLB">✓ Проверить</button
+    ><select id="diagLayer" aria-label="Диагностический слой">
+      <option value="albedo">Albedo</option>
+      <option value="normal">Normal</option>
+      <option value="depth">Depth</option>
+      <option value="primitive">Object ID</option>
+      <option value="variance">Variance</option>
+      <option value="lod">LOD</option>
+      <option value="motion">Motion</option>
+      <option value="spp">SPP</option>
+      <option value="history_confidence">History Confidence</option>
+      <option value="beauty">Beauty</option>
+    </select
+    ><button id="diagBtn" title="Отрендерить диагностический слой с текущего ракурса">🔬 Слой</button
     ><button id="photoBtn" title="Путь-трассированный фоторендер сцены">📷 Фото</button
     ><a id="download" class="primary">↓ &nbsp; Экспорт GLB</a>
   </header>

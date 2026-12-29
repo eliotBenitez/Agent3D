@@ -16,6 +16,7 @@ import { initTimeline } from "./timeline.js";
 const $ = (id) => document.getElementById(id);
 window.__agent3dGetCameraPose = getCameraPose;
 window.__agent3dLastCopiedCamera = null;
+window.__agent3dLastCopiedContext = null;
 
 const titles = {
   joint: "Шарнирная лампа",
@@ -151,7 +152,10 @@ function buttons() {
   $("simStart").disabled = busy || comparing;
   $("verify").disabled = busy || past;
   $("photoBtn").disabled = busy || spec?.mode !== "solid";
+  $("diagLayer").disabled = busy || spec?.mode !== "solid";
+  $("diagBtn").disabled = busy || spec?.mode !== "solid";
   $("copyCam").disabled = !entries.length;
+  $("copyContext").disabled = !entries.length;
   $("restore").disabled = busy || !past;
   $("projects").disabled = busy;
   $("compare").disabled = busy || entries.length < 2;
@@ -331,6 +335,63 @@ async function copyCameraPose() {
     await navigator.clipboard?.writeText(text);
   } catch (_) {}
   note(`Камера скопирована: ${text}`);
+}
+
+async function copyAgentContext() {
+  const geo = chosen ? current()?.geometry?.[chosen] : null;
+  const payload = {
+    project,
+    revision: rev,
+    selected: chosen
+      ? {
+          id: chosen,
+          bounds: geo?.bounds ?? null,
+          origin: geo?.origin ?? null,
+        }
+      : null,
+    camera: getCameraPose(),
+  };
+  window.__agent3dLastCopiedContext = payload;
+  const text = JSON.stringify(payload);
+  try {
+    await navigator.clipboard?.writeText(text);
+  } catch (_) {}
+  note(`Контекст скопирован (${chosen || project})`);
+}
+
+async function triggerDiagnosticRender(layer) {
+  if (busy || spec?.mode !== "solid") return;
+  busy = true;
+  buttons();
+  note(`Рендер слоя ${layer}…`);
+  try {
+    const res = await request("edit", {
+      action: "render_diagnostics",
+      expected: entries.length,
+      data: {
+        layer,
+        size: "480x270",
+        spp: 4,
+        camera: getCameraPose(),
+      },
+    });
+    if (res.cancelled) {
+      note("Операция отменена");
+      return;
+    }
+    $("full").src = res.url;
+    $("downloadLight").href = res.url;
+    $("downloadLight").download = `${project}-v${rev}-${res.layer}.png`;
+    $("downloadLight").hidden = false;
+    $("light").showModal();
+    note(`Слой ${res.layer} готов`);
+  } catch (e) {
+    note(e.message, true);
+    log("Ошибка", e.message, true);
+  } finally {
+    busy = false;
+    buttons();
+  }
 }
 
 async function triggerPhotoRender(spp = 24, useViewportCam = true, backend = "") {
@@ -758,6 +819,8 @@ async function openProject() {
 $("verify").onclick = () => edit("verify");
 $("restore").onclick = () => edit("restore", rev);
 $("copyCam").onclick = copyCameraPose;
+$("copyContext").onclick = copyAgentContext;
+$("diagBtn").onclick = () => triggerDiagnosticRender($("diagLayer").value);
 $("compare").onclick = () => {
   comparing = !comparing;
   buttons();

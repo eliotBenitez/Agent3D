@@ -1766,7 +1766,7 @@ class Scene:
                     proc.stdin.write(chunk)
                 buf = io.BytesIO()
                 buf.write(struct.pack("<8i", w, h, int(spp), lx, ty, cw, ch, int(want_diag)))
-                _write_scene(buf, None, doc, cam, header_only=True)
+                _write_scene(buf, glb, doc, cam, header_only=True)
                 buf.write(struct.pack("<I", 0))
                 proc.stdin.write(buf.getvalue())
                 proc.stdin.flush()

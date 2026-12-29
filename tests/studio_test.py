@@ -97,6 +97,31 @@ async def run():
                 cam = await p.evaluate("() => window.__agent3dLastCopiedCamera")
                 assert cam and "at" in cam and "look" in cam, cam
 
+                # Copy selected object + camera context for agent
+                selected_id = await p.locator(".row.active[data-id]").get_attribute("data-id")
+                await p.click("#copyContext")
+                await p.wait_for_function(
+                    'document.querySelector("#notice").textContent.startsWith("Контекст скопирован")'
+                )
+                ctx_payload = await p.evaluate("() => window.__agent3dLastCopiedContext")
+                assert ctx_payload["project"] == "joint", ctx_payload
+                assert ctx_payload["revision"] == 2, ctx_payload
+                assert ctx_payload["selected"]["id"] == selected_id, ctx_payload
+                assert ctx_payload["selected"]["bounds"] is not None, ctx_payload
+                assert "at" in ctx_payload["camera"] and "look" in ctx_payload["camera"], ctx_payload
+
+                # Universal diagnostic layer selector & render button on any solid scene
+                assert await p.is_visible("#diagLayer") and await p.is_enabled("#diagLayer")
+                assert await p.is_visible("#diagBtn") and await p.is_enabled("#diagBtn")
+                await p.select_option("#diagLayer", "albedo")
+                await p.click("#diagBtn")
+                await p.wait_for_function(
+                    'document.querySelector("#light").open && document.querySelector("#full").complete && document.querySelector("#full").naturalWidth > 0',
+                    timeout=60000,
+                )
+                assert "Слой albedo готов" in await p.inner_text("#notice")
+                await p.click("#closeLight")
+
                 # Live MCP patch should auto-refresh viewer via polling
                 r = await client.call_tool(
                     "assembly",
