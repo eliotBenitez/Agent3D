@@ -21,9 +21,6 @@ let scenes = [],
   radius = 1,
   pivot = new T.Vector3(),
   generation = 0,
-  regionMode = false,
-  regionCallback = null,
-  regionMarker = null,
   mixers = [],
   clipList = [],
   activeClip = "",
@@ -226,7 +223,6 @@ export async function show(
   animDuration = 0;
   skeletonHelpers = [];
   scenes.forEach(dispose);
-  regionMarker = null;
   const bounds = new T.Box3();
   for (const m of models) bounds.expandByObject(m, true);
   radius = bounds.getSize(new T.Vector3()).length() / 2;
@@ -391,109 +387,9 @@ canvas.addEventListener("pointerup", (e) => {
     true,
   )[0];
   if (hit) {
-    if (regionMode && regionCallback) {
-      const worldPt = hit.point.clone().applyQuaternion(yToZ);
-      const nMatrix = new T.Matrix3().getNormalMatrix(hit.object.matrixWorld);
-      const worldN = (hit.face?.normal || new T.Vector3(0, 1, 0))
-        .clone()
-        .applyMatrix3(nMatrix)
-        .normalize()
-        .applyQuaternion(yToZ);
-      regionCallback(hit.object.userData.id, worldPt.toArray(), worldN.toArray());
-    } else {
-      picked(hit.object.userData.id);
-    }
+    picked(hit.object.userData.id);
   }
 });
-export function setRegionMode(enabled, callback) {
-  regionMode = Boolean(enabled);
-  regionCallback = callback || null;
-  canvas.style.cursor = regionMode ? "crosshair" : "";
-}
-export function showRegion(worldPoint, worldNormal) {
-  if (regionMarker) {
-    disposeObject(regionMarker);
-    regionMarker.removeFromParent();
-    regionMarker = null;
-  }
-  if (!worldPoint || !scenes[0]) {
-    draw();
-    return;
-  }
-  const group = new T.Group();
-  const ptY = new T.Vector3(...worldPoint).applyQuaternion(zToY);
-  const nY = new T.Vector3(...(worldNormal || [0, 0, 1]))
-    .normalize()
-    .applyQuaternion(zToY);
-  const markerSize = Math.max(radius * 0.045, 0.006);
-  const disc = new T.Mesh(
-    new T.RingGeometry(markerSize * 0.55, markerSize, 28),
-    new T.MeshBasicMaterial({
-      color: 0x38bdf8,
-      side: T.DoubleSide,
-      depthTest: false,
-    }),
-  );
-  disc.renderOrder = 999;
-  disc.quaternion.setFromUnitVectors(new T.Vector3(0, 0, 1), nY);
-  const dot = new T.Mesh(
-    new T.SphereGeometry(markerSize * 0.25, 16, 12),
-    new T.MeshBasicMaterial({ color: 0xbbeb8b, depthTest: false }),
-  );
-  dot.renderOrder = 1000;
-  const arrow = new T.ArrowHelper(
-    nY,
-    new T.Vector3(0, 0, 0),
-    markerSize * 2.8,
-    0x38bdf8,
-    markerSize * 0.85,
-    markerSize * 0.5,
-  );
-  group.position.copy(ptY);
-  group.add(disc, dot, arrow);
-  scenes[0].add(group);
-  regionMarker = group;
-  draw();
-}
-import { TransformControls } from "./vendor/controls/TransformControls.js";
-const gizmo = new TransformControls(camera, canvas);
-gizmo.setSize(0.75);
-const helper = gizmo.getHelper();
-gizmo.addEventListener("change", draw);
-gizmo.addEventListener("dragging-changed", (ev) => {
-  controls.enabled = !ev.value;
-});
-let onTransform;
-gizmo.addEventListener("mouseUp", () => {
-  const obj = gizmo.object;
-  if (!obj || !onTransform) return;
-  const basis = new T.Quaternion().setFromAxisAngle(
-    new T.Vector3(1, 0, 0),
-    Math.PI / 2,
-  );
-  const q = basis
-    .clone()
-    .multiply(obj.quaternion)
-    .multiply(basis.clone().invert());
-  onTransform(obj.position.clone().applyQuaternion(basis), q);
-});
-export function transform(id, mode, callback) {
-  helper.removeFromParent();
-  gizmo.detach();
-  onTransform = callback;
-  controls.enabled = true;
-  if (!id || !mode) {
-    draw();
-    return;
-  }
-  const scene = scenes[0];
-  const target = scene?.getObjectByName("p_" + id);
-  if (!target) return;
-  scene.add(helper);
-  gizmo.setMode(mode);
-  gizmo.attach(target);
-  draw();
-}
 export function getMorphTargets(id) {
   const scene = scenes.at(-1);
   if (!scene || !id) return [];
@@ -552,22 +448,6 @@ export function getCameraPose() {
     look: look.map((n) => +n.toFixed(4)),
     fov: +camera.fov.toFixed(2),
     ...preset?.[2],
-  };
-}
-export function localFrame(p, q, parent) {
-  if (parent) {
-    const [w, x, y, z] = parent.q;
-    const inverse = new T.Quaternion(x, y, z, w).invert();
-    p.sub(new T.Vector3(...parent.origin)).applyQuaternion(inverse);
-    q.premultiply(inverse);
-  }
-  return {
-    translate: p.toArray(),
-    rotate: new T.Euler()
-      .setFromQuaternion(q, "ZYX")
-      .toArray()
-      .slice(0, 3)
-      .map((n) => (n * 180) / Math.PI),
   };
 }
 

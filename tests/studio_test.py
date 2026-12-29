@@ -1,4 +1,4 @@
-"""Integration with a real MCP client and a headless Chromium. Uses disposable copies."""
+"""Integration test for the Agent3D Review Viewer with a live MCP client."""
 
 import asyncio
 import json
@@ -6,13 +6,15 @@ import os
 import shutil
 import sys
 import tempfile
+import urllib.error
+import urllib.request
 from pathlib import Path
 
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 from playwright.async_api import async_playwright
 
-from agent3d import DEMOS, HERE
+from agent3d import DEMOS
 
 
 async def run():
@@ -50,50 +52,61 @@ async def run():
                 p = await browser.new_page(viewport={"width": 1360, "height": 836})
                 p.set_default_timeout(12000)
                 errors = []
+                bad_responses = []
                 p.on("pageerror", lambda err: errors.append(str(err)))
                 p.on(
                     "response",
-                    lambda r: (
-                        print(r.status, r.url, flush=True) if r.status >= 400 else None
-                    ),
+                    lambda r: bad_responses.append((r.status, r.url)) if r.status >= 400 else None,
                 )
                 await p.goto(url)
 
                 async def ready(n):
-                    print("Waiting", n, flush=True)
                     await p.wait_for_function(
                         f'document.querySelector("#rev").textContent==="v{n}" && !document.querySelector("#loading").textContent'
                     )
 
                 await ready(2)
+
+                # Compare revisions
                 await p.click("#compare")
                 await p.wait_for_selector("#labels span:nth-child(2)")
                 await p.click("#compare")
                 await ready(2)
+
+                # Select object in tree, verify read-only details, pick another object on canvas
                 await p.click('[data-id="foot"]')
+                props_text = await p.inner_text("#props")
+                assert "foot" in props_text, props_text
                 await p.click("canvas", position={"x": 451, "y": 210})
                 assert (
                     await p.locator(".row.active[data-id]").get_attribute("data-id")
                     != "foot"
                 )
-                await p.click('[data-id="shade"]')
-                await (
-                    p.locator("label")
-                    .filter(has_text="Наклон")
-                    .locator("input")
-                    .fill("-30")
+
+                # Verify current revision GLB
+                await p.click("#verify")
+                await p.wait_for_function(
+                    'document.querySelector("#notice").textContent==="Проверка пройдена"'
                 )
-                await p.click("#save")
-                await p.wait_for_selector("#notice.bad")
-                assert await p.locator('[data-id="shade"].bad').count()
-                await (
-                    p.locator("label")
-                    .filter(has_text="Наклон")
-                    .locator("input")
-                    .fill("-85")
+
+                # Copy camera pose for agent
+                await p.click("#copyCam")
+                await p.wait_for_function(
+                    'document.querySelector("#notice").textContent.startsWith("Камера скопирована")'
                 )
-                await p.locator("input[type=color]").fill("#379cd1")
-                await p.click("#save")
+                cam = await p.evaluate("() => window.__agent3dLastCopiedCamera")
+                assert cam and "at" in cam and "look" in cam, cam
+
+                # Live MCP patch should auto-refresh viewer via polling
+                r = await client.call_tool(
+                    "assembly",
+                    {
+                        "action": "patch",
+                        "expected": 2,
+                        "data": {"shade": {"color": "#379cd1"}},
+                    },
+                )
+                assert not r.is_error, r.content
                 await ready(3)
                 assert (
                     json.loads((folder / "assembly.json").read_text())[-1]["spec"][
@@ -101,89 +114,51 @@ async def run():
                     ]["shade"]["color"]
                     == "#379cd1"
                 )
-                async with p.expect_download() as downloaded:
-                    await p.click("#download")
-                assert (await (await downloaded.value).path()).read_bytes()[
-                    :4
-                ] == b"glTF"
-                await p.click("#verify")
-                await p.wait_for_function(
-                    'document.querySelector("#notice").textContent==="Проверка пройдена"'
-                )
+
+                # Roll back to v2 via viewer history & restore
                 await p.click("#history button:nth-child(2)")
                 await ready(2)
                 await p.click("#restore")
                 await ready(4)
-                assert (
-                    json.loads((folder / "assembly.json").read_text())[-1]["spec"][
-                        "objects"
-                    ]["shade"]["color"]
-                    == "#e78536"
-                )
+                history = json.loads((folder / "assembly.json").read_text())
+                assert len(history) == 4
+                assert history[-1]["spec"]["objects"]["shade"]["color"] == "#e78536"
 
-                async def agent(n, angle):
-                    r = await client.call_tool(
-                        "assembly",
-                        {"action": "set", "expected": n, "data": {"elbow": angle}},
-                    )
-                    assert not r.is_error, r.content
+                # Export GLB
+                dl_href = await p.get_attribute("#download", "href")
+                with urllib.request.urlopen(url.rstrip("/") + dl_href) as resp:
+                    assert resp.status == 200
+                    assert resp.read()[:4] == b"glTF"
 
-                await agent(4, 100)
-                await ready(5)
-                assert "MCP" in await p.inner_text("#events")
-                elbow = p.locator("label").filter(has_text="Локоть").locator("input")
-                assert float(await elbow.input_value()) == 100
-                await elbow.fill("95")
-                await agent(5, 98)
-                await p.wait_for_selector("#notice.bad")
-                assert await p.is_disabled("#save")
-                assert float(await elbow.input_value()) == 95
-                p.on(
-                    "dialog",
-                    lambda dialog: asyncio.create_task(
-                        dialog.accept("newscene" if dialog.type == "prompt" else None)
-                    ),
+                # Mutating editor endpoint must be rejected
+                req = urllib.request.Request(
+                    url.rstrip("/") + "/api/joint/edit",
+                    data=json.dumps(
+                        {"action": "patch", "expected": 4, "data": {"shade": {"color": "#111111"}}}
+                    ).encode(),
+                    headers={
+                        "Content-Type": "application/json",
+                        "X-Agent3D": "studio",
+                    },
+                    method="POST",
                 )
-                await p.click("#history button:first-child")
-                await ready(6)
-                await p.fill("#prompt", "Сделай плафон бирюзовым, локоть 80")
-                await p.click("#send")
-                await p.wait_for_selector("#decision:not([hidden])")
-                await p.click("#reject")
-                await p.wait_for_selector("#prompt")
-                assert len(json.loads((folder / "assembly.json").read_text())) == 6
-                await p.fill("#prompt", "Сделай плафон бирюзовым, локоть 80")
-                await p.click("#send")
-                await p.click("#accept")
-                await ready(7)
-                updated = json.loads((folder / "assembly.json").read_text())[-1]
-                assert updated["spec"]["params"]["elbow"] == 80
-                assert updated["spec"]["objects"]["shade"]["color"] == "#18a69b"
-                await p.click("#new")
-                await ready(1)
-                await p.select_option("#add", "sphere")
-                await ready(2)
-                await p.wait_for_selector('[data-id="sphere1"].active')
-                await p.click("#copy")
-                await ready(3)
-                await p.wait_for_selector('[data-id="copy1"].active')
-                await p.click("#remove")
-                await ready(4)
-                await p.click('[data-id="block"]')
-                await p.click("#translate")
-                await p.wait_for_timeout(200)
-                await p.click("#translate")
-                await p.click("#rotate")
-                await p.click("#rotate")
-                await p.click('button[title="Медь"]')
-                await p.click("#save")
-                await ready(5)
+                try:
+                    urllib.request.urlopen(req)
+                    raise AssertionError("Expected HTTP 400 for removed patch action")
+                except urllib.error.HTTPError as exc:
+                    assert exc.code == 400, exc.code
+                    body = json.loads(exc.read())
+                    assert body.get("error") == "Unknown action", body
+
+                # Switch project
                 await p.select_option("#projects", "flange")
                 await ready(2)
+
                 assert not errors, errors
+                assert not bad_responses, bad_responses
                 await browser.close()
                 print(
-                    "PASS: WebGL selection, comparison, collision rejection, edit, GLB, verify, restore, live MCP, dirty conflict, project switch, proposal, reject, publish, create, add, copy, delete, tools, material"
+                    "PASS: Review Viewer (compare, pick, details, verify, copyCam, live MCP refresh, restore, GLB export, editor action rejected, project switch)"
                 )
         finally:
             proc.send_signal(2)

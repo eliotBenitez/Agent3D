@@ -18,6 +18,7 @@ Every write through `assembly` automatically validates the exported `.glb`:
 - **`faces(id, side, outer=False, degrees=1.0, expected_count=None)`**: selects faces along world `top`/`bottom`/`front`/`back`/`left`/`right`; returns area, count, and up to 128 face indices.
 - **`preview()`**: renders 4 orthographic PNGs (`iso`, `top`, `front`, `side`) into `<project>/views-NNN/` without creating a revision.
 - **`diff(data)`**: compares 4 draft views against reference images (`reference` or `references`).
+- **Studio Review Viewer**: inspect `.glb` models, compare or roll back revisions (`restore`), verify integrity (`verify`), copy camera poses for AI agents, and trigger `render_photo` / `render_diagnostics` / `render_video` from the current viewport camera. All scene edits go through MCP, Python SDK, or CLI.
 - **Cycles comparison (`examples/lodge_compare.py`)**: computes full-frame RGB MAE (0–255) after Lanczos resizing to each reference resolution.
 
 ## 3. Common Errors & Fixes

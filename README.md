@@ -244,7 +244,7 @@ Passing criteria in `--benchmark`: all 3 locks engaged, both feet contacting bot
 | **MCP `assembly`** | Single atomic operations (`catalog`, `patch`, `material`, `render_photo`) | `agent3d-mcp <project_dir>` |
 | **Python SDK (`Scene`)** | Scripts, tests, and procedural demo generators | `from agent3d.sdk import Scene` |
 | **CLI** | One-off terminal and CI commands outputting JSON | `.venv/bin/python -m agent3d.assembly` |
-| **Studio HTTP API** | Interactive viewer, history, comparison, GLB/GIF/MP4 export | `./start.sh --no-browser` |
+| **Studio HTTP API** | Read-only Review Viewer, revision history/rollback, camera copy, photo/diagnostic renders, GLB/GIF/MP4 export, live demos | `./start.sh --no-browser` |
 
 ```python
 from agent3d.sdk import Scene
@@ -302,7 +302,7 @@ src/agent3d/
 ├── platform_utils.py     # Cross-platform locking, cache dirs & process groups
 ├── factory_live.py / factory_physics.py / factory_drives.py
 │                         # Live MuJoCo session manager, physics world, and servo drive models
-├── studio.py             # Local HTTP server (projects, presets, history, previews, GLB/GIF/MP4)
+├── studio.py             # Loopback Review Viewer HTTP server (history, restore, verify, renders, GLB/GIF/MP4)
 ├── sdk.py                # Code Mode Python SDK (Scene) and sandboxed run_code_snippet
 └── server.py             # MCP stdio server (assembly, run_code, desk)
 
@@ -344,10 +344,6 @@ Concise reference guides designed for both humans and AI agents live under [docs
 
 # Playwright E2E UI tests
 .venv/bin/python tests/studio_test.py
-.venv/bin/python tests/v07_ui_test.py
-.venv/bin/python tests/v08_ui_test.py
-.venv/bin/python tests/v09_ui_test.py
-.venv/bin/python tests/v10_ui_test.py
 .venv/bin/python tests/factory_live_ui_test.py
 .venv/bin/python tests/lodge_ui_test.py
 

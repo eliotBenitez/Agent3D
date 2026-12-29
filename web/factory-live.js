@@ -112,7 +112,7 @@ export function initFactoryLive(ctx) {
   const { $, node, request, buttons } = ctx;
   ctx.onTimelineSync = (info) => {
     $("simStart").hidden = info.activeClip !== "contacts" ||
-      !ctx.getCurrent()?.spec.objects?.line_pallet || Boolean(ctx.getProposal());
+      !ctx.getCurrent()?.spec.objects?.line_pallet;
   };
   let session = null;
   const inputs = [

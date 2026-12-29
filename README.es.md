@@ -340,10 +340,6 @@ En [docs/](docs/README.md) encontrarás guías de referencia concisas en inglés
 
 # Pruebas E2E de interfaz con Playwright
 .venv/bin/python tests/studio_test.py
-.venv/bin/python tests/v07_ui_test.py
-.venv/bin/python tests/v08_ui_test.py
-.venv/bin/python tests/v09_ui_test.py
-.venv/bin/python tests/v10_ui_test.py
 .venv/bin/python tests/factory_live_ui_test.py
 .venv/bin/python tests/lodge_ui_test.py
 

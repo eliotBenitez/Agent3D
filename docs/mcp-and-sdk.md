@@ -147,21 +147,22 @@ For `apply`, the payload argument is a path to a JSON file. For `diff`, local fi
 
 ---
 
-## 4. Studio HTTP API (loopback)
+## 4. Studio HTTP API (Review Viewer, loopback)
 
 Start: `./start.sh --no-browser --port 0 --workspace <dir> [projects...]`. The server prints its URL on the first line of stdout (`http://127.0.0.1:<port>/`).
+
+Studio is a lightweight **Review Viewer**: scene editing happens exclusively through MCP (`agent3d-mcp`), Code Mode SDK (`Scene`), or the CLI.
 
 - Required `POST` headers: `X-Agent3D: studio`, `Content-Type: application/json`, matching `Host`/`Origin`.
 - Key `GET` routes:
   - `/projects` — list of loaded project names.
   - `/api/presets` — material presets, scene lighting presets, curated assets, mesh generators.
-  - `/providers` — assistant providers plus `silhouette`.
   - `/api/<project>/history` — revision history (supports `ETag`).
   - `/api/<project>/<N>.glb` — GLB file for revision `N`.
+  - `/media/<token>.(png|gif|mp4)` — generated photo/diagnostic/video outputs.
   - `/renders/lodge_compare.html` and allowlisted comparison PNGs (`agent3d`, `optics`, `final`, `caustics`, `v4`, `glass_caustic`).
-- Key `POST` routes:
-  - `/create` — `{"name": "my_proj"}` (creates a new solid project with a single block).
-  - `/api/<project>/edit` — `{"action": "...", "expected": N, "data": {...}}` (body up to 24 MB). Also handles `factory_live` for interactive MuJoCo physics (see [animation-and-physics.md](animation-and-physics.md)).
+- Key `POST` route:
+  - `/api/<project>/edit` — `{"action": "...", "expected": N, "data": {...}}` (body up to 24 MB). Allowed actions are review, rendering, and showcase only: `verify`, `restore`, `validate_scene`, `render_photo`, `render_diagnostics`, `render_video`, `cancel_op`, `set_weather`, and `factory_live` (see [animation-and-physics.md](animation-and-physics.md)). Scene-mutating actions (`apply`, `patch`, `plan`, etc.) are rejected with HTTP 400.
 
 ## Native transport and memory controls
 

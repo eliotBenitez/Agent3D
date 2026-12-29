@@ -340,10 +340,6 @@ web/                      # Фронтенд студии (WebGL 2 / Three.js)
 
 # Playwright E2E UI-тесты
 .venv/bin/python tests/studio_test.py
-.venv/bin/python tests/v07_ui_test.py
-.venv/bin/python tests/v08_ui_test.py
-.venv/bin/python tests/v09_ui_test.py
-.venv/bin/python tests/v10_ui_test.py
 .venv/bin/python tests/factory_live_ui_test.py
 .venv/bin/python tests/lodge_ui_test.py
 

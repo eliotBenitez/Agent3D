@@ -4,9 +4,7 @@ import argparse
 import json
 import mimetypes
 import re
-import shutil
 import signal
-import subprocess
 import sys
 import tempfile
 import threading
@@ -15,26 +13,21 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit
-import agent3d.visual as visual
 from agent3d.desk import DEMOS, HERE, WEB, require, sha
 from agent3d.animate import render_media
 from agent3d.assembly import (
     Engine,
     _hybrid_meta,
-    compute_diff,
     execute_scene,
     has_animation,
     has_hybrid,
-    solve,
 )
 from agent3d.assets import list_assets
-from agent3d.factory_live import factory_live, factory_sessions
+from agent3d.factory_live import factory_live
 from agent3d.graph import check_id
 from agent3d.hybrid import native_photo_enabled, photo_backend, render_blend_photo, render_blend_video
 from agent3d.materials import list_presets, render_photo
 from agent3d.mesh_gateway import list_mesh_generators
-from agent3d.multiview import normalize_references
-from agent3d.planner import propose, providers
 
 WEB = HERE / "web"
 lock = threading.Lock()
@@ -66,8 +59,6 @@ def export(root, entry):
     return raw
 
 
-pending = {}
-diffs = {}
 media_cache = {}
 _history_cache = {}
 active_ops = {}
@@ -87,73 +78,6 @@ def _history_entry(root):
     with lock:
         _cache_put(_history_cache, 32, root, (*stamp, raw, etag))
     return raw, etag
-
-
-def remove(token):
-    pending.pop(token)["tmp"].cleanup()
-
-
-def plan(root, expected, data):
-    entries = history(root)
-    require(expected == len(entries), "Stale revision")
-    kind = data["provider"]
-    feedback = ""
-    for attempt in range(1 if kind == "local" else 2):
-        tmp = tempfile.TemporaryDirectory()
-        folder = Path(tmp.name)
-        try:
-            doc, summary, changes = propose(
-                kind,
-                data["text"],
-                entries[-1]["spec"],
-                data["selected"],
-                feedback,
-                region=data.get("region"),
-            )
-            with lock:
-                result = execute_scene(folder, "apply", doc, 0, engine)
-                blob = export(folder, result)
-            break
-        except (
-            ValueError,
-            TypeError,
-            RuntimeError,
-            KeyError,
-            AttributeError,
-            IndexError,
-        ) as exc:
-            tmp.cleanup()
-            if kind == "local" or attempt:
-                raise ValueError(str(exc)) from exc
-            feedback = str(exc).replace(str(folder), "preview")[-350:]
-    token = uuid.uuid4().hex
-    require(len(history(root)) == expected, "Stale revision")
-    with lock:
-        _cache_put(
-            pending,
-            12,
-            token,
-            {
-                "root": root,
-                "tmp": tmp,
-                "base": expected,
-                "file": folder / result["file"],
-                "spec": doc,
-                "sha256": result["sha256"],
-                "blob": blob,
-                "actor": kind,
-            },
-            on_evict=lambda item: item["tmp"].cleanup(),
-        )
-    return {
-        "token": token,
-        "summary": summary,
-        "changed": changes,
-        "attempts": attempt + 1,
-        "removed": sorted(
-            entries[-1]["spec"]["objects"].keys() - doc["objects"].keys()
-        ),
-    }
 
 
 class Studio(BaseHTTPRequestHandler):
@@ -191,8 +115,6 @@ class Studio(BaseHTTPRequestHandler):
         )
         path = urlsplit(self.path).path
         if not write:
-            if path == "/providers":
-                return self.send({**providers(), "silhouette": "Реконструкция · офлайн"})
             media = re.fullmatch(r"/media/([a-f0-9]{32})\.(gif|mp4|png)", path)
             if media:
                 token = media[1]
@@ -215,25 +137,6 @@ class Studio(BaseHTTPRequestHandler):
                 self.end_headers()
                 self.wfile.write(data)
                 return
-            view = re.fullmatch(r"/view/([a-f0-9]{32})/([a-z0-9_-]+)\.png", path)
-            if view:
-                token, key = view[1], view[2]
-                with lock:
-                    item = pending.get(token) or diffs.get(token)
-                    require(item is not None, "Preview expired")
-                    blob = (
-                        item["images"][int(key)]
-                        if key.isdigit()
-                        else item["named_images"][key]
-                    )
-                return self.send(blob, "image/png")
-            if path.startswith("/draft/"):
-                token = path.split("/")[-1].removesuffix(".glb")
-                with lock:
-                    item = pending.get(token)
-                    require(item is not None, "Preview expired")
-                    blob = item["blob"]
-                return self.send(blob, "model/gltf-binary")
             if path == "/api/presets":
                 return self.send(
                     {
@@ -267,46 +170,6 @@ class Studio(BaseHTTPRequestHandler):
             f = (WEB / ("index.html" if path == "/" else path[1:])).resolve()
             if f.is_relative_to(WEB) and f.is_file():
                 return self.send(f.read_bytes(), mimetypes.guess_type(f.name)[0])
-        if path == "/create" and write:
-            require(
-                self.headers.get("X-Agent3D") == "studio"
-                and 0 < int(self.headers["Content-Length"]) < 1024,
-                "Invalid request",
-            )
-            name = json.loads(self.rfile.read(int(self.headers["Content-Length"])))[
-                "name"
-            ]
-            require(
-                re.fullmatch("[a-z][a-z0-9_-]{0,32}", name)
-                and name not in self.server.projects,
-                "Invalid or duplicate name",
-            )
-            root = self.server.workspace / name
-            root.mkdir(parents=True, exist_ok=False)
-            try:
-                with lock:
-                    execute_scene(
-                        root,
-                        "apply",
-                        {
-                            "mode": "solid",
-                            "params": {},
-                            "objects": {
-                                "block": {
-                                    "shape": ["box", 0.2, 0.2, 0.2],
-                                    "color": "#579eb1",
-                                }
-                            },
-                        },
-                        0,
-                        engine,
-                        actor="Studio",
-                    )
-            except (ValueError, RuntimeError, OSError, subprocess.TimeoutExpired):
-                shutil.rmtree(root)
-                raise
-            self.server.projects[name] = root
-            return self.send({"project": name})
         m = re.fullmatch(r"/api/([a-z0-9_-]+)/(history|edit|[1-9][0-9]*\.glb)", path)
         require(m and m[1] in self.server.projects, "Unknown project")
         root = self.server.projects[m[1]]
@@ -325,47 +188,6 @@ class Studio(BaseHTTPRequestHandler):
             action = command["action"]
             if action == "factory_live":
                 return self.send(factory_live(root, expected, command.get("data"), history_fn=history))
-            if action == "diff":
-                entries = history(root)
-                require(expected == len(entries), "Stale revision")
-                ref_map = normalize_references(command.get("data") or {})
-                require(ref_map, "Добавьте хотя бы одно эталонное изображение")
-                last = entries[-1]
-                src = root / last["file"]
-                require(
-                    src.resolve().parent == root and sha(src) == last["sha256"],
-                    "Damaged revision",
-                )
-                old = solve(last["spec"])
-                geo = last.get("geometry") or {
-                    k: {"bounds": v["bounds"]} for k, v in old.items() if "bounds" in v
-                }
-                with render_sem, tempfile.TemporaryDirectory(dir=root) as td:
-                    report, rendered_map, diff_images = compute_diff(
-                        src, ref_map, geo, Path(td)
-                    )
-                token = uuid.uuid4().hex
-                with lock:
-                    _cache_put(
-                        diffs,
-                        12,
-                        token,
-                        {
-                            "images": [
-                                rendered_map[k] for k in ("iso", "top", "front", "side")
-                            ],
-                            "named_images": {**rendered_map, **diff_images},
-                        },
-                    )
-                return self.send(
-                    {
-                        "token": token,
-                        "revision": expected,
-                        "views": ["iso", "top", "front", "side"],
-                        "diff_views": list(diff_images.keys()),
-                        **report,
-                    }
-                )
             if action == "validate_scene":
                 from agent3d.scene_validator import validate_project
 
@@ -578,48 +400,7 @@ class Studio(BaseHTTPRequestHandler):
                         "bytes": len(blob),
                     }
                 )
-            if action in ("start", "progress", "stop"):
-                return self.send(
-                    visual.handle(
-                        sys.modules[__name__], root, action, expected, command["data"]
-                    )
-                )
-            if action == "plan":
-                return self.send(plan(root, expected, command["data"]))
-            if action in ("accept", "reject"):
-                with lock:
-                    token = command["data"]
-                    item = pending.get(token)
-                    require(item and item["root"] == root, "Preview expired")
-                    result = {}
-                    if action == "accept":
-                        result = execute_scene(
-                            root, "publish", item, expected, engine, actor=item["actor"]
-                        )
-                        _history_cache.pop(root, None)
-                    remove(token)
-                return self.send(result)
-            require(
-                action
-                in (
-                    "apply",
-                    "set",
-                    "patch",
-                    "region",
-                    "material",
-                    "animate",
-                    "modifier", "shader_nodes", "blender_op",
-                    "import_mesh",
-                    "add_asset",
-                    "generate_mesh",
-                    "faces",
-                    "catalog",
-                    "restore",
-                    "verify",
-                    "preview",
-                ),
-                "Unknown action",
-            )
+            require(action in ("restore", "verify"), "Unknown action")
             with lock:
                 data = command.get("data")
                 if action == "restore":
@@ -656,7 +437,6 @@ class Studio(BaseHTTPRequestHandler):
             IndexError,
             OSError,
             RuntimeError,
-            subprocess.TimeoutExpired,
         ) as exc:
             self.send({"error": str(exc)[-900:]}, code=400)
 
@@ -718,8 +498,6 @@ def main():
     except KeyboardInterrupt:
         pass
     finally:
-        for job in list(visual.jobs.values()):
-            job.cancel.set()
         http.server_close()
         engine.close()
 
