@@ -37,6 +37,7 @@ jobs:
           tests/test_lodge.py
           -v
       - name: Verify documentation links
+        shell: bash
         run: |
           python - <<'EOF'
           import re
