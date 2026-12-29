@@ -4,9 +4,18 @@ import { GLTFLoader } from "./vendor/loaders/GLTFLoader.js";
 import { RoomEnvironment } from "./vendor/environments/RoomEnvironment.js";
 
 const stage = document.getElementById("stage");
-const renderer = new T.WebGLRenderer({ antialias: true, alpha: true });
+const renderer = new T.WebGLRenderer({
+  antialias: true,
+  alpha: true,
+  powerPreference: "high-performance",
+});
 renderer.setPixelRatio(Math.min(2, devicePixelRatio));
 stage.append(renderer.domElement);
+window.__agent3dRenderInfo = () => ({
+  calls: renderer.info.render.calls,
+  triangles: renderer.info.render.triangles,
+  geometries: renderer.info.memory.geometries,
+});
 const camera = new T.PerspectiveCamera(36, 1, 0.001, 1000);
 const controls = new OrbitControls(camera, renderer.domElement);
 const room = new RoomEnvironment();
@@ -32,6 +41,8 @@ let scenes = [],
   lastTick = 0,
   skeletonHelpers = [],
   showSkeleton = false,
+  drawRafId = null,
+  totalTriangles = 0,
   animFrameCb = () => {};
 const zToY = new T.Quaternion().setFromAxisAngle(
   new T.Vector3(1, 0, 0),
@@ -143,7 +154,10 @@ function dispose(scene) {
   scene.userData.reflection?.dispose();
   disposeObject(scene, new Set(envCache.values()));
 }
-function make(model, bounds, outdoor, sky, views, setupScene) {
+function triCount(geom) {
+  return (geom.index?.count || geom.attributes.position.count) / 3;
+}
+function make(model, bounds, outdoor, sky, views, setupScene, allowInstancing = true) {
   const scene = new T.Scene();
   scene.environment = env.texture;
   scene.environmentIntensity = 0.68;
@@ -172,18 +186,87 @@ function make(model, bounds, outdoor, sky, views, setupScene) {
   scene.add(model, helper, sun, rim);
   scene.userData.model = model;
   scene.userData.outdoor = outdoor;
+
+  model.updateMatrixWorld(true);
+  const invModel = model.matrixWorld.clone().invert();
+  const objIds = new WeakMap();
+  let nextObjKey = 1;
+  const keyOf = (obj) => {
+    let k = objIds.get(obj);
+    if (!k) {
+      k = nextObjKey++;
+      objIds.set(obj, k);
+    }
+    return k;
+  };
+  const groups = new Map();
+  const singles = [];
+
   model.traverse((o) => {
     if (!o.isMesh) return;
-    o.castShadow = o.receiveShadow = outdoor;
     let node = o;
     while (node && !node.name.startsWith("p_")) node = node.parent;
-    if (node?.userData.a3d_hidden) o.visible = false;
-    o.userData.id = (node?.name || o.name).replace(/^p_/, "");
-    o.material = o.material.clone();
-    o.userData.baseEmissive = o.material.emissive
-      ? o.material.emissive.clone()
-      : new T.Color(0);
+    if (node?.userData.a3d_hidden) {
+      o.visible = false;
+      return;
+    }
+    const id = (node?.name || o.name).replace(/^p_/, "");
+    o.userData.id = id;
+    if (
+      allowInstancing &&
+      !o.isSkinnedMesh &&
+      !o.isInstancedMesh &&
+      !o.morphTargetDictionary &&
+      o.visible &&
+      !Array.isArray(o.material)
+    ) {
+      const groupId = id.includes("__") ? id.slice(0, id.indexOf("__")) : id;
+      const key = `${keyOf(o.geometry)}:${keyOf(o.material)}:${groupId}`;
+      let list = groups.get(key);
+      if (!list) {
+        list = { id: groupId, meshes: [] };
+        groups.set(key, list);
+      }
+      list.meshes.push(o);
+    } else {
+      singles.push(o);
+    }
   });
+
+  const localMat = new T.Matrix4();
+  for (const { id, meshes } of groups.values()) {
+    if (meshes.length < 4) {
+      for (const o of meshes) singles.push(o);
+      continue;
+    }
+    const mat = meshes[0].material.clone();
+    const inst = new T.InstancedMesh(meshes[0].geometry, mat, meshes.length);
+    for (let i = 0; i < meshes.length; i++) {
+      localMat.multiplyMatrices(invModel, meshes[i].matrixWorld);
+      inst.setMatrixAt(i, localMat);
+      meshes[i].removeFromParent();
+    }
+    inst.instanceMatrix.needsUpdate = true;
+    inst.computeBoundingBox();
+    inst.computeBoundingSphere();
+    inst.userData.id = id;
+    inst.userData.baseEmissive = mat.emissive ? mat.emissive.clone() : new T.Color(0);
+    inst.castShadow = inst.receiveShadow = outdoor;
+    inst.frustumCulled = true;
+    model.add(inst);
+  }
+
+  for (const o of singles) {
+    o.castShadow = o.receiveShadow = outdoor;
+    o.material = Array.isArray(o.material)
+      ? o.material.map((m) => m.clone())
+      : o.material.clone();
+    const mat = Array.isArray(o.material) ? o.material[0] : o.material;
+    o.userData.baseEmissive = mat?.emissive
+      ? mat.emissive.clone()
+      : new T.Color(0);
+  }
+
   if (views) scene.userData.views = views;
   if (setupScene) setupScene(scene, sky, sun, rim);
   return scene;
@@ -228,7 +311,8 @@ export async function show(
   radius = bounds.getSize(new T.Vector3()).length() / 2;
   bounds.getCenter(pivot);
   renderer.shadowMap.enabled = outdoor;
-  scenes = models.map((m) => make(m, bounds, outdoor, sky, views, setupScene));
+  const hasAnimations = loaded.some((gl) => gl.animations?.length);
+  scenes = models.map((m) => make(m, bounds, outdoor, sky, views, setupScene, !hasAnimations));
   const clipMap = new Map();
   loaded.forEach((gl, idx) => {
     const sc = scenes[idx];
@@ -261,20 +345,40 @@ export async function show(
     }
   });
   clipList = [...clipMap.values()];
+  let triangles = 0;
+  models.at(-1).traverse((m) => {
+    if (m.isMesh)
+      triangles += triCount(m.geometry) * (m.isInstancedMesh ? m.count : 1);
+  });
+  totalTriangles = triangles;
+  if (totalTriangles > 1_000_000) {
+    // Eliminate Three.js full-scene second transmission pass on heavy scenes.
+    for (const sc of scenes) {
+      sc.userData.model.traverse((o) => {
+        if (!o.isMesh || !o.material) return;
+        const mats = Array.isArray(o.material) ? o.material : [o.material];
+        for (const m of mats) {
+          if (m.transmission > 0) {
+            const t = m.transmission;
+            m.transmission = 0;
+            m.transparent = true;
+            m.opacity = Math.min(m.opacity ?? 1, Math.max(0.22, 1 - t * 0.78));
+            m.depthWrite = false;
+            m.needsUpdate = true;
+          }
+        }
+      });
+    }
+  }
+  renderer.setPixelRatio(Math.min(2, devicePixelRatio));
+  document.getElementById("stats").textContent =
+    triangles.toLocaleString("ru") + " треугольников";
   if (reset) fit();
   paint();
   if (clipList.length) {
     selectClip(clipList[0].name);
     setPlaying(true);
   }
-  let triangles = 0;
-  models.at(-1).traverse((m) => {
-    if (m.isMesh)
-      triangles +=
-        (m.geometry.index?.count || m.geometry.attributes.position.count) / 3;
-  });
-  document.getElementById("stats").textContent =
-    triangles.toLocaleString("ru") + " треугольников";
 }
 export function fit(view = "iso") {
   const views = scenes[0]?.userData.views;
@@ -329,6 +433,13 @@ function draw() {
     renderer.render(s, camera);
   });
 }
+function scheduleDraw() {
+  if (drawRafId !== null) return;
+  drawRafId = requestAnimationFrame(() => {
+    drawRafId = null;
+    draw();
+  });
+}
 function paint() {
   for (const s of scenes) {
     s.getObjectByName("grid").visible = grid;
@@ -361,10 +472,21 @@ export function toggle(which) {
   else wire = !wire;
   paint();
 }
-controls.addEventListener("change", draw);
+controls.addEventListener("change", scheduleDraw);
+controls.addEventListener("start", () => {
+  if (totalTriangles > 1_000_000) {
+    renderer.setPixelRatio(Math.min(1, Math.max(0.5, devicePixelRatio * 0.6)));
+  }
+});
+controls.addEventListener("end", () => {
+  if (totalTriangles > 1_000_000) {
+    renderer.setPixelRatio(Math.min(2, devicePixelRatio));
+    scheduleDraw();
+  }
+});
 new ResizeObserver(() => {
   renderer.setSize(stage.clientWidth, stage.clientHeight, false);
-  draw();
+  scheduleDraw();
 }).observe(stage);
 let start;
 const canvas = renderer.domElement;
@@ -382,10 +504,39 @@ canvas.addEventListener("pointerup", (e) => {
     y = (e.clientY - rect.top) / rect.height;
   const ray = new T.Raycaster();
   ray.setFromCamera(new T.Vector2((x % 1) * 2 - 1, 1 - y * 2), camera);
-  const hit = ray.intersectObject(
-    scenes[Math.floor(x)]?.userData.model || scenes[0].userData.model,
-    true,
-  )[0];
+  const root = scenes[Math.floor(x)]?.userData.model || scenes[0].userData.model;
+  let hit = null;
+  if (totalTriangles > 1_000_000) {
+    const lightMeshes = [];
+    const heavyBoxes = [];
+    root.traverse((o) => {
+      if (!o.isMesh || !o.visible) return;
+      if (o.isInstancedMesh && o.count * triCount(o.geometry) > 150_000) {
+        heavyBoxes.push(o);
+      } else {
+        lightMeshes.push(o);
+      }
+    });
+    hit = ray.intersectObjects(lightMeshes, false)[0] || null;
+    if (!hit && heavyBoxes.length) {
+      const box = new T.Box3();
+      const pt = new T.Vector3();
+      let bestDist = Infinity;
+      for (const o of heavyBoxes) {
+        if (!o.boundingBox) o.computeBoundingBox();
+        box.copy(o.boundingBox).applyMatrix4(o.matrixWorld);
+        if (ray.ray.intersectBox(box, pt)) {
+          const d = ray.ray.origin.distanceToSquared(pt);
+          if (d < bestDist) {
+            bestDist = d;
+            hit = { object: o };
+          }
+        }
+      }
+    }
+  } else {
+    hit = ray.intersectObject(root, true)[0] || null;
+  }
   if (hit) {
     picked(hit.object.userData.id);
   }
