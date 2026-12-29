@@ -13,7 +13,6 @@ import agent3d.studio as studio
 from agent3d.desk import HERE, DEMOS
 from agent3d.animate import render_media
 from agent3d.assembly import Engine, execute_scene
-from agent3d.planner import propose
 from agent3d.solid import compile_doc
 
 
@@ -82,32 +81,6 @@ class Version08Tests(unittest.TestCase):
             # Verify verify action succeeds on animated scene
             v = execute_scene(root, "verify", engine=engine)
             self.assertEqual(v["revision"], 1)
-
-    def test_offline_anim_commands(self):
-        base = {
-            "mode": "solid",
-            "params": {},
-            "objects": {"cube": {"shape": ["box", 0.2, 0.2, 0.2], "color": "#4f7fa3"}},
-        }
-        d1, p1, _ = propose("local", "вращай 120", base, "cube")
-        self.assertIn("Вращение", p1)
-        self.assertEqual(d1["objects"]["cube"]["animate"]["rotate"]["spin"], [0, 0, 120.0])
-
-        d2, p2, _ = propose("local", "подпрыгивание 30 см", base, "cube")
-        self.assertIn("Прыжки", p2)
-        self.assertIn("move", d2["objects"]["cube"]["animate"])
-
-        d3, p3, _ = propose("local", "движение по кругу 0.8 м", base, "cube")
-        self.assertIn("кругу", p3)
-        self.assertIn("follow", d3["objects"]["cube"]["animate"])
-
-        d4, p4, _ = propose("local", "создай персонажа", base, "cube")
-        self.assertIn("biped", p4)
-        self.assertIn("hero", d4["rigs"])
-
-        d5, p5, _ = propose("local", "ходьба", d4, "hero")
-        self.assertIn("ходьба", p5)
-        self.assertEqual(d5["rigs"]["hero"]["pose"]["cycle"], "walk")
 
     def test_invalid_anim_rejected(self):
         bad_ease = {

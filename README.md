@@ -346,16 +346,7 @@ Concise reference guides designed for both humans and AI agents live under [docs
 .venv/bin/python tests/studio_test.py
 .venv/bin/python tests/factory_live_ui_test.py
 .venv/bin/python tests/lodge_ui_test.py
-
-# Planning provider benchmarks
-.venv/bin/python tests/benchmark_llm.py --provider local
-.venv/bin/python tests/benchmark_llm.py --provider mock
-# With live API credentials:
-# OPENAI_MODEL=gpt-4.1 OPENAI_API_KEY=... .venv/bin/python tests/benchmark_llm.py --provider openai
-# .venv/bin/python tests/benchmark_llm.py --provider all-configured
 ```
-
-Live calls to cloud LLMs, Codex CLI, and Ollama are not run in the default unconfigured environment; the HTTP loop and JSON planning flow are verified against a loopback simulator via `tests/benchmark_llm.py --provider mock`.
 
 ---
 

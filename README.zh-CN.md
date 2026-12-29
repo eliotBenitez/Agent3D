@@ -342,16 +342,7 @@ web/                      # Studio 浏览器前端（WebGL 2 / Three.js）
 .venv/bin/python tests/studio_test.py
 .venv/bin/python tests/factory_live_ui_test.py
 .venv/bin/python tests/lodge_ui_test.py
-
-# 规划器提供商基准测试
-.venv/bin/python tests/benchmark_llm.py --provider local
-.venv/bin/python tests/benchmark_llm.py --provider mock
-# 配置实时 API 密钥后：
-# OPENAI_MODEL=gpt-4.1 OPENAI_API_KEY=... .venv/bin/python tests/benchmark_llm.py --provider openai
-# .venv/bin/python tests/benchmark_llm.py --provider all-configured
 ```
-
-在未配置密钥的默认环境中，不会发起真实的云端大模型、Codex CLI 或 Ollama 请求；HTTP 循环与 JSON 规划流程已通过 `tests/benchmark_llm.py --provider mock` 在回环模拟器上验证。
 
 ---
 

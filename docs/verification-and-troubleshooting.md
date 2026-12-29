@@ -59,8 +59,4 @@ Every write through `assembly` automatically validates the exported `.glb`:
 .venv/bin/python tests/studio_test.py
 .venv/bin/python tests/lodge_ui_test.py
 .venv/bin/python tests/factory_live_ui_test.py
-
-# LLM benchmark harness
-.venv/bin/python tests/benchmark_llm.py --provider mock
-.venv/bin/python tests/benchmark_llm.py --provider local
 ```

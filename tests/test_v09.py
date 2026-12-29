@@ -12,7 +12,6 @@ from mcp.client.stdio import stdio_client
 import agent3d.studio as studio
 from agent3d.desk import HERE, DEMOS
 from agent3d.assembly import Engine, execute_scene
-from agent3d.planner import propose
 from agent3d.solid import compile_doc
 
 
@@ -102,28 +101,6 @@ class Version09Tests(unittest.TestCase):
                 engine=engine,
             )
             self.assertEqual(Path(photo["file"]).read_bytes()[:4], b"\x89PNG")
-
-    def test_offline_material_and_light_commands(self):
-        base = {
-            "mode": "solid",
-            "params": {},
-            "objects": {"cube": {"shape": ["box", 0.2, 0.2, 0.2], "color": "#557799"}},
-        }
-        d1, p1, _ = propose("local", "сделай стеклом", base, "cube")
-        self.assertIn("стекло", p1)
-        self.assertEqual(d1["objects"]["cube"]["material"]["preset"], "glass")
-
-        d2, p2, _ = propose("local", "золото", base, "cube")
-        self.assertIn("золото", p2)
-        self.assertEqual(d2["objects"]["cube"]["material"]["preset"], "gold")
-
-        d3, p3, _ = propose("local", "свет закат", base, "cube")
-        self.assertIn("закат", p3)
-        self.assertIn("physical", d3["scene"]["world"])
-
-        d4, p4, _ = propose("local", "создай витрину", base, "cube")
-        self.assertIn("витрин", p4)
-        self.assertIn("plinth", d4["objects"])
 
     def test_invalid_material_and_scene_rejected(self):
         bad_shader = {

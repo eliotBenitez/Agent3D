@@ -342,16 +342,7 @@ En [docs/](docs/README.md) encontrarás guías de referencia concisas en inglés
 .venv/bin/python tests/studio_test.py
 .venv/bin/python tests/factory_live_ui_test.py
 .venv/bin/python tests/lodge_ui_test.py
-
-# Benchmarks de proveedores de planificación
-.venv/bin/python tests/benchmark_llm.py --provider local
-.venv/bin/python tests/benchmark_llm.py --provider mock
-# Con credenciales reales de API:
-# OPENAI_MODEL=gpt-4.1 OPENAI_API_KEY=... .venv/bin/python tests/benchmark_llm.py --provider openai
-# .venv/bin/python tests/benchmark_llm.py --provider all-configured
 ```
-
-En el entorno predeterminado sin claves no se ejecutaron llamadas reales a LLM en la nube, Codex CLI ni Ollama; el ciclo HTTP y la planificación JSON se verifican con un simulador local mediante `tests/benchmark_llm.py --provider mock`.
 
 ---
 

@@ -342,16 +342,7 @@ web/                      # Фронтенд студии (WebGL 2 / Three.js)
 .venv/bin/python tests/studio_test.py
 .venv/bin/python tests/factory_live_ui_test.py
 .venv/bin/python tests/lodge_ui_test.py
-
-# Бенчмарк провайдеров планирования
-.venv/bin/python tests/benchmark_llm.py --provider local
-.venv/bin/python tests/benchmark_llm.py --provider mock
-# С живыми ключами:
-# OPENAI_MODEL=gpt-4.1 OPENAI_API_KEY=... .venv/bin/python tests/benchmark_llm.py --provider openai
-# .venv/bin/python tests/benchmark_llm.py --provider all-configured
 ```
-
-Реальные запросы к облачным моделям, Codex CLI и Ollama в базовом окружении без ключей не выполнялись; HTTP-цикл и JSON-планирование проверены на loopback-имитаторе через `tests/benchmark_llm.py --provider mock`.
 
 ---
 

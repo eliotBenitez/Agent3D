@@ -13,7 +13,6 @@ from mcp.client.stdio import stdio_client
 import agent3d.studio as studio
 from agent3d.desk import HERE, DEMOS
 from agent3d.assembly import Engine, execute_scene
-from agent3d.planner import propose
 from agent3d.solid import compile_doc
 
 SAMPLE_OBJ = """# Minimal closed cube
@@ -188,35 +187,7 @@ class Version10Tests(unittest.TestCase):
             v = execute_scene(root, "verify", engine=engine)
             self.assertEqual(v["revision"], 1)
 
-    def test_offline_hybrid_commands_and_validation(self):
-        base = {
-            "mode": "solid",
-            "params": {},
-            "objects": {
-                "floor": {"shape": ["box", 1.0, 1.0, 0.05], "at": [0, 0, -0.025]},
-                "cube": {"shape": ["box", 0.2, 0.2, 0.2], "at": [0, 0, 0.3]},
-            },
-        }
-        d1, p1, _ = propose("local", "разверни uv", base, "cube")
-        self.assertIn("UV", p1)
-        self.assertEqual(d1["blender_ops"][-1]["op"], "uv_unwrap")
-
-        d2, p2, _ = propose("local", "подраздели сетку", base, "cube")
-        self.assertIn("Подразделение", p2)
-        self.assertEqual(d2["blender_ops"][-1]["kind"], "subdivide")
-
-        d3, p3, _ = propose("local", "скульпт надуй", base, "cube")
-        self.assertIn("Скульпт", p3)
-        self.assertEqual(d3["blender_ops"][-1]["brush"], "inflate")
-
-        d4, p4, _ = propose("local", "гравитация падение", base, "cube")
-        self.assertIn("Rigid Body", p4)
-        self.assertEqual(d4["blender_ops"][-1]["op"], "rigid_body")
-
-        d5, p5, _ = propose("local", "создай физику", base, "cube")
-        self.assertIn("Rigid Body", p5)
-        self.assertIn("drape", d5["objects"])
-
+    def test_hybrid_security_validation(self):
         # Path traversal in imports must be rejected.
         bad_path = {
             "mode": "solid",
