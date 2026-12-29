@@ -513,6 +513,10 @@ class NativePhotoValidationTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 _write_scene(io.BytesIO(), p, ok_doc, None)
 
+    @unittest.skipUnless(
+        shutil.which("g++") and find_library("embree4") and find_library("OpenImageDenoise"),
+        "Optional CPU photo libraries unavailable",
+    )
     def test_supports_sun_spot_ortho_and_transparent(self):
         import numpy as np
         from agent3d.native_photo import render_native

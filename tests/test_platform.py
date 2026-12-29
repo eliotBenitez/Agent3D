@@ -40,14 +40,15 @@ class PlatformUtilsTests(unittest.TestCase):
                 cache_dir("agent3d", plat="win32"),
                 Path("/tmp/win-local") / "agent3d" / "cache",
             )
-            self.assertEqual(
-                cache_dir("agent3d", plat="darwin"),
-                Path.home() / "Library" / "Caches" / "agent3d",
-            )
-            self.assertEqual(
-                cache_dir("agent3d", plat="linux"),
-                Path.home() / ".cache" / "agent3d",
-            )
+            with patch("pathlib.Path.home", return_value=Path("/tmp/fake-home")):
+                self.assertEqual(
+                    cache_dir("agent3d", plat="darwin"),
+                    Path("/tmp/fake-home") / "Library" / "Caches" / "agent3d",
+                )
+                self.assertEqual(
+                    cache_dir("agent3d", plat="linux"),
+                    Path("/tmp/fake-home") / ".cache" / "agent3d",
+                )
 
     def test_popen_session_kwargs(self):
         self.assertEqual(popen_session_kwargs("linux"), {"start_new_session": True})
@@ -113,8 +114,8 @@ class PlatformUtilsTests(unittest.TestCase):
             self.assertEqual(cmd_env[0], "custom-cxx")
             self.assertIn("-march=native", cmd_env)
             self.assertIn("-DNDEBUG", cmd_env)
-            self.assertIn("-I/opt/embree/include", cmd_env)
-            self.assertIn("-L/opt/oidn/lib", cmd_env)
+            self.assertIn(f"-I{Path('/opt/embree') / 'include'}", cmd_env)
+            self.assertIn(f"-L{Path('/opt/oidn') / 'lib'}", cmd_env)
             self.assertIn("-L/opt/custom/lib", cmd_env)
 
 
