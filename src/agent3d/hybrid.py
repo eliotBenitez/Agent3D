@@ -3,20 +3,13 @@
 import hashlib
 import os
 import re
-import shutil
-import subprocess
-import tempfile
 from copy import deepcopy
 from pathlib import Path
 
 from agent3d.desk import require
-from agent3d.platform_utils import resolve_bob
-from agent3d.bob_common import (
-    FX_OPS,
+from agent3d.scene_common import (
     check_hex_color,
     check_safe_ident,
-    format_bob_mat,
-    merge_render_header,
     validate_render_size,
 )
 from agent3d.graph import check_id
@@ -73,7 +66,7 @@ def validate_hybrid(doc, num_fn, vec_fn):
     ops = doc.get("blender_ops")
 
     if imports is not None:
-        require(isinstance(imports, dict) and len(imports) <= 32, "Expected up to 32 imports")
+        require(isinstance(imports, dict) and len(imports) <= 128, "Expected up to 128 imports")
     else:
         imports = {}
 
@@ -82,8 +75,10 @@ def validate_hybrid(doc, num_fn, vec_fn):
         check_id(name)
         require(name not in objects, f"Duplicate id between objects and imports: {name}")
         require(isinstance(item, dict), f"Invalid import {name}")
-        allowed = {"file", "sha256", "at", "rotate", "scale", "color", "metallic", "material", "group", "avoid"}
+        allowed = {"file", "sha256", "at", "rotate", "scale", "color", "metallic", "material", "group", "avoid", "hidden"}
         require(set(item) <= allowed, f"Unknown import field in {name}")
+        if "hidden" in item:
+            require(isinstance(item["hidden"], bool), f"Invalid hidden flag in {name}")
         f = item.get("file", "")
         require(isinstance(f, str) and bool(_ASSET_PATH_RE.fullmatch(f)), f"Invalid asset path in {name}")
         sha = item.get("sha256", "")
@@ -117,7 +112,9 @@ def validate_hybrid(doc, num_fn, vec_fn):
     else:
         ops = []
 
-    modified = set()
+    from agent3d.modeling import order, advanced_objects
+    recipes = order(doc, all_ids)
+    modified = set(recipes)
     has_shape_key = set()
     animated = False
     fps = 24
@@ -581,7 +578,8 @@ def validate_hybrid(doc, num_fn, vec_fn):
             raise ValueError(f"Unknown blender_op: {kind}")
 
     return {
-        "has_hybrid": bool(imports or ops or (doc.get("geo_nodes") or {})),
+        "remeshed": list(doc.get("modifiers", {})),
+        "has_hybrid": bool(recipes or any(advanced_objects(doc)) or imports or ops or (doc.get("geo_nodes") or {})),
         "animated": animated,
         "fps": fps,
         "frames": max_frames,
@@ -622,73 +620,34 @@ def apply_blender_op(doc, data):
     return updated
 
 
-def _build_glb_bob_script(glb_path, doc, td_p, camera=None, spp=16, frames=1, fps=16):
-    from agent3d.animate import _quat_to_euler_xyz
-    from agent3d.glb_tools import export_glb_to_obj_dir, quat_mul, read_node_animations_zup
-    from agent3d.materials import emit_scene_cfg, validate_scene_cfg
-    from agent3d.solid import make_resolvers
-
-    num_fn, vec_fn = make_resolvers(doc.get("params", {}))
-    if camera is not None:
-        validate_scene_cfg({"camera": camera}, num_fn, vec_fn)
-
-    meta, all_pts, gltf, bin_bytes = export_glb_to_obj_dir(glb_path, td_p / "objs", prefix="p_")
-    if not meta:
-        meta, all_pts, gltf, bin_bytes = export_glb_to_obj_dir(glb_path, td_p / "objs", prefix=None)
-    tracks = read_node_animations_zup(gltf, bin_bytes) if frames > 1 else {}
-
-    lines = []
-    for nm, info in meta.items():
-        expr = f'load("{info["obj"]}")'
-        tr = tracks.get(info["node_name"])
-        if tr and tr.get("rotation") and len(tr["rotation"]) >= 2:
-            q0 = tr["rotation"][0][1]
-            q0_conj = (q0[0], -q0[1], -q0[2], -q0[3])
-            b_lo, b_hi = info["bounds"]
-            cx = (b_lo[0] + b_hi[0]) * 0.5
-            cy = (b_lo[1] + b_hi[1]) * 0.5
-            cz = (b_lo[2] + b_hi[2]) * 0.5
-            r_keys = ",".join(
-                f"({t:.4f},{_quat_to_euler_xyz(quat_mul(q, q0_conj))})"
-                for t, q in tr["rotation"]
-            )
-            expr += f' | move({-cx:.4f},{-cy:.4f},{-cz:.4f}) | rot(keys(t,[{r_keys}],ease="linear")) | move({cx:.4f},{cy:.4f},{cz:.4f})'
-        if tr and tr.get("translation"):
-            t0 = tr["translation"][0][1]
-            kstr = ",".join(
-                f"({t:.4f},({p[0]-t0[0]:.4f},{p[1]-t0[1]:.4f},{p[2]-t0[2]:.4f}))"
-                for t, p in tr["translation"]
-            )
-            expr += f' | move(keys(t,[{kstr}],ease="linear"))'
-        expr += " | " + format_bob_mat(f"m_{nm}", info)
-        lines.append(f"{nm} = {expr}")
-
-    sc_cfg = dict(doc.get("scene") or {})
-    if "world" not in sc_cfg:
-        sc_cfg["world"] = {"top": "#2f3844", "horizon": "#525e6e", "bottom": "#1e232a", "strength": 0.9}
-    if not sc_cfg.get("camera") and not sc_cfg.get("camera_track") and not camera and all_pts:
-        xs, ys, zs = zip(*all_pts)
-        ctr = ((min(xs) + max(xs)) * 0.5, (min(ys) + max(ys)) * 0.5, (min(zs) + max(zs)) * 0.5)
-        span = max(max(xs) - min(xs), max(ys) - min(ys), max(zs) - min(zs), 0.2)
-        camera = {
-            "at": [ctr[0] + span * 1.35, ctr[1] - span * 1.85, ctr[2] + span * 1.05],
-            "look": list(ctr),
-            "fov": 36,
-        }
-    sc_lines = emit_scene_cfg(sc_cfg, num_fn, vec_fn, camera_override=camera, render_override={"spp": spp, "photo": False})
-    header, extra = merge_render_header(sc_lines, frames=frames, fps=fps, spp=spp)
-    return "\n".join([*header, *lines, *extra]) + "\n"
+def photo_backend(doc, backend):
+    if backend is None:
+        return doc
+    require(backend in ("cpu", "gpu"), "Expected cpu or gpu backend")
+    scene = dict(doc.get("scene") or {})
+    scene["render"] = dict(scene.get("render") or {}, engine="agent3d_gpu" if backend == "gpu" else "agent3d")
+    return dict(doc, scene=scene)
 
 
 def native_photo_enabled(doc):
     return (doc.get("scene") or {}).get("render", {}).get("engine") in ("agent3d", "agent3d_gpu")
 
 
-def render_blend_photo(glb_path, doc, out_path, size="800x600", spp=32, camera=None, frame=None, timeout=None):
-    """Render a still with the selected hybrid photo engine."""
-    from agent3d.desk import WORK
-    from agent3d.animate import render_bob_photo
-
+def render_blend_photo(
+    glb_path,
+    doc,
+    out_path,
+    size="800x600",
+    spp=32,
+    camera=None,
+    frame=None,
+    timeout=None,
+    *,
+    transparent=False,
+    render_v2=None,
+    render_control=None,
+):
+    """Render a still natively with agent3d (CPU Embree4 or Vulkan GPU, zero Bob)."""
     w, h = validate_render_size(size, max_dim=1920)
     require(type(spp) == int and 4 <= spp <= 256, "spp must be 4..256")
     out = Path(out_path)
@@ -697,34 +656,25 @@ def render_blend_photo(glb_path, doc, out_path, size="800x600", spp=32, camera=N
     if engine == "agent3d_gpu":
         from agent3d.gpu_photo import render_gpu
 
-        return render_gpu(glb_path, doc, out, w, h, spp, camera, 300 if timeout is None else timeout)
-    if engine == "agent3d":
-        from agent3d.native_photo import render_native
-
-        # A full-resolution CPU still can exceed four minutes on a busy machine.
-        return render_native(glb_path, doc, out, w, h, spp, camera, 600 if timeout is None else timeout)
-    if timeout is None:
-        timeout = 240
-    ops = doc.get("blender_ops") or []
-    if any(op.get("op") in FX_OPS for op in ops) and camera is None:
-        return render_bob_photo(doc, out_path, size=size, spp=spp, frame=frame, timeout=timeout)
-    bob = resolve_bob(WORK)
-    with tempfile.TemporaryDirectory() as td:
-        script = _build_glb_bob_script(glb_path, doc, Path(td), camera=camera, spp=spp, frames=1, fps=16)
-        proc = subprocess.run(
-            [bob, "eval", "--strict", "--size", f"{w}x{h}", "--spp", str(spp), "--render", str(out)],
-            input=script,
-            text=True,
-            capture_output=True,
-            timeout=timeout,
-            cwd=td,
-            check=False,
+        return render_gpu(
+            glb_path, doc, out, w, h, spp, camera, 300 if timeout is None else timeout, transparent=transparent,
+            render_v2=render_v2, render_control=render_control,
         )
-        if proc.returncode:
-            raise RuntimeError((proc.stderr + proc.stdout)[-800:])
-    raw = out.read_bytes()
-    require(len(raw) > 100 and raw[:4] == b"\x89PNG", "Invalid rendered PNG")
-    return {"file": str(out), "size": size, "spp": spp, "bytes": len(raw)}
+    from agent3d.native_photo import render_native
+
+    return render_native(
+        glb_path,
+        doc,
+        out,
+        w,
+        h,
+        spp,
+        camera,
+        600 if timeout is None else timeout,
+        transparent=transparent,
+        render_v2=render_v2,
+        render_control=render_control,
+    )
 
 
 def render_blend_video(
@@ -738,68 +688,17 @@ def render_blend_video(
     spp=6,
     timeout=600,
 ):
-    """Render an animated scene strictly via Bob + ffmpeg (zero Blender)."""
-    from agent3d.desk import WORK
-    from agent3d.animate import render_bob_cinema
+    """Render an animated scene natively via agent3d + Pillow/ffmpeg (zero Bob, zero Blender)."""
+    from agent3d.animate_native import render_glb_video
 
-    require(fmt in ("gif", "mp4"), "Format must be gif or mp4")
-    w, h = validate_render_size(size, max_dim=1920)
-    require(type(frames) == int and 2 <= frames <= 360, "Frames must be 2..360")
-    require(type(fps) == int and 1 <= fps <= 60, "fps must be 1..60")
-    require(type(spp) == int and 1 <= spp <= 128, "spp must be 1..128")
-    ops = doc.get("blender_ops") or []
-    if any(op.get("op") in FX_OPS for op in ops):
-        return render_bob_cinema(doc, out_path, fmt=fmt, frames=frames, fps=fps, size=size, spp=max(2, spp), timeout=timeout)
-
-    if fmt == "mp4":
-        require(shutil.which("ffmpeg") is not None, "ffmpeg не найден для экспорта MP4")
-    out = Path(out_path)
-    out.parent.mkdir(parents=True, exist_ok=True)
-    bob = resolve_bob(WORK)
-    with tempfile.TemporaryDirectory() as td:
-        target = out if fmt == "gif" else Path(td) / "anim.y4m"
-        script = _build_glb_bob_script(glb_path, doc, Path(td), camera=None, spp=spp, frames=frames, fps=fps)
-        proc = subprocess.run(
-            [bob, "eval", "--strict", "--frames", str(frames), "--fps", str(fps), "--size", f"{w}x{h}", "--spp", str(spp), "--render", str(target)],
-            input=script,
-            text=True,
-            capture_output=True,
-            timeout=timeout,
-            cwd=td,
-            check=False,
-        )
-        if proc.returncode:
-            raise RuntimeError((proc.stderr + proc.stdout)[-800:])
-        if fmt == "mp4":
-            ff = subprocess.run(
-                [
-                    "ffmpeg",
-                    "-y",
-                    "-i",
-                    str(target),
-                    "-c:v",
-                    "libx264",
-                    "-preset",
-                    "medium",
-                    "-crf",
-                    "18",
-                    "-pix_fmt",
-                    "yuv420p",
-                    "-movflags",
-                    "+faststart",
-                    str(out),
-                ],
-                text=True,
-                capture_output=True,
-                timeout=120,
-                check=False,
-            )
-            if ff.returncode:
-                raise RuntimeError((ff.stderr + ff.stdout)[-800:])
-    raw = out.read_bytes()
-    require(len(raw) > 16, "Empty rendered media")
-    if fmt == "gif":
-        require(raw[:4] == b"GIF8", "Invalid GIF header")
-    else:
-        require(b"ftyp" in raw[:32], "Invalid MP4 header")
-    return {"file": str(out), "format": fmt, "bytes": len(raw)}
+    return render_glb_video(
+        glb_path,
+        doc,
+        out_path,
+        fmt=fmt,
+        frames=frames,
+        size=size,
+        fps=fps,
+        spp=spp,
+        timeout=timeout,
+    )

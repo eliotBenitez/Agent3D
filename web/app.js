@@ -9,6 +9,7 @@ import {
   setRegionMode,
   showRegion,
   getCameraPose,
+  setCameraPose,
 } from "./view.js";
 import { refreshMorphSection, renderInspector, sideTitles } from "./inspector.js";
 import { resolveSceneProfile } from "./lodge.js";
@@ -17,6 +18,7 @@ import { initTimeline } from "./timeline.js";
 import { initVision } from "./vision.js";
 
 const $ = (id) => document.getElementById(id);
+window.__agent3dGetCameraPose = getCameraPose;
 const titles = {
   joint: "Шарнирная лампа",
   flange: "Фланец",
@@ -28,7 +30,7 @@ const titles = {
   factory: "Фабрика роботов",
   valley: "Горная долина",
   lodge: "Дом у озера",
-  physics: "Физика · Pure-Bob",
+  physics: "Физика",
 };
 const names = {
   foot: "Основание",
@@ -83,6 +85,8 @@ const actions = {
   region: "Участок",
   material: "Материал / Свет",
   animate: "Анимация",
+  modifier: "Модификатор",
+  shader_nodes: "Граф материала",
   blender_op: "Сетка/Физика",
   import_mesh: "Импорт 3D",
   rollback: "Откат",
@@ -116,7 +120,10 @@ let project,
   draft,
   stale = false,
   activeProfile = { outdoor: false },
-  historyEtag = null;
+  historyEtag = null,
+  redoStack = [],
+  activeAbort = null,
+  activeOpId = null;
 
 const current = () => entries[rev - 1];
 const url = (path) => "/api/" + project + "/" + path;
@@ -199,6 +206,8 @@ function buttons() {
     $(id).inert = frozen;
   $("reset").hidden = !dirty;
   $("reset").disabled = frozen;
+  if ($("townRedo")) $("townRedo").disabled = frozen || redoStack.length === 0;
+  if ($("townCancel")) $("townCancel").disabled = !busy;
   $("accept").disabled = busy || stale;
   $("reject").disabled = busy;
   $("ask").hidden = !!proposal;
@@ -347,11 +356,11 @@ function stopTransform() {
   }
 }
 
-async function triggerPhotoRender(spp = 24, useViewportCam = true) {
+async function triggerPhotoRender(spp = 24, useViewportCam = true, backend = "") {
   if (busy || draft?.mode !== "solid") return;
   busy = true;
   buttons();
-  const native = current().spec.scene?.render?.engine === "agent3d";
+  const native = backend || ["agent3d", "agent3d_gpu"].includes(current().spec.scene?.render?.engine);
   const size = native ? "1920x1200" : "800x600";
   note(`${native ? "Agent3D" : "Фоторендер"} · ${size} · ${spp} spp…`);
   try {
@@ -361,6 +370,7 @@ async function triggerPhotoRender(spp = 24, useViewportCam = true) {
       data: {
         size,
         spp,
+        backend: backend || undefined,
         camera: useViewportCam ? getCameraPose() : undefined,
       },
     });
@@ -399,11 +409,18 @@ async function render(reset) {
     );
     if (ticket === version) {
       const bar = clear("lodgeViews");
+      const spec = current()?.spec;
       if (activeProfile.views) {
         for (const key of Object.keys(activeProfile.views)) {
           const btn = node("button", bar, activeProfile.viewLabels?.[key] || key);
           btn.id = key;
           btn.onclick = () => fit(key);
+        }
+        if (project === "material_lab") {
+          const link = node("a", bar, "CPU и Vulkan");
+          link.href = "/renders/material_lab/index.html";
+          link.target = "_blank";
+          link.rel = "noopener";
         }
         if (project === "lodge") {
           const link = node("a", bar, "Сравнить рендеры");
@@ -411,6 +428,239 @@ async function render(reset) {
           link.target = "_blank";
           link.rel = "noopener";
           link.title = "Открыть сохранённые кадры Agent3D и Cycles";
+        }
+        bar.hidden = false;
+      }
+      // G01 & C02: Named cameras, weather, quality, validation, undo/redo & WebGL light budget bar
+      if (spec?.scene?.cameras || spec?.scene?.weather) {
+        const cams = spec.scene.cameras || {};
+        const camSel = node("select", bar);
+        camSel.id = "townCamera";
+        camSel.setAttribute("aria-label", "Камера сцены");
+        for (const cname of Object.keys(cams)) {
+          const opt = node("option", camSel, cname);
+          opt.value = cname;
+        }
+        camSel.onchange = () => {
+          const c = cams[camSel.value];
+          if (c?.at && c?.look) {
+            setCameraPose(c);
+            note(`Камера: ${camSel.value} (${c.at.join(", ")})`);
+          }
+        };
+        if (spec.scene.weather) {
+          let weatherSeq = 0;
+          const wSel = node("select", bar);
+          wSel.id = "townWeather";
+          wSel.setAttribute("aria-label", "Погода");
+          for (const [val, lbl] of [["rainy_dusk", "Дождливые сумерки"], ["dry_day", "Сухой день"], ["night", "Ночь"]]) {
+            const opt = node("option", wSel, lbl);
+            opt.value = val;
+          }
+          wSel.value = spec.scene.weather.preset || "rainy_dusk";
+          const applyWeather = async (patch) => {
+            const mySeq = ++weatherSeq;
+            busy = true;
+            redoStack = [];
+            buttons();
+            note(`Применяю погоду: ${patch.preset}…`);
+            try {
+              const res = await request("edit", { action: "set_weather", expected: entries.length, data: patch });
+              if (mySeq !== weatherSeq) return; // Drop stale out-of-order response
+              await refresh(true);
+              if (mySeq !== weatherSeq) return;
+              note(`Погода применена: ${res?.weather?.preset || patch.preset}`);
+            } catch (err) {
+              if (mySeq !== weatherSeq) return;
+              note(err.message, true);
+              log("Погода", err.message, true);
+            } finally {
+              if (mySeq === weatherSeq) {
+                busy = false;
+                buttons();
+              }
+            }
+          };
+          wSel.onchange = () => {
+            if (busy) return;
+            applyWeather({ preset: wSel.value });
+          };
+          const windLbl = node("label", bar, "Ветер");
+          windLbl.style.cssText = "display:inline-flex;align-items:center;gap:4px;font-size:11px";
+          const windRng = document.createElement("input");
+          windRng.id = "townWind";
+          windRng.type = "range";
+          windRng.min = "0";
+          windRng.max = "2";
+          windRng.step = "0.05";
+          windRng.value = String(spec.scene.weather.wind_strength ?? 0.55);
+          windRng.setAttribute("aria-label", "Сила ветра");
+          windRng.style.width = "64px";
+          windRng.onchange = () => {
+            if (busy) return;
+            applyWeather({ preset: wSel.value, wind_strength: Number(windRng.value) });
+          };
+          windLbl.append(windRng);
+        }
+        const qSel = node("select", bar);
+        qSel.id = "townQuality";
+        qSel.setAttribute("aria-label", "Качество");
+        for (const [val, lbl] of [["4", "Превью (4 spp)"], ["8", "Финал (8 spp)"], ["16", "Высокое (16 spp)"]]) {
+          const opt = node("option", qSel, lbl);
+          opt.value = val;
+        }
+        qSel.value = String(spec.scene?.render?.spp || 8);
+        qSel.onchange = () => {
+          if (!draft?.scene?.render) return;
+          draft.scene.render.spp = Number(qSel.value);
+          dirty = true;
+          buttons();
+          note(`Профиль качества: ${qSel.value} spp (нажмите «Применить»)`);
+        };
+        const vBtn = node("button", bar, "✓ Диагностика");
+        vBtn.id = "townValidate";
+        vBtn.onclick = async () => {
+          try {
+            const rep = await request("edit", { action: "validate_scene", expected: entries.length, data: {} });
+            const msg = `Валидация: ${rep.ok ? "OK" : "ISSUES"} · ошибок=${rep.severities?.error ?? 0} · предупреждений=${rep.severities?.warning ?? 0} · светов=${rep.active_analytic_lights ?? 0}`;
+            note(msg, !rep.ok);
+            log("Диагностика", msg, !rep.ok);
+          } catch (err) {
+            note(err.message, true);
+          }
+        };
+        const uBtn = node("button", bar, "↶ Отмена");
+        uBtn.id = "townUndo";
+        uBtn.disabled = rev <= 1;
+        uBtn.onclick = async () => {
+          if (rev <= 1 || busy) return;
+          busy = true;
+          buttons();
+          try {
+            const curRev = rev;
+            const targetRev = rev - 1;
+            await request("edit", { action: "restore", expected: entries.length, data: targetRev });
+            redoStack.push(curRev);
+            await refresh(true);
+            note(`Откат к версии ${targetRev}`);
+          } catch (err) {
+            note(err.message, true);
+          } finally {
+            busy = false;
+            buttons();
+          }
+        };
+        const rBtn = node("button", bar, "↷ Повтор");
+        rBtn.id = "townRedo";
+        rBtn.disabled = redoStack.length === 0 || busy;
+        rBtn.onclick = async () => {
+          if (!redoStack.length || busy) return;
+          busy = true;
+          buttons();
+          try {
+            const targetRev = redoStack.pop();
+            await request("edit", { action: "restore", expected: entries.length, data: targetRev });
+            await refresh(true);
+            note(`Повтор версии ${targetRev}`);
+          } catch (err) {
+            note(err.message, true);
+          } finally {
+            busy = false;
+            buttons();
+          }
+        };
+        const diagSel = node("select", bar);
+        diagSel.id = "townDiagLayer";
+        diagSel.setAttribute("aria-label", "Диагностический слой");
+        for (const [val, lbl] of [
+          ["albedo", "Albedo"],
+          ["normal", "Normal"],
+          ["depth", "Depth"],
+          ["primitive", "Object ID"],
+          ["variance", "Variance"],
+          ["lod", "LOD"],
+          ["motion", "Motion"],
+          ["spp", "SPP"],
+          ["history_confidence", "History Confidence"],
+          ["beauty", "Beauty"],
+        ]) {
+          const opt = node("option", diagSel, lbl);
+          opt.value = val;
+        }
+        const diagBtn = node("button", bar, "Слой");
+        diagBtn.id = "townDiagRender";
+        diagBtn.onclick = async () => {
+          if (busy) return;
+          busy = true;
+          activeAbort = new AbortController();
+          activeOpId = "diag_" + Date.now();
+          buttons();
+          note(`Рендер слоя ${diagSel.value}…`);
+          try {
+            const rep = await request(
+              "edit",
+              {
+                action: "render_diagnostics",
+                expected: entries.length,
+                data: { layer: diagSel.value, size: "480x270", spp: 4, op_id: activeOpId },
+              },
+              { signal: activeAbort.signal },
+            );
+            if (rep.cancelled) {
+              note("Операция отменена");
+              return;
+            }
+            let prev = $("diagPreview");
+            if (!prev) {
+              prev = document.createElement("div");
+              prev.id = "diagPreview";
+              prev.style.cssText = "position:fixed;right:16px;bottom:16px;z-index:99;background:#111;border:1px solid #444;border-radius:6px;padding:6px;box-shadow:0 8px 24px rgba(0,0,0,0.5)";
+              const hdr = node("div", prev, "");
+              hdr.style.cssText = "display:flex;justify-content:space-between;align-items:center;font-size:11px;margin-bottom:4px;gap:8px";
+              const title = node("span", hdr, "");
+              title.id = "diagPreviewTitle";
+              const closeBtn = node("button", hdr, "✕");
+              closeBtn.onclick = () => prev.remove();
+              const img = document.createElement("img");
+              img.id = "diagPreviewImg";
+              img.style.cssText = "display:block;max-width:320px;max-height:180px;border-radius:3px";
+              prev.append(img);
+              document.body.append(prev);
+            }
+            $("diagPreviewTitle").textContent = `Слой: ${rep.layer}`;
+            $("diagPreviewImg").src = rep.url;
+            note(`Слой ${rep.layer} готов`);
+          } catch (err) {
+            if (err.name === "AbortError") note("Операция отменена");
+            else note(err.message, true);
+          } finally {
+            activeAbort = null;
+            activeOpId = null;
+            busy = false;
+            buttons();
+          }
+        };
+        const cBtn = node("button", bar, "✕ Стоп");
+        cBtn.id = "townCancel";
+        cBtn.disabled = !busy;
+        cBtn.onclick = async () => {
+          const oid = activeOpId;
+          if (activeAbort) activeAbort.abort();
+          try {
+            await request("edit", { action: "cancel_op", expected: entries.length, data: { op_id: oid } });
+          } catch (_) {}
+          activeAbort = null;
+          activeOpId = null;
+          busy = false;
+          buttons();
+          note("Операция отменена");
+        };
+        const nLights = (spec.scene?.lights || []).filter((l) => (l.power ?? 0) > 0).length;
+        if (nLights > 0) {
+          const badge = node("span", bar, nLights > 8 ? `WebGL: превью (8/${nLights} светов; Vulkan: ${nLights})` : `Светов: ${nLights}`);
+          badge.id = "webglLightBudget";
+          badge.style.fontSize = "11px";
+          badge.style.opacity = "0.85";
         }
         bar.hidden = false;
       }
@@ -434,7 +684,8 @@ async function display(n, reset = true) {
   draft = structuredClone(current().spec);
   const allKeys = Object.keys(allNodes());
   if (!allKeys.includes(chosen))
-    chosen = draft.objects.shade ? "shade" : allKeys[0];
+    chosen = allKeys.find(k => draft.shader_nodes?.[k] && draft.modifiers?.[k]) ??
+      (draft.objects.shade ? "shade" : allKeys[0]);
   renderHistory();
   renderTree();
   renderInspector(ctx);
@@ -788,7 +1039,7 @@ $("remove").onclick = () => {
 };
 $("photoBtn").onclick = () => {
   const render = current().spec.scene?.render;
-  triggerPhotoRender(render?.engine === "agent3d" ? render.spp ?? 32 : 24);
+  triggerPhotoRender(["agent3d", "agent3d_gpu"].includes(render?.engine) ? render.spp ?? 32 : 24, true, $("photoBackend")?.value);
 };
 $("importBtn").onclick = () => $("importFile").click();
 $("importFile").onchange = async () => {

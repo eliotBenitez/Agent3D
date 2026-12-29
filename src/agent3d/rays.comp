@@ -1,0 +1,2601 @@
+#version 460
+#ifdef HARDWARE_RT
+#extension GL_EXT_ray_query : require
+layout(binding=8) uniform accelerationStructureEXT sceneAS;
+#endif
+// Native path transport. Scalar offsets match RayDevice::render in wavefront.hpp.
+layout(local_size_x=64) in;
+struct Node { vec3 lo; uint left; vec3 hi; uint right; };
+struct Triangle { vec3 p; uint object; vec3 e; uint face; vec4 f; };
+struct Hit { float t; float u; float v; uint tri; uint obj; };
+layout(std430,binding=0) readonly buffer Nodes { Node nodes[]; };
+layout(std430,binding=1) readonly buffer Triangles { Triangle triangles[]; };
+layout(std430,binding=2) readonly buffer Assets { uint assets[]; };
+layout(std430,binding=3) readonly buffer Frame { uint data[]; };
+layout(std430,binding=4) writeonly buffer Output { uint done[65536]; float pixels[]; };
+// Matches post.comp. Keep HDR in float32 and pack only the guide channels.
+struct FilmPixel { vec4 rgba; uvec4 guide; };
+layout(std430,binding=5) buffer Film { FilmPixel film[]; };
+struct Reprojection { uvec4 lobes; uvec4 geom; };
+layout(std430,binding=6) buffer Motion { Reprojection repro[]; };
+// ReSTIR DI & adaptive sampling buffers.
+struct DirectOut { vec4 diffIrrad; vec4 specAndSpp; };
+layout(std430,binding=7) buffer DirectBuf { DirectOut restirDirect[]; };
+struct Reservoir { uvec4 sampleData; uvec4 surface; uvec4 inst; };
+layout(std430,binding=9) readonly buffer ResIn { Reservoir resIn[]; };
+layout(std430,binding=10) writeonly buffer ResOut { Reservoir resOut[]; };
+layout(std430,binding=11) readonly buffer PrevHistory { Reprojection prevHist[]; };
+// Wavefront path tracing & ReSTIR GI buffers.
+struct PathState {
+    vec4 origPdf;     // xyz = origin, w = prevPdf
+    vec4 dirRng;      // xyz = direction, w = uintBitsToFloat(rngState)
+    vec4 weightFlags; // xyz = throughput weight, w = uintBitsToFloat(flags)
+    vec4 radMed;      // xyz = sample L accumulator, w = uintBitsToFloat(mediumMat)
+    vec4 specGiPdf;   // xyz = sample specular accumulator, w = giBouncePdf
+    vec4 giPoint;     // xyz = secondary hit x_s, w = uintBitsToFloat(packSnorm4x8(n_s))
+    vec4 giAccum;     // xyz = incoming L_o accumulator for GI, w = giWSum
+    vec4 accAlbedo;   // xyz = sumAlbedo, w = sumDiffL2
+    vec4 accNormal;   // xyz = sumNormal, w = uintBitsToFloat(geomCnt | (skyCnt<<16))
+    vec4 accSpec;     // xyz = sumSpec, w = sumSpecL2
+};
+struct HitRec { float t; float u; float v; uint tri; uint obj; uint pad0; uint pad1; uint pad2; };
+struct WfControl { uvec4 dispatch; uvec4 counts; };
+struct GIReservoir {
+    vec4 x_s_n_s; // xyz = x_s, w = uintBitsToFloat(packSnorm4x8(n_s))
+    vec4 L_o_W;   // xyz = L_o, w = W
+    vec4 x_v_n_v; // xyz = x_v, w = uintBitsToFloat(packSnorm4x8(n_v))
+    uvec4 meta;   // x = floatBitsToUint(M), y = valid(0/1), z = floatBitsToUint(giFrac), w = unused
+};
+layout(std430,binding=12) buffer WfPaths { PathState wfPaths[]; };
+layout(std430,binding=13) buffer WfHits { HitRec wfHits[]; };
+layout(std430,binding=14) buffer WfQueues { uint wfQueues[]; };
+layout(std430,binding=15) buffer WfCtrl { WfControl wfCtrl; };
+layout(std430,binding=16) readonly buffer GiResIn { GIReservoir giIn[]; };
+layout(std430,binding=17) writeonly buffer GiResOut { GIReservoir giOut[]; };
+layout(std430,binding=18) buffer GiResInit { GIReservoir giInit[]; };
+layout(push_constant) uniform Dispatch { uint first, count, param0, param1; } batch;
+// Match RayDevice::Feature. Specialization removes unused shader branches
+// without changing the estimator, bounce limits or random number sequence.
+layout(constant_id=0) const uint features=0u;
+const bool svgf=(features&2048u)!=0;
+const bool restirTemporal=(features&4096u)!=0;
+const bool restirSpatial=(features&8192u)!=0;
+const bool restirEnabled=(features&16384u)!=0;
+const bool adaptiveEnabled=(features&32768u)!=0;
+const bool wfGen=(features&65536u)!=0;
+const bool wfPrepare=(features&131072u)!=0;
+const bool wfTrace=(features&262144u)!=0;
+const bool wfShade=(features&524288u)!=0;
+const bool wfFinalize=(features&1048576u)!=0;
+const bool restirGiTemporal=(features&2097152u)!=0;
+const bool restirGiSpatial=(features&4194304u)!=0;
+const bool restirGiEnabled=(features&8388608u)!=0;
+const bool photonPass=(features&1u)!=0, diagnostics=(features&2u)!=0;
+const bool masked=(features&4u)!=0, glass=(features&8u)!=0, mist=(features&16u)!=0;
+const bool subsurface=(features&32u)!=0, coatings=(features&64u)!=0;
+const bool normalMap=(features&128u)!=0, panorama=(features&256u)!=0;
+const bool caustics=(features&512u)!=0, emitters=(features&1024u)!=0;
+
+const float PI=3.141592653589793, EPS=.00015;
+const uint MISS=0xffffffffu, VOLUME=0xfffffffeu;
+const int MAX_DEPTH=16;
+float F(uint i) { return uintBitsToFloat(data[i]); }
+vec2 V2(uint i) { return vec2(F(i),F(i+1)); }
+vec3 V(uint i) { return vec3(F(i),F(i+1),F(i+2)); }
+float A(uint i) { return uintBitsToFloat(assets[i]); }
+void store3(uint i,vec3 v) { pixels[i]=v.x; pixels[i+1]=v.y; pixels[i+2]=v.z; }
+vec3 unit(vec3 v,vec3 fallback) {
+    float q=dot(v,v);
+    return q>1e-14 ? v*inversesqrt(q) : fallback;
+}
+vec3 unit(vec3 v) { return unit(v,vec3(0,0,1)); }
+vec3 tangent(vec3 n) { return unit(cross(abs(n.z)<.9?vec3(0,0,1):vec3(0,1,0),n)); }
+float peak(vec3 v) { return max(v.x,max(v.y,v.z)); }
+float luminance(vec3 v) { return dot(v,vec3(.2126,.7152,.0722)); }
+float mis(float a,float b) { return a*a/max(1e-30,a*a+b*b); }
+uint state;
+float random1() {
+    state=state*747796405u+2891336453u;
+    uint v=((state>>((state>>28)+4))^state)*277803737u;
+    return float(((v>>22)^v)>>8)/16777216.;
+}
+vec2 disk() {
+    float a=random1()*2*PI;
+    return sqrt(random1())*vec2(cos(a),sin(a));
+}
+vec3 cosineDir(vec3 n) {
+    vec2 d=disk();
+    vec3 t=tangent(n);
+    return d.x*t+d.y*cross(n,t)+sqrt(max(0.,1-dot(d,d)))*n;
+}
+vec4 texel(uint index,bool srgb) {
+    uint p=assets[index];
+    vec4 c=unpackUnorm4x8(p);
+    if (srgb) {
+        uint lut=data[10];
+        c.rgb=vec3(A(lut+(p&255u)),A(lut+((p>>8)&255u)),A(lut+((p>>16)&255u)));
+    }
+    return c;
+}
+vec4 sampleMipLevel(uint i,uint w0,uint h0,uint level,vec2 uv,bool srgb) {
+    uvec2 size=uvec2(max(1u,w0>>level),max(1u,h0>>level));
+    uint baseOff=assets[i+3u+level];
+    vec2 p=fract(uv)*vec2(size)-.5;
+    ivec2 base=ivec2(floor(p))+ivec2(size);
+    uvec2 a=uvec2(base)%size,b=(a+1u)%size;
+    uint y=baseOff+a.y*size.x,z=baseOff+b.y*size.x;
+    return mix(mix(texel(y+a.x,srgb),texel(y+b.x,srgb),fract(p.x)),
+               mix(texel(z+a.x,srgb),texel(z+b.x,srgb),fract(p.x)),fract(p.y));
+}
+vec4 texLod(uint slot,vec2 uv,bool srgb,float lod) {
+    uint i=data[slot];
+    if (i==0u) return vec4(1);
+    uint w0=assets[i],h0=assets[i+1u],numLevels=max(1u,assets[i+2u]);
+    float clod=clamp(lod,0.,float(numLevels-1u));
+    uint l0=uint(floor(clod));
+    uint l1=min(l0+1u,numLevels-1u);
+    vec4 c0=sampleMipLevel(i,w0,h0,l0,uv,srgb);
+    if (l0==l1) return c0;
+    vec4 c1=sampleMipLevel(i,w0,h0,l1,uv,srgb);
+    return mix(c0,c1,fract(clod));
+}
+vec4 tex(uint slot,vec2 uv,bool srgb) {
+    return texLod(slot,uv,srgb,0.);
+}
+uint material(uint id) { return data[data[21]+id]; }
+#ifdef HARDWARE_RT
+vec3 instPoint(uint obj,vec3 p) {
+    uint o=data[93]+28u*obj;
+    vec4 q=vec4(p,1.);
+    return vec3(dot(vec4(F(o),F(o+1),F(o+2),F(o+3)),q),
+                dot(vec4(F(o+4),F(o+5),F(o+6),F(o+7)),q),
+                dot(vec4(F(o+8),F(o+9),F(o+10),F(o+11)),q));
+}
+vec3 instVec(uint obj,vec3 v) {
+    uint o=data[93]+28u*obj;
+    return vec3(dot(vec3(F(o),F(o+1),F(o+2)),v),
+                dot(vec3(F(o+4),F(o+5),F(o+6)),v),
+                dot(vec3(F(o+8),F(o+9),F(o+10)),v));
+}
+vec3 instNormal(uint obj,vec3 n) {
+    uint o=data[93]+28u*obj;
+    return V(o+12)*n.x+V(o+16)*n.y+V(o+20)*n.z;
+}
+float instDetSign(uint obj) { return F(data[93]+28u*obj+15u); }
+uint instTriBase(uint obj) { return data[data[93]+28u*obj+24u]; }
+#endif
+uvec3 indices(uint m,uint face) {
+    uint i=data[m+27]+3*face;
+    return uvec3(data[i],data[i+1],data[i+2]);
+}
+vec2 uvAt(uint m,uvec3 f,vec3 w) {
+    uint i=data[m+28];
+    return i==0 ? vec2(0) : V2(i+2*f.x)*w.x+V2(i+2*f.y)*w.y+V2(i+2*f.z)*w.z;
+}
+Hit intersectRay(vec3 o,vec3 d,float near,float far,bool shadow) {
+    Hit hit=Hit(far,0,0,MISS,MISS);
+    if (far <= near) return hit;
+#ifdef HARDWARE_RT
+    rayQueryEXT query;
+    uint flags=shadow?gl_RayFlagsTerminateOnFirstHitEXT:gl_RayFlagsNoneEXT;
+    if(!masked) flags|=gl_RayFlagsOpaqueEXT;
+    rayQueryInitializeEXT(query,sceneAS,flags,0xff,o,near,d,far);
+    while(rayQueryProceedEXT(query)) {
+        // Only triangles are present. Transparent texels leave traversal active.
+        uint instId=rayQueryGetIntersectionInstanceCustomIndexEXT(query,false);
+        uint localFace=rayQueryGetIntersectionPrimitiveIndexEXT(query,false);
+        uint k=instTriBase(instId)+localFace;
+        uint m=material(instId);
+        if(F(m+4)>=0) {
+            vec2 b=rayQueryGetIntersectionBarycentricsEXT(query,false);
+            vec2 uv=uvAt(m,indices(m,localFace),vec3(1-b.x-b.y,b));
+            if(tex(m+30,uv,false).a*F(m+3)<F(m+4)) continue;
+        }
+        rayQueryConfirmIntersectionEXT(query);
+    }
+    if(rayQueryGetIntersectionTypeEXT(query,true)!=gl_RayQueryCommittedIntersectionNoneEXT) {
+        vec2 b=rayQueryGetIntersectionBarycentricsEXT(query,true);
+        uint instId=rayQueryGetIntersectionInstanceCustomIndexEXT(query,true);
+        uint localFace=rayQueryGetIntersectionPrimitiveIndexEXT(query,true);
+        uint k=instTriBase(instId)+localFace;
+        hit=Hit(rayQueryGetIntersectionTEXT(query,true),b.x,b.y,k,instId);
+    }
+#else
+    vec3 inv=1.0/mix(d,vec3(1e-30),lessThan(abs(d),vec3(1e-30)));
+    uint cursor=0;
+    while(cursor<data[29]) {
+        Node node=nodes[cursor++];
+        bool leaf=(node.right & 0x80000000u)!=0;
+        vec3 a=(node.lo-o)*inv,b=(node.hi-o)*inv,lo=min(a,b),hi=max(a,b);
+        if(max(max(lo.x,lo.y),max(lo.z,near))>min(min(hi.x,hi.y),min(hi.z,hit.t))) {
+            if(!leaf) cursor=node.left;
+            continue;
+        }
+        if(!leaf) continue;
+        uint end=node.left+(node.right & 0x7fffffffu);
+        for(uint k=node.left;k<end;k++) {
+            Triangle tri=triangles[k];
+            vec3 p=cross(d,tri.f.xyz),s=o-tri.p,q=cross(s,tri.e);
+            float det=dot(tri.e,p);
+            if(abs(det)<1e-20) continue;
+            float u=dot(s,p)/det,v=dot(d,q)/det,t=dot(tri.f.xyz,q)/det;
+            if(u<0 || v<0 || u+v>1 || t<near || t>=hit.t) continue;
+            uint m=material(tri.object);
+            if(masked && F(m+4)>=0) {
+                vec2 uv=uvAt(m,indices(m,tri.face),vec3(1-u-v,u,v));
+                if(tex(m+30,uv,false).a*F(m+3)<F(m+4)) continue;
+            }
+            hit=Hit(t,u,v,k,tri.object);
+            if(shadow) return hit;
+        }
+    }
+#endif
+    return hit;
+}
+
+struct Surface {
+    vec3 color,n,ng;
+    float rough,metal,transmission,ior;
+    float coat,coatRoughness,anisotropy,sheen,subsurface,film,thickness;
+    bool entering;
+};
+Surface surfaceAt(Hit hit,vec3 view) {
+    Triangle tri=triangles[hit.tri];
+    uint m=material(hit.obj);
+    uvec3 f=indices(m,tri.face);
+    vec3 w=vec3(1-hit.u-hit.v,hit.u,hit.v);
+    vec2 uv=uvAt(m,f,w);
+    Surface s;
+#ifdef HARDWARE_RT
+    vec3 wp=instPoint(hit.obj,tri.p+tri.e*hit.u+tri.f.xyz*hit.v);
+    float mipLod=clamp(log2(max(1.,max(1e-5,F(44))*length(wp-V(32))*32.)),0.,8.);
+    vec3 we=instVec(hit.obj,tri.e),wf=instVec(hit.obj,tri.f.xyz);
+    if(instDetSign(hit.obj)<0.) { vec3 tmp=we; we=wf; wf=tmp; }
+    vec3 ng=unit(cross(we,wf)),n=ng;
+    uint i=data[m+29];
+    if(i!=0) {
+        vec3 ln=w.x*V(i+3*f.x)+w.y*V(i+3*f.y)+w.z*V(i+3*f.z);
+        n=unit(instNormal(hit.obj,ln),ng);
+    }
+    if(dot(n,ng)<0) n=-n;
+    i=data[m+28];
+    if(normalMap && i!=0 && data[m+31]!=0) {
+        vec2 u=V2(i+2*f.y)-V2(i+2*f.x),v=V2(i+2*f.z)-V2(i+2*f.x);
+        float det=u.x*v.y-u.y*v.x;
+        if(abs(det)>1e-10) {
+            vec3 te=instVec(hit.obj,tri.e),tf=instVec(hit.obj,tri.f.xyz);
+            vec3 t=(te*v.y-tf*u.y)*sign(det);
+            t=unit(t-dot(t,n)*n,tangent(n));
+            vec3 map=texLod(m+31,uv,false,mipLod).xyz*2-1;
+            n=unit(mix(n,unit(n*map.z+t*map.x+cross(n,t)*sign(det)*map.y,n),F(m+7)),n);
+        }
+    }
+#else
+    vec3 wp=tri.p+tri.e*hit.u+tri.f.xyz*hit.v;
+    float mipLod=clamp(log2(max(1.,max(1e-5,F(44))*length(wp-V(32))*32.)),0.,8.);
+    vec3 ng=unit(cross(tri.e,tri.f.xyz)),n=ng;
+    uint i=data[m+29];
+    if(i!=0) n=unit(w.x*V(i+3*f.x)+w.y*V(i+3*f.y)+w.z*V(i+3*f.z),ng);
+    if(dot(n,ng)<0) n=-n;
+    i=data[m+28];
+    if(normalMap && i!=0 && data[m+31]!=0) {
+        vec2 u=V2(i+2*f.y)-V2(i+2*f.x),v=V2(i+2*f.z)-V2(i+2*f.x);
+        float det=u.x*v.y-u.y*v.x;
+        if(abs(det)>1e-10) {
+            vec3 t=(tri.e*v.y-tri.f.xyz*u.y)*sign(det);
+            t=unit(t-dot(t,n)*n,tangent(n));
+            vec3 map=texLod(m+31,uv,false,mipLod).xyz*2-1;
+            n=unit(mix(n,unit(n*map.z+t*map.x+cross(n,t)*sign(det)*map.y,n),F(m+7)),n);
+        }
+    }
+#endif
+    s.entering=dot(ng,view)>=0;
+    if(!s.entering) { ng=-ng; n=-n; }
+    s.ng=ng;
+    s.n=dot(n,view)<0?ng:n;
+    vec3 orm=texLod(m+32,uv,false,mipLod).xyz;
+    s.rough=clamp(F(m+5)*orm.g,.035,1.);
+    s.metal=F(m+6)*orm.b;
+    s.ior=F(m+9);
+    s.color=V(m)*texLod(m+30,uv,true,mipLod).rgb;
+    s.coat=F(m+17)*tex(m+33,uv,false).r;
+    s.coatRoughness=F(m+18)*tex(m+34,uv,false).g;
+    s.anisotropy=F(m+19)*tex(m+35,uv,false).b;
+    s.sheen=F(m+20)*tex(m+36,uv,true).r;
+    s.film=F(m+23)*tex(m+37,uv,false).r;
+    s.thickness=F(m+24);
+    s.transmission=F(m+8)*tex(m+38,uv,false).r;
+    s.subsurface=F(m+21)*tex(m+39,uv,false).r;
+    if(data[m+26]!=0) {
+        float t=pow(1-clamp(dot(view,s.n),0.,1.),float(data[m+26]));
+        s.color=mix(s.color,tex(m+40,uv,true).rgb,t);
+        vec3 p=mix(vec3(s.metal,s.rough,s.transmission),tex(m+41,uv,false).rgb,t);
+        s.metal=p.x; s.rough=max(.035,p.y); s.transmission=p.z;
+        p=mix(vec3(s.coat,s.coatRoughness,s.anisotropy),tex(m+42,uv,false).rgb,t);
+        s.coat=p.x; s.coatRoughness=p.y; s.anisotropy=p.z;
+        p=mix(vec3(s.sheen,s.subsurface,s.film),tex(m+43,uv,false).rgb,t);
+        s.sheen=p.x; s.subsurface=p.y; s.film=p.z;
+    }
+    return s;
+}
+
+vec2 entry(uint i) { return vec2(A(i),A(i+1)); }
+vec2 lookup(float nv,float rough) {
+    vec2 p=clamp(vec2(nv,rough),0.,1.)*31.;
+    uvec2 c=min(uvec2(p),uvec2(30));
+    uint i=data[8]+2*(c.y*32+c.x);
+    vec2 t=p-vec2(c);
+    return mix(mix(entry(i),entry(i+2),t.x),mix(entry(i+64),entry(i+66),t.x),t.y);
+}
+float pow5(float x) {
+    return x * x * x * x * x;
+}
+vec3 fresnel(vec3 base, float cosine) {
+    return mix(base, vec3(1), pow5(1 - clamp(cosine, 0., 1.)));
+}
+float lambdaGGX(float cosTheta, float a) {
+    float c = clamp(cosTheta, 1e-4, 1.);
+    float a2 = a * a;
+    return .5 * (sqrt(a2 + (1. - a2) * c * c) / c - 1.);
+}
+float g1GGX(float cosTheta, float a) {
+    return 1. / (1. + lambdaGGX(cosTheta, a));
+}
+float g2GGX(float nl, float nv, float a) {
+    return 1. / (1. + lambdaGGX(nl, a) + lambdaGGX(nv, a));
+}
+float dGGX(float nh, float a) {
+    float a2 = a * a;
+    float denom = nh * nh * (a2 - 1.) + 1.;
+    return a2 / max(1e-7, PI * denom * denom);
+}
+
+// Dielectric interface, including total internal reflection.
+float dielectric(float ci, float eta, out float ct) {
+    ci = clamp(ci, 0., 1.);
+    if (eta == 1) {
+        ct = ci;
+        return 0.;
+    }
+    float sin2 = eta * eta * (1 - ci * ci);
+    if (sin2 >= 1) {
+        ct = 0;
+        return 1.;
+    }
+    ct = sqrt(1 - sin2);
+    float rs = (eta * ci - ct) / (eta * ci + ct);
+    float rp = (ci - eta * ct) / (ci + eta * ct);
+    return .5 * (rs * rs + rp * rp);
+}
+float dielectric(float ci, float eta) {
+    float ct;
+    return dielectric(ci, eta, ct);
+}
+
+float specularProb(Surface s, float ior, float nv) {
+    if (s.metal >= .999)
+        return 1.;
+    float r0 = (ior - 1.) / (ior + 1.);
+    vec2 lut = lookup(nv, s.rough);
+    float fCoat = clamp(r0 * r0 * lut.x + lut.y, 0., .999);
+    return clamp(mix(fCoat, 1., s.metal), .05, .95);
+}
+
+// Anisotropic Trowbridge-Reitz distribution in the local tangent frame.
+float aspectRatio(Surface s) { return sqrt(1.-.9*s.anisotropy); }
+
+float distribution(Surface s, vec3 h, float nh, float a) {
+    if (!coatings || s.anisotropy==0.) return dGGX(nh,a);
+    vec3 t=tangent(s.n);
+    float aspect=aspectRatio(s);
+    vec3 q=vec3(dot(h,t)*aspect/a,dot(h,cross(s.n,t))/(a*aspect),nh);
+    float l=dot(q,q);
+    return 1./(PI*a*a*l*l);
+}
+
+float smithLambda(Surface s, vec3 d, float nd, float a) {
+    if (!coatings || s.anisotropy==0.) return lambdaGGX(nd,a);
+    vec3 t=tangent(s.n);
+    float aspect=aspectRatio(s);
+    vec2 v=vec2(dot(d,t)/aspect,dot(d,cross(s.n,t))*aspect);
+    return .5*(sqrt(1.+a*a*dot(v,v)/(nd*nd))-1.);
+}
+
+vec3 response(Surface s, float ior, vec3 v, vec3 d, float nl,
+              bool allowGlossy) {
+    float nv = max(.001, dot(s.n, v));
+    float r0 = (ior - 1.) / (ior + 1.);
+    vec2 lut = lookup(nv, s.rough);
+    float fCoat = clamp(r0 * r0 * lut.x + lut.y, 0., .999);
+    vec3 diff = (1. - s.metal) * (1. - fCoat) * s.color / PI;
+    if (!allowGlossy)
+        return diff;
+    vec3 h = unit(d + v);
+    float nh = max(0., dot(s.n, h));
+    float vh = max(0., dot(v, h));
+    float a = s.rough * s.rough;
+    float fDiel = dielectric(vh, 1. / ior);
+    vec3 msMetal = vec3(1.) + s.color * (1. / max(lut.x + lut.y, .05) - 1.);
+    vec3 fMetal = fresnel(s.color, vh) * msMetal;
+    vec3 fSpec = mix(vec3(fDiel), fMetal, s.metal);
+    if (coatings && s.film>0.) {
+        // Two-interface interference sampled at three representative wavelengths in nm.
+        float ct=sqrt(1.-(1.-vh*vh)/(1.3*1.3));
+        vec3 phase=4.*PI*1.3*s.thickness*ct/vec3(650,530,460);
+        float r=dielectric(vh,1./1.3);
+        vec3 interference=2.*sqrt(r*fSpec)*cos(phase);
+        vec3 film=(r+fSpec+interference)/max(vec3(.0001),1.+r*fSpec+interference);
+        fSpec=mix(fSpec,film,s.film);
+    }
+    float denom=max(1e-7,4.*nl*nv);
+    float g=1./(1.+smithLambda(s,d,nl,a)+smithLambda(s,v,nv,a));
+    vec3 base=diff+fSpec*distribution(s,h,nh,a)*g/denom;
+    if (coatings && s.sheen>0.) {
+        float grazing=pow(max(0.,1.-nh*nh),1.);
+        base+=s.sheen*sqrt(s.color)*(.5/PI)*grazing/max(.001,nl+nv-nl*nv);
+    }
+    if (coatings && s.coat>0.) {
+        float ac=max(.002,s.coatRoughness*s.coatRoughness);
+        float fc=s.coat*dielectric(vh,1./1.5);
+        base=base*(1.-fc)+fc*dGGX(nh,ac)*g2GGX(nl,nv,ac)/denom;
+    }
+    return base;
+}
+
+float bsdfPdf(Surface s, float ior, vec3 v, vec3 d) {
+    float nl = dot(s.n, d);
+    float nv = max(.001, dot(s.n, v));
+    if (nl <= 0.)
+        return 0.;
+    float pSpec = specularProb(s, ior, nv);
+    vec3 h = unit(d + v);
+    float nh = max(0., dot(s.n, h));
+    float a = s.rough * s.rough;
+    float pdfSpec = distribution(s,h,nh,a) / ((1.+smithLambda(s,v,nv,a))*max(1e-7,4.*nv));
+    if (coatings && s.coat>0.) {
+        float ac=max(.002,s.coatRoughness*s.coatRoughness);
+        pdfSpec=mix(pdfSpec,dGGX(nh,ac)*g1GGX(nv,ac)/(4.*nv),.5*s.coat);
+    }
+    float pdfDiff = nl / PI;
+    return pSpec * pdfSpec + (1. - pSpec) * pdfDiff;
+}
+
+vec3 glassNormal(vec3 n,vec3 view,float rough,float aspect) {
+    float a=rough*rough;
+    vec3 t=tangent(n),b=cross(n,t);
+    vec3 v=unit(vec3(a*dot(t,view)/aspect,a*dot(b,view)*aspect,dot(n,view)));
+    vec3 x=unit(vec3(-v.y,v.x,0),vec3(1,0,0)),y=cross(v,x);
+    vec2 u=disk();
+    u.y=mix(sqrt(max(0.,1-u.x*u.x)),u.y,.5*(1+v.z));
+    vec3 h=u.x*x+u.y*y+sqrt(max(0.,1-dot(u,u)))*v;
+    return unit(a*(t*(h.x/aspect)+b*(h.y*aspect))+n*max(0.,h.z),n);
+}
+
+// Per-invocation medium stack, shared by camera and light paths.
+uint media[MAX_DEPTH];
+int layers, band;
+float ior(uint m) {
+    float n=F(m+9);
+    return band<0?n:n+(band-1)*.025*(n-1)*F(m+25);
+}
+bool scatterGlass(uint m,Surface s,inout vec3 p,inout vec3 d,inout vec3 weight,bool radiance) {
+    if(F(m+25)>0 && band<0) {
+        band=min(2,int(3*random1()));
+        vec3 selection=vec3(0); selection[band]=3;
+        weight*=selection;
+    }
+    int prev=layers-(s.entering?1:2);
+    float outside=prev>=0?ior(media[prev]):1.;
+    float eta=s.entering?outside/ior(m):ior(m)/outside;
+    vec3 h=glassNormal(s.n,-d,s.rough,1.);
+    float ci=clamp(-dot(d,h),0.,1.),ct;
+    bool reflected=random1()<dielectric(ci,eta,ct);
+    vec3 nextD=reflected?reflect(d,h):eta*d+(eta*ci-ct)*h;
+    float side=reflected?1.:-1.;
+    if(side*dot(nextD,s.ng)<=0) return false;
+    float c=abs(dot(nextD,s.n)),a=s.rough*s.rough;
+    weight*=2*c/(c+sqrt(a*a+(1-a*a)*c*c));
+    if(!reflected) {
+        if(s.entering) media[layers++]=m;
+        else if(layers>0) layers--;
+        if(radiance) weight*=eta*eta;
+        if(s.entering) weight*=s.color;
+    }
+    d=unit(nextD);
+    p+=side*s.ng*EPS;
+    return true;
+}
+
+float segment(vec3 p,vec3 d,float distance,out float near) {
+    near=0;
+    if(!mist) return 0.;
+    vec3 a=V(58)-.5*V(61),b=V(58)+.5*V(61);
+    for(int k=0;k<3;k++) {
+        if(abs(d[k])<1e-12) {
+            if(p[k]<a[k]||p[k]>b[k]) return 0.;
+        } else {
+            float x=(a[k]-p[k])/d[k],y=(b[k]-p[k])/d[k];
+            near=max(near,min(x,y));
+            distance=min(distance,max(x,y));
+        }
+    }
+    return max(0.,distance-near);
+}
+float phaseHG(float mu,float g) {
+    float q=1+g*g-2*g*clamp(mu,-1.,1.);
+    return (1-g*g)/(4*PI*q*sqrt(q));
+}
+vec3 phaseDir(vec3 d,float g) {
+    float u=random1(),mu=2*u-1;
+    if(abs(g)>.001) {
+        float s=(1-g*g)/(1-g+2*g*u);
+        mu=clamp((1+g*g-s*s)/(2*g),-1.,1.);
+    }
+    float phi=2*PI*random1();
+    vec3 t=tangent(d);
+    return mu*d+sqrt(max(0.,1-mu*mu))*(cos(phi)*t+sin(phi)*cross(d,t));
+}
+vec3 hdrPixel(uint x,uint y) {
+    uint i=data[11]+3*(y*data[14]+x);
+    return vec3(A(i),A(i+1),A(i+2));
+}
+vec3 environment(vec2 uv,out float pdf) {
+    uvec2 size=uvec2(data[14],data[15]);
+    vec2 xy=vec2(fract(uv.x),clamp(uv.y,0.,1.))*vec2(size);
+    uvec2 c=min(uvec2(xy),size-1u);
+    pdf=luminance(hdrPixel(c.x,c.y))/F(69)*float(size.x*size.y)/(2*PI*PI);
+    ivec2 p=ivec2(floor(xy-.5));
+    uint a=uint(p.x+int(size.x))%size.x,b=(a+1)%size.x;
+    uint y=uint(max(p.y,0)),z=min(uint(p.y+1),size.y-1);
+    vec2 f=fract(xy-.5);
+    return F(57)*mix(mix(hdrPixel(a,y),hdrPixel(b,y),f.x),
+                     mix(hdrPixel(a,z),hdrPixel(b,z),f.x),f.y);
+}
+uint choose(uint base,uint n,float value,bool asset) {
+    uint lo=0,hi=n;
+    while(lo+1<hi) {
+        uint mid=(lo+hi)/2;
+        if((asset?A(base+mid):F(base+mid))<=value) lo=mid;
+        else hi=mid;
+    }
+    return lo;
+}
+vec3 goal(Triangle tri) {
+    float u=sqrt(random1()),v=random1();
+    return tri.p+u*((1-v)*tri.e+v*tri.f.xyz);
+}
+vec3 lightPoint(uint l,vec3 axis) {
+    vec3 t=tangent(axis),b=cross(axis,t);
+    vec2 delta;
+    if(F(l+11)==1) {
+        delta.y=random1()-.5; delta.x=random1()-.5;
+    } else delta=.5*disk();
+    return V(l)+(t*delta.x+b*delta.y)*F(l+10);
+}
+
+// One photon per invocation. The host builds a compact spatial index of deposits.
+void deposit(uint i,vec3 p,vec3 n,vec3 d,vec3 flux,uint id) {
+    store3(i,p); store3(i+3,n); store3(i+6,-d); store3(i+9,flux);
+    pixels[i+12]=uintBitsToFloat(id);
+}
+void emitPhoton(uint id,uint i) {
+    pixels[i+12]=uintBitsToFloat(MISS);
+    state=id^0xf6312ae7u;
+    layers=0; band=-1;
+    uint lo=0,hi=data[23]-1;
+    float x=float(id)+random1();
+    while(lo<hi) {
+        uint mid=(lo+hi)/2;
+        if(F(data[22]+mid*5)<x) lo=mid+1;
+        else hi=mid;
+    }
+    uint target=data[22]+lo*5,tri=data[target+1],l=data[16]+14*data[target+2];
+    float kind=F(l+11);
+    if(kind==2) return;
+#ifdef HARDWARE_RT
+    uint tObj=data[target+4];
+    Triangle gt=triangles[tri];
+    float gu=sqrt(random1()),gv=random1();
+    vec3 dest=instPoint(tObj,gt.p+gu*((1-gv)*gt.e+gv*gt.f.xyz));
+#else
+    vec3 dest=goal(triangles[tri]);
+#endif
+    vec3 axis=unit((kind==1?V(l+3):dest)-V(l));
+    vec3 p=lightPoint(l,axis),d=unit(dest-p);
+    float intensity=F(l+9)*(kind==1?max(0.,dot(axis,d)):.25)/PI;
+    if(intensity<=0) return;
+    vec3 flux=V(l+6)*(intensity*F(target+3));
+    for(int depth=0;depth<MAX_DEPTH;depth++) {
+        Hit hit=intersectRay(p,d,EPS,1e6,false);
+        if(depth==0 && hit.tri!=tri) return;
+        if(layers>0) flux*=exp(-V(media[layers-1]+11)*hit.t);
+        else {
+            float near,len=segment(p,d,hit.t,near);
+            if(depth==0) flux*=exp(-F(67)*len);
+            else if(len>0) {
+                float flight=-log(1-random1())/F(67);
+                if(flight<len) {
+                    deposit(i,p+d*(near+flight),vec3(0),d,flux/F(67),VOLUME);
+                    return;
+                }
+            }
+        }
+        if(hit.tri==MISS) return;
+        uint object=hit.obj;
+        Surface s=surfaceAt(hit,-d);
+        p+=d*hit.t;
+        if(depth==0) flux*=s.transmission*abs(dot(s.ng,d))/(hit.t*hit.t);
+        else if(s.transmission<=0 || (s.transmission<1 && random1()>=s.transmission)) {
+            deposit(i,p,s.ng,d,flux/(1-s.transmission),object);
+            return;
+        }
+        if(!scatterGlass(material(object),s,p,d,flux,false)) return;
+    }
+}
+vec3 gatherLight(uint id,vec3 p,vec3 v,Surface s,inout vec3 diffuse) {
+    if(!caustics) return vec3(0);
+    float r=F(data[28])*(id==VOLUME?6:1);
+    uvec3 c=uvec3(ivec3(floor(p/(2*r))));
+    uint hash=(c.x*73856093u ^ c.y*19349663u ^ c.z*83492791u ^ id*2654435761u)%data[27];
+    uint start=data[data[25]+hash],count=data[data[25]+hash+1]-start;
+    if(count==0) return vec3(0);
+    uint samples=min(32u,count),save=state;
+    float stride=float(count)/samples;
+    vec3 sum=vec3(0),base=vec3(0);
+    for(uint j=0;j<samples;j++) {
+        uint k=count==samples?j:min(uint((j+random1())*stride),count-1);
+        uint ph=data[24]+13*data[data[26]+start+k];
+        if(data[ph+12]!=id) continue;
+        vec3 delta=V(ph)-p;
+        float kernel=1-dot(delta,delta)/(r*r);
+        if(kernel<=0) continue;
+        vec3 d=V(ph+6),flux=V(ph+9)*kernel;
+        if(id==VOLUME) sum+=flux*phaseHG(dot(-v,d),F(68));
+        else {
+            if(dot(s.ng,V(ph+3))<.85 || abs(dot(delta,s.ng))>.12*r) continue;
+            float nl=dot(s.n,d);
+            if(nl<=0) continue;
+            flux*=min(4.,nl/max(.001,dot(s.ng,d)));
+            sum+=flux*response(s,s.ior,v,d,nl,true);
+            if(diagnostics || svgf) base+=flux*response(s,s.ior,v,d,nl,false);
+        }
+    }
+    state=save;
+    float norm=stride*(id==VOLUME?15./(8*r):2.)/(PI*r*r);
+    diffuse+=base*norm;
+    return sum*norm;
+}
+
+// Analytic emitters use the same distributions as the reference integrator.
+bool lampRay(uint l,vec3 p,out vec3 d,out float dist,out vec3 radiance) {
+    vec3 pos=V(l),axis=V(l+3)-pos,to=pos-p;
+    float power=F(l+9),size=F(l+10),kind=F(l+11),dist2=dot(to,to),intensity;
+    if(kind==2) {
+        d=-unit(dot(axis,axis)<1e-8?-pos:axis,vec3(0,0,-1));
+        dist=1e6;
+        intensity=power;
+    } else if(kind==3) {
+        if(dist2<=EPS*EPS) return false;
+        dist=sqrt(dist2); d=to/dist;
+        float angle=clamp(size>0?size:.6,.05,1.5);
+        float cone=clamp((dot(unit(axis,vec3(0,0,-1)),-d)-cos(angle))/
+                         max(1e-4,cos(angle*.72)-cos(angle)),0.,1.);
+        intensity=power*cone*cone/(4*PI*dist2);
+    } else if(kind==1) {
+        axis=unit(axis);
+        to=lightPoint(l,axis)-p;
+        dist=length(to);
+        if(dist<=EPS) return false;
+        d=to/dist;
+        intensity=power*max(0.,-dot(axis,d))/(PI*dist*dist);
+    } else {
+        float r=.5*size;
+        if(dist2<=max(r*r,EPS*EPS)) return false;
+        float len=sqrt(dist2),sin2Max=r*r/dist2,cosMax=sqrt(max(0.,1-sin2Max));
+        axis=to/len;
+        vec3 t=tangent(axis);
+        float u=random1()*sin2Max/(1+cosMax),phi=random1()*2*PI,sin2=u*(2-u);
+        d=(1-u)*axis+sqrt(sin2)*(cos(phi)*t+sin(phi)*cross(axis,t));
+        dist=len*(1-u)-sqrt(max(0.,r*r-dist2*sin2));
+        if(dist<=EPS) return false;
+        intensity=power/(2*PI*dist2*(1+cosMax));
+    }
+    radiance=V(l+6)*intensity;
+    return intensity>0;
+}
+
+// Hierarchical Light BVH importance sampling for large analytic light sets (16..2048+).
+float lightNodeImportance(uint base,vec3 p,vec3 n,bool hasNormal) {
+    vec3 bmin=V(base),bmax=V(base+4u);
+    float power=F(base+8u);
+    if(power<=0.) return 0.;
+    vec3 c=.5*(bmin+bmax);
+    vec3 d=c-p;
+    float d2=max(dot(d,d),.25);
+    vec3 ext=.5*(bmax-bmin);
+    float r2=dot(ext,ext);
+    float dist2=max(d2-.5*r2,.15);
+    float w=power/dist2;
+    if(hasNormal) {
+        vec3 dir=d*inversesqrt(max(d2,1e-6));
+        float cosN=dot(n,dir);
+        // Smooth positive floor when point is near/inside the node AABB
+        float front=(d2<r2*1.5) ? 1. : clamp(cosN+.35,.08,1.);
+        w*=front;
+    }
+    return max(w,0.);
+}
+
+uint sampleLightTree(vec3 p,vec3 n,bool hasNormal,out float pmf) {
+    pmf=0.;
+    uint nNodes=data[91];
+    uint base0=data[90];
+    if(nNodes==0u || base0==0u) return MISS;
+    uint idx=0u;
+    pmf=1.;
+    for(uint step=0u;step<48u;step++) {
+        uint nb=base0+idx*16u;
+        uint flags=data[nb+7u];
+        if((flags&0x80000000u)!=0u) {
+            return data[nb+3u];
+        }
+        uint leftIdx=idx+1u;
+        uint rightIdx=data[nb+3u];
+        float wl=lightNodeImportance(base0+leftIdx*16u,p,n,hasNormal);
+        float wr=lightNodeImportance(base0+rightIdx*16u,p,n,hasNormal);
+        float wt=wl+wr;
+        if(wt<=0.) return MISS;
+        float pl=wl/wt;
+        if(random1()<pl) {
+            idx=leftIdx;
+            pmf*=pl;
+        } else {
+            idx=rightIdx;
+            pmf*=(1.-pl);
+        }
+    }
+    return MISS;
+}
+
+// A single shadow-ray loop handles analytic lights, HDR importance samples
+// and emissive triangles. For large light counts (>24), uses O(log N) Light BVH.
+vec3 lighting(vec3 p,vec3 v,Surface s,bool fog,bool indirect,bool useMis,out vec3 diffuse) {
+    uint n=data[17];
+    bool useTree=(n>24u && data[91]>0u && data[90]>0u);
+    uint treeSamples=useTree ? (fog || indirect ? 2u : 4u) : 0u;
+    uint rounds=!useTree && !fog && !indirect && n>1?2:1;
+    uint analytic=useTree ? treeSamples : rounds*(n+1);
+    uint lamp=MISS;
+    float sum=0,selected=0;
+    vec3 lit=vec3(0);
+    diffuse=vec3(0);
+    for(uint j=0;j<analytic+2;j++) {
+        vec3 d,radiance;
+        float dist,pdf=0;
+        bool glossy=true;
+        if(j<analytic) {
+            uint l=MISS;
+            float factor=1.;
+            if(useTree) {
+                float pmf;
+                uint li=sampleLightTree(p,fog?vec3(0,0,1):s.n,!fog,pmf);
+                if(li==MISS || pmf<=1e-12) continue;
+                l=data[16]+14*li;
+                factor=1./(float(treeSamples)*pmf);
+            } else {
+                uint k=j%(n+1);
+                l=data[16]+14*k;
+                factor=1./rounds;
+                if(k==n) {
+                    if(lamp==MISS) continue;
+                    l=lamp; factor*=sum/selected;
+                    lamp=MISS; sum=0;
+                } else if(F(l+11)==0) {
+                    vec3 delta=V(l)-p;
+                    float r2=.04+dot(delta,delta),w=F(l+9)/r2;
+                    if(!fog) w*=max(0.,dot(delta,s.n)+.5*F(l+10))*inversesqrt(r2);
+                    sum+=w;
+                    if(w>0 && random1()*sum<w) { lamp=l; selected=w; }
+                    continue;
+                }
+            }
+            if(!lampRay(l,p,d,dist,radiance)) continue;
+            radiance*=factor;
+            glossy=F(l+12)!=0;
+        } else if(j==analytic) {
+            if(!panorama) continue;
+            uint w=data[14],h=data[15];
+            uint y=choose(data[12],h,random1()*F(69),true),row=data[13]+y*(w+1);
+            if(A(row+w)<=0) continue;
+            uint x=choose(row,w,random1()*A(row+w),true);
+            float u=(x+random1())/w;
+            float t=(y+random1())/h;
+            float theta=t*PI,phi=(.5-u)*2*PI;
+            d=vec3(sin(theta)*cos(phi),sin(theta)*sin(phi),cos(theta));
+            radiance=environment(vec2(u,t),pdf);
+            if(pdf<=0) continue;
+            dist=1e6;
+        } else {
+            if(!emitters) continue;
+            uint k=choose(data[18],data[19],random1()*F(70),false);
+            Triangle tri=triangles[data[data[20]+k]];
+#ifdef HARDWARE_RT
+            uint eObj=data[data[94]+k];
+            vec3 ep=instPoint(eObj,tri.p),ee=instVec(eObj,tri.e),ef=instVec(eObj,tri.f.xyz);
+            float eu=sqrt(random1()),ev=random1();
+            vec3 to=(ep+eu*((1-ev)*ee+ev*ef))-p;
+            dist=length(to);
+            if(dist<=2*EPS) continue;
+            d=to/dist;
+            float c=abs(dot(unit(cross(ee,ef)),-d));
+            if(c<=1e-6) continue;
+            radiance=V(material(eObj)+14);
+#else
+            vec3 to=goal(tri)-p;
+            dist=length(to);
+            if(dist<=2*EPS) continue;
+            d=to/dist;
+            float c=abs(dot(unit(cross(tri.e,tri.f.xyz)),-d));
+            if(c<=1e-6) continue;
+            radiance=V(material(tri.object)+14);
+#endif
+            pdf=luminance(radiance)/F(70)*dist*dist/c;
+            if(pdf<=0) continue;
+            dist-=EPS;
+        }
+        float nl=fog?1.:dot(s.n,d);
+        if(!fog && (nl<=0 || dot(s.ng,d)<=0)) continue;
+        float near=fog?0.:EPS;
+        if(intersectRay(p,d,near,dist-near,true).tri!=MISS) continue;
+        float start;
+        radiance*=exp(-F(67)*segment(p,d,dist,start));
+        float ph=fog?phaseHG(dot(-v,d),F(68)):0.;
+        if(pdf>0) radiance*=(useMis?mis(pdf,fog?ph:bsdfPdf(s,s.ior,v,d)):1.)/pdf;
+        if(fog) lit+=radiance*ph;
+        else {
+            lit+=radiance*nl*response(s,s.ior,v,d,nl,glossy);
+            if((diagnostics || svgf) && !indirect)
+                diffuse+=radiance*nl*response(s,s.ior,v,d,nl,false);
+        }
+    }
+    return lit;
+}
+vec3 albedo,normal,lightDirect,lightIndirect,diffusePass,specularPass,transmissionPass,
+     emissionPass,volumePass,skyPass;
+float alpha;
+bool indirect,transmitted,inFog,glossy,primaryGlass;
+uint currentPixelId;
+
+// Deterministic light candidate helpers for ReSTIR DI.
+bool lampRayDet(uint l,vec3 p,vec2 uv,out vec3 d,out float dist,out vec3 radiance) {
+    vec3 pos=V(l),axis=V(l+3)-pos,to=pos-p;
+    float power=F(l+9),size=F(l+10),kind=F(l+11),dist2=dot(to,to),intensity;
+    if(kind==2) {
+        d=-unit(dot(axis,axis)<1e-8?-pos:axis,vec3(0,0,-1));
+        dist=1e6;
+        intensity=power;
+    } else if(kind==3) {
+        if(dist2<=EPS*EPS) return false;
+        dist=sqrt(dist2); d=to/dist;
+        float angle=clamp(size>0?size:.6,.05,1.5);
+        float cone=clamp((dot(unit(axis,vec3(0,0,-1)),-d)-cos(angle))/
+                         max(1e-4,cos(angle*.72)-cos(angle)),0.,1.);
+        intensity=power*cone*cone/(4*PI*dist2);
+    } else if(kind==1) {
+        axis=unit(axis);
+        vec3 t=tangent(axis),b=cross(axis,t);
+        vec2 delta=uv-.5;
+        vec3 lp=pos+(t*delta.x+b*delta.y)*size;
+        to=lp-p;
+        dist=length(to);
+        if(dist<=EPS) return false;
+        d=to/dist;
+        intensity=power*max(0.,-dot(axis,d))/(PI*dist*dist);
+    } else {
+        float r=.5*size;
+        if(dist2<=max(r*r,EPS*EPS)) return false;
+        float len=sqrt(dist2),sin2Max=r*r/dist2,cosMax=sqrt(max(0.,1-sin2Max));
+        axis=to/len;
+        vec3 t=tangent(axis);
+        float u=uv.x*sin2Max/(1+cosMax),phi=uv.y*2*PI,sin2=u*(2-u);
+        d=(1-u)*axis+sqrt(sin2)*(cos(phi)*t+sin(phi)*cross(axis,t));
+        dist=len*(1-u)-sqrt(max(0.,r*r-dist2*sin2));
+        if(dist<=EPS) return false;
+        intensity=power/(2*PI*dist2*(1+cosMax));
+    }
+    radiance=V(l+6)*intensity;
+    return intensity>0;
+}
+
+float evalCandidate(uint packedId,vec2 uv,vec3 p,vec3 v,Surface s,
+                    out vec3 d,out float dist,out vec3 diffC,out vec3 specC,out vec3 diffIrrad) {
+    diffC=vec3(0); specC=vec3(0); diffIrrad=vec3(0); d=vec3(0,0,1); dist=0.;
+    uint kind=packedId>>30;
+    uint idx=packedId&0x3fffffffu;
+    if(kind==0u) return 0.;
+    vec3 radiance=vec3(0);
+    float pdf=0.;
+    bool allowGlossy=true;
+    if(kind==1u) {
+        if(idx>=data[17]) return 0.;
+        uint l=data[16]+14u*idx;
+        if(!lampRayDet(l,p,uv,d,dist,radiance)) return 0.;
+        allowGlossy=F(l+12)!=0;
+    } else if(kind==2u) {
+        if(!emitters || idx>=data[19]) return 0.;
+        Triangle tri=triangles[data[data[20]+idx]];
+        float u=sqrt(uv.x),vv=uv.y;
+#ifdef HARDWARE_RT
+        uint eObj=data[data[94]+idx];
+        vec3 ep=instPoint(eObj,tri.p),ee=instVec(eObj,tri.e),ef=instVec(eObj,tri.f.xyz);
+        vec3 pt=ep+u*((1-vv)*ee+vv*ef);
+        vec3 to=pt-p;
+        dist=length(to);
+        if(dist<=2*EPS) return 0.;
+        d=to/dist;
+        float c=abs(dot(unit(cross(ee,ef)),-d));
+        if(c<=1e-6) return 0.;
+        radiance=V(material(eObj)+14);
+#else
+        vec3 pt=tri.p+u*((1-vv)*tri.e+vv*tri.f.xyz);
+        vec3 to=pt-p;
+        dist=length(to);
+        if(dist<=2*EPS) return 0.;
+        d=to/dist;
+        float c=abs(dot(unit(cross(tri.e,tri.f.xyz)),-d));
+        if(c<=1e-6) return 0.;
+        radiance=V(material(tri.object)+14);
+#endif
+        pdf=luminance(radiance)/F(70)*dist*dist/c;
+        if(pdf<=0.) return 0.;
+        dist-=EPS;
+    } else {
+        if(!panorama || data[14]==0u || data[15]==0u || F(69)<=0.) return 0.;
+        uint w=data[14],h=data[15];
+        if(idx>=w*h) return 0.;
+        uint y=idx/w,x=idx-y*w;
+        float u=(float(x)+uv.x)/float(w);
+        float t=(float(y)+uv.y)/float(h);
+        float theta=t*PI,phi=(.5-u)*2*PI;
+        d=vec3(sin(theta)*cos(phi),sin(theta)*sin(phi),cos(theta));
+        radiance=environment(vec2(u,t),pdf);
+        if(pdf<=0.) return 0.;
+        dist=1e6;
+    }
+    float nl=dot(s.n,d);
+    if(nl<=0. || dot(s.ng,d)<=0.) return 0.;
+    float start;
+    radiance*=exp(-F(67)*segment(p,d,dist,start));
+    if(pdf>0.) radiance*=mis(pdf,bsdfPdf(s,s.ior,v,d))/pdf;
+    float nv=max(.001,dot(s.n,v));
+    float r0=(s.ior-1.)/(s.ior+1.);
+    vec2 lut=lookup(nv,s.rough);
+    float fCoat=clamp(r0*r0*lut.x+lut.y,0.,.999);
+    diffIrrad=radiance*nl*(1.-s.metal)*(1.-fCoat)/PI;
+    diffC=diffIrrad*s.color;
+    vec3 totalC=radiance*nl*response(s,s.ior,v,d,nl,allowGlossy);
+    specC=max(totalC-diffC,vec3(0));
+    float ph=luminance(diffC+specC);
+    if(isnan(ph)||isinf(ph)||ph<0.) return 0.;
+    return ph;
+}
+
+bool proposeCandidate(out uint packedId,out vec2 uv,out float pDomain) {
+    packedId=0u; uv=vec2(0); pDomain=0.;
+    uint n=data[17];
+    bool hasA=n>0u && F(89)>0.;
+    bool hasE=emitters && data[19]>0u && F(70)>0.;
+    bool hasP=panorama && data[14]>0u && data[15]>0u && F(69)>0.;
+    float wA=hasA ? float(min(n,8u)) : 0.;
+    float wE=hasE ? 0.6 : 0.;
+    float wP=hasP ? 2.0 : 0.;
+    float wTot0=wA+wE+wP;
+    if(wTot0<=0.) return false;
+    // Guarantee a 15% floor per active domain so no light class is starved.
+    if(hasA) wA=max(wA,.15*wTot0);
+    if(hasE) wE=max(wE,.15*wTot0);
+    if(hasP) wP=max(wP,.15*wTot0);
+    float wTot=wA+wE+wP;
+    float pick=random1()*wTot;
+    uv=vec2(random1(),random1());
+    if(pick<wA) {
+        if(n>24u && data[91]>0u && data[90]>0u) {
+            float pmf;
+            uint idx=sampleLightTree(vec3(0),vec3(0,0,1),false,pmf);
+            if(idx==MISS || pmf<=1e-12) return false;
+            packedId=(1u<<30)|idx;
+            pDomain=(wA/wTot)*pmf;
+            return true;
+        }
+        uint idx=choose(data[88],n,random1(),false);
+        float totP=F(89);
+        float pLight=totP>0. ? (.8*max(0.,F(data[16]+14u*idx+9u))/totP+.2/float(n)) : (1./float(n));
+        packedId=(1u<<30)|idx;
+        pDomain=(wA/wTot)*pLight;
+        return true;
+    } else if(pick<wA+wE) {
+        uint k=choose(data[18],data[19],random1()*F(70),false);
+        packedId=(2u<<30)|k;
+        pDomain=wE/wTot;
+        return true;
+    } else {
+        uint w=data[14],h=data[15];
+        uint y=choose(data[12],h,random1()*F(69),true),row=data[13]+y*(w+1);
+        if(A(row+w)<=0.) return false;
+        uint x=choose(row,w,random1()*A(row+w),true);
+        packedId=(3u<<30)|(y*w+x);
+        pDomain=wP/wTot;
+        return true;
+    }
+}
+
+void centerRay(uint id,out uint px,out uint py,out vec2 origin,out vec3 p,out vec3 d) {
+    uint w=data[4];
+    px=id%w; py=id/w;
+    uint x=data[2]+px,y=data[3]+py;
+    origin=vec2(x,y)-.5*vec2(data[0],data[1]);
+    vec2 center=origin+.5;
+    vec3 eye=V(32),front=V(35),right=V(38),up=V(41);
+    bool ortho=(data[6]&256u)!=0;
+    p=ortho ? eye+(right*center.x-up*center.y)*F(45) : eye;
+    d=ortho ? front : unit(front+(right*center.x-up*center.y)*F(44));
+}
+
+bool surfaceFromRecord(uvec4 rec,uint instObj,vec3 eye,vec3 rayDir,bool ortho,out vec3 p,out vec3 v,out Surface s) {
+    if(rec.y==MISS) return false;
+    vec2 uv=unpackUnorm2x16(rec.x);
+    Hit hit=Hit(uintBitsToFloat(rec.z),uv.x,uv.y,rec.y,instObj);
+    vec3 front=V(35);
+    float denom=ortho ? 1. : max(1e-6,dot(rayDir,front));
+    float t=hit.t/denom;
+    p=eye+rayDir*t;
+    v=-rayDir;
+    s=surfaceAt(hit,v);
+    p+=s.ng*EPS;
+    return true;
+}
+
+bool proposeCandidateAt(vec3 sp,vec3 sn,out uint packedId,out vec2 uv,out float pDomain) {
+    packedId=0u; uv=vec2(0); pDomain=0.;
+    uint n=data[17];
+    bool hasA=n>0u && F(89)>0.;
+    bool hasE=emitters && data[19]>0u && F(70)>0.;
+    bool hasP=panorama && data[14]>0u && data[15]>0u && F(69)>0.;
+    float wA=hasA ? float(min(n,8u)) : 0.;
+    float wE=hasE ? 0.6 : 0.;
+    float wP=hasP ? 2.0 : 0.;
+    float wTot0=wA+wE+wP;
+    if(wTot0<=0.) return false;
+    if(hasA) wA=max(wA,.15*wTot0);
+    if(hasE) wE=max(wE,.15*wTot0);
+    if(hasP) wP=max(wP,.15*wTot0);
+    float wTot=wA+wE+wP;
+    float pick=random1()*wTot;
+    uv=vec2(random1(),random1());
+    if(pick<wA) {
+        if(n>24u && data[91]>0u && data[90]>0u) {
+            float pmf;
+            uint idx=sampleLightTree(sp,sn,true,pmf);
+            if(idx==MISS || pmf<=1e-12) return false;
+            packedId=(1u<<30)|idx;
+            pDomain=(wA/wTot)*pmf;
+            return true;
+        }
+        uint idx=choose(data[88],n,random1(),false);
+        float totP=F(89);
+        float pLight=totP>0. ? (.8*max(0.,F(data[16]+14u*idx+9u))/totP+.2/float(n)) : (1./float(n));
+        packedId=(1u<<30)|idx;
+        pDomain=(wA/wTot)*pLight;
+        return true;
+    } else if(pick<wA+wE) {
+        uint k=choose(data[18],data[19],random1()*F(70),false);
+        packedId=(2u<<30)|k;
+        pDomain=wE/wTot;
+        return true;
+    } else {
+        uint w=data[14],h=data[15];
+        uint y=choose(data[12],h,random1()*F(69),true),row=data[13]+y*(w+1);
+        if(A(row+w)<=0.) return false;
+        uint x=choose(row,w,random1()*A(row+w),true);
+        packedId=(3u<<30)|(y*w+x);
+        pDomain=wP/wTot;
+        return true;
+    }
+}
+
+void restirTemporalPass(uint id) {
+    uint px,py; vec2 origin; vec3 p,d;
+    centerRay(id,px,py,origin,p,d);
+    uint w=data[4],h=data[87],spp=data[5];
+    Hit hit=intersectRay(p,d,EPS,1e6,false);
+    bool ortho=(data[6]&256u)!=0;
+    vec3 ng=vec3(0);
+    uint key=0u;
+    float depth=0.;
+    vec3 prevVec=d;
+    Surface s;
+    bool glassOrSss=false;
+    bool rippled=false;
+    if(hit.tri!=MISS) {
+        key=hit.obj+1u;
+        uint m=material(key-1u);
+        s=surfaceAt(hit,-d);
+        ng=s.ng;
+        glassOrSss=(s.transmission>0.)||(s.subsurface>0.);
+        rippled=F(m+10)>0.;
+        vec3 point=p+d*hit.t;
+        depth=dot(point-V(32),V(35));
+        if(data[85]!=0u && data[m+44]!=0u) {
+            uint k=m+45u;
+            point=V(k)*point.x+V(k+4u)*point.y+V(k+8u)*point.z+V(k+12u);
+        }
+        prevVec=point-V(71);
+    }
+    float z=dot(prevVec,V(74));
+    vec2 projected=vec2(dot(prevVec,V(77)),-dot(prevVec,V(80)));
+    projected/=ortho ? F(84) : max(z,1e-6)*F(83);
+    vec2 velocity=projected-(origin+.5);
+    if(ortho && key==0u) velocity=vec2(0);
+    if(z<=0.) velocity=vec2(60000.);
+
+    // Always write geometry and motion vector so SVGF can skip re-tracing.
+    repro[id].lobes.w=packHalf2x16(clamp(velocity,-60000.,60000.));
+    repro[id].geom=uvec4(key,packSnorm4x8(vec4(ng,0.)),floatBitsToUint(depth),
+                         floatBitsToUint(key==0u?0.:z));
+
+    bool temporalValid=false;
+    uint qIdx=0u;
+    float age=0.,lumaD=0.,lumaS=0.,varD=0.,varS=0.;
+    if(data[86]!=0u && abs(velocity.x)<50000. && abs(velocity.y)<50000.) {
+        ivec2 q=ivec2(round(vec2(px,py)+velocity));
+        if(q.x>=0 && q.x<int(w) && q.y>=0 && q.y<int(h)) {
+            uint qi=uint(q.y)*w+uint(q.x);
+            Reprojection hRec=prevHist[qi];
+            float expected=key==0u?0.:z;
+            if(hRec.geom.x==key && abs(uintBitsToFloat(hRec.geom.z)-expected)<=.002+.02*expected &&
+               (key==0u || dot(ng,unpackSnorm4x8(hRec.geom.y).xyz)>=.88)) {
+                temporalValid=true;
+                qIdx=qi;
+                age=float(hRec.geom.w);
+                vec4 hd=vec4(unpackHalf2x16(hRec.lobes.x),unpackHalf2x16(hRec.lobes.y));
+                vec4 hs=vec4(unpackHalf2x16(hRec.lobes.z),unpackHalf2x16(hRec.lobes.w));
+                lumaD=luminance(hd.rgb);
+                lumaS=luminance(hs.rgb);
+                varD=max(0.,hd.w*hd.w-lumaD*lumaD);
+                varS=max(0.,hs.w*hs.w-lumaS*lumaS);
+            }
+        }
+    }
+
+    // Adaptive sample count derived strictly from previous frame's SVGF history.
+    uint targetSpp=spp;
+    if(adaptiveEnabled && spp>=4u) {
+        uint minSpp=max(2u,(spp+3u)/4u);
+        if(!temporalValid || age<2. || glassOrSss) {
+            targetSpp=spp;
+        } else if(key==0u && !mist) {
+            bool edge=false;
+            ivec2 qBase=ivec2(int(qIdx%w),int(qIdx/w));
+            ivec2 offs[4]=ivec2[4](ivec2(-1,0),ivec2(1,0),ivec2(0,-1),ivec2(0,1));
+            for(int k=0;k<4;k++) {
+                ivec2 nq=clamp(qBase+offs[k],ivec2(0),ivec2(int(w)-1,int(h)-1));
+                if(prevHist[uint(nq.y)*w+uint(nq.x)].geom.x!=0u) { edge=true; break; }
+            }
+            targetSpp=edge?spp:minSpp;
+        } else {
+            float lumaTot=lumaD+lumaS;
+            // Perceptual floor prevents dark interior walls from collapsing to minSpp=2
+            // when low-energy indirect variance is masked by a large constant offset.
+            float denom=max(lumaTot,.015);
+            float relStdErr=sqrt((varD+varS)/max(1.,age))/denom;
+            float varBoost=clamp((relStdErr-.015)/.10,0.,1.);
+            float motionBoost=clamp(length(velocity)*.12,0.,1.);
+            float ageBoost=clamp((6.-age)/6.,0.,.6);
+            float frac=max(varBoost,max(motionBoost,ageBoost));
+            uint darkFloor=(lumaTot<.15 || age<6.) ? max(4u,(spp+1u)/2u) : minSpp;
+            targetSpp=clamp(uint(round(mix(float(darkFloor),float(spp),frac))),darkFloor,spp);
+        }
+    }
+    restirDirect[id].specAndSpp.w=uintBitsToFloat(targetSpp&0xffffu);
+
+    if(!restirEnabled) return;
+    uint dbgFlags=data[97];
+    bool allowDiTemporal=(dbgFlags&1u)==0u;
+    bool allowOutlierClamp=(dbgFlags&16u)==0u;
+    if(hit.tri==MISS || glassOrSss || rippled) {
+        resOut[id]=Reservoir(uvec4(0u),uvec4(0u,MISS,0u,0u),uvec4(MISS,0u,0u,0u));
+        restirDirect[id].diffIrrad=vec4(0,0,0,-1.);
+        return;
+    }
+
+    state=((data[3]+py)*data[0]+(data[2]+px)+9151u)^(data[31]*0x85ebca6bu+0x9e3779b9u)^(data[92]*0x9e3779b9u);
+    vec3 sp=p+d*hit.t+s.ng*EPS,v=-d;
+    // Four independent visibility-checked RIS draws cut behind-wall occlusion failure from p^2 to p^4
+    // (crucial in interiors surrounded by occluded exterior/street lights).
+    uint mDraw=6u;
+    uint winId=0u;
+    vec2 winUv=vec2(0);
+    float winPHat=0.,W=0.;
+    uint M=0u;
+    for(uint rIdx=0u;rIdx<4u;rIdx++) {
+        uint dId=0u; vec2 dUv=vec2(0); float dPHat=0.,dWSum=0.;
+        for(uint k=0u;k<mDraw;k++) {
+            uint cid; vec2 cuv; float pDom;
+            if(!proposeCandidateAt(sp,s.n,cid,cuv,pDom)) continue;
+            vec3 ld,dc,sc,di; float ldist;
+            float ph=evalCandidate(cid,cuv,sp,v,s,ld,ldist,dc,sc,di);
+            float wCand=ph/max(1e-30,pDom);
+            dWSum+=wCand;
+            if(wCand>0. && random1()*dWSum<wCand) {
+                dId=cid; dUv=cuv; dPHat=ph;
+            }
+        }
+        float dW=(dPHat>0.) ? (dWSum/(float(mDraw)*dPHat)) : 0.;
+        if(dW>0.) {
+            vec3 ld,dc,sc,di; float ldist;
+            if(evalCandidate(dId,dUv,sp,v,s,ld,ldist,dc,sc,di)<=0. ||
+               intersectRay(sp,ld,EPS,ldist-EPS,true).tri!=MISS) {
+                dW=0.;
+            }
+        }
+        if(rIdx==0u) {
+            winId=dId; winUv=dUv; winPHat=dPHat; W=dW; M=mDraw;
+        } else {
+            float w0=winPHat*W*float(M);
+            float w1=dPHat*dW*float(mDraw);
+            float tot=w0+w1;
+            M+=mDraw;
+            if(w1>0. && random1()*tot<w1) {
+                winId=dId; winUv=dUv; winPHat=dPHat;
+            }
+            W=(winPHat>0.) ? (tot/(float(M)*winPHat)) : 0.;
+        }
+    }
+    uint tempFlag=0u;
+    if(temporalValid && allowDiTemporal) {
+        Reservoir prev=resIn[qIdx];
+        if(prev.surface.y!=MISS) {
+            uint prevCap=(length(velocity)>0.5 || data[85]!=0u) ? 4u : 20u;
+            uint prevM=min(prev.sampleData.w&0x7fffffffu,prevCap);
+            float prevW=uintBitsToFloat(prev.sampleData.z);
+            if(prevM>0u && prevW>=0. && !isnan(prevW) && !isinf(prevW)) {
+                uint pid=prev.sampleData.x;
+                vec2 puv=unpackUnorm2x16(prev.sampleData.y);
+                vec3 ld,dc,sc,di; float ldist;
+                float pHatPrev=evalCandidate(pid,puv,sp,v,s,ld,ldist,dc,sc,di);
+                float wCanon=winPHat*W*float(M);
+                float wTemp=pHatPrev*prevW*float(prevM);
+                float totalW=wCanon+wTemp;
+                M+=prevM;
+                if(wTemp>0. && random1()*totalW<wTemp) {
+                    winId=pid; winUv=puv; winPHat=pHatPrev; tempFlag=0x80000000u;
+                }
+                W=(winPHat>0.) ? (totalW/(float(M)*winPHat)) : 0.;
+            }
+        }
+    }
+    if(isnan(W)||isinf(W)||W<0.) W=0.;
+    vec2 bary=vec2(hit.u,hit.v);
+    resOut[id]=Reservoir(
+        uvec4(winId,packUnorm2x16(winUv),floatBitsToUint(W),M|tempFlag),
+        uvec4(packUnorm2x16(bary),hit.tri,floatBitsToUint(depth),packSnorm4x8(vec4(s.ng,0.))),
+        uvec4(hit.obj,0u,0u,0u)
+    );
+}
+
+void restirSpatialPass(uint id) {
+    Reservoir center=resIn[id];
+    uint sppBits=floatBitsToUint(restirDirect[id].specAndSpp.w)&0xffffu;
+    if(center.surface.y==MISS) {
+        resOut[id]=center;
+        restirDirect[id].diffIrrad=vec4(0,0,0,-1.);
+        restirDirect[id].specAndSpp=vec4(0,0,0,uintBitsToFloat(sppBits));
+        return;
+    }
+    uint px,py; vec2 origin; vec3 eye,rayDir;
+    centerRay(id,px,py,origin,eye,rayDir);
+    bool ortho=(data[6]&256u)!=0;
+    vec3 cp,cv; Surface cs;
+    surfaceFromRecord(center.surface,center.inst.x,eye,rayDir,ortho,cp,cv,cs);
+    float cz=uintBitsToFloat(center.surface.z);
+    uint w=data[4],h=data[87];
+
+    uint cId=center.sampleData.x;
+    vec2 cUv=unpackUnorm2x16(center.sampleData.y);
+    float cW=uintBitsToFloat(center.sampleData.z);
+    uint cM=center.sampleData.w&0x7fffffffu;
+    bool cTempReused=(center.sampleData.w&0x80000000u)!=0u;
+
+    vec3 ld,dc,sc,di; float ldist;
+    float pHatC=evalCandidate(cId,cUv,cp,cv,cs,ld,ldist,dc,sc,di);
+
+    // Multiple Pairwise-MIS spatial draws reduce single-frame direct variance
+    // and provide an empirical variance estimate for SVGF.
+    uint dbgFlags=data[97];
+    bool allowDiSpatial=(dbgFlags&2u)==0u;
+    bool allowOutlierClamp=(dbgFlags&16u)==0u;
+    uint S=4u;
+    const uint K=2u;
+    state=((data[3]+py)*data[0]+(data[2]+px)+31337u)^(data[31]*0xc2b2ae35u+0x27d4eb2fu)^(data[92]*0x85ebca6bu);
+
+    vec3 sumDiff=vec3(0),sumSpec=vec3(0);
+    float sumL=0.,sumL2=0.;
+    for(uint draw=0u;draw<S;draw++) {
+        Reservoir nRes[K];
+        vec3 nP[K],nV[K];
+        Surface nS[K];
+        uint kValid=0u;
+        for(uint k=0u;allowDiSpatial && k<K;k++) {
+            float ang=random1()*2.*PI;
+            float rad=10.*sqrt(random1());
+            ivec2 q=ivec2(int(px)+int(round(cos(ang)*rad)),int(py)+int(round(sin(ang)*rad)));
+            if(q.x<0 || q.x>=int(w) || q.y<0 || q.y>=int(h)) continue;
+            uint qi=uint(q.y)*w+uint(q.x);
+            if(qi==id) continue;
+            Reservoir nr=resIn[qi];
+            if(nr.surface.y==MISS) continue;
+            float nz=uintBitsToFloat(nr.surface.z);
+            if(abs(cz-nz)>.05*cz+.01) continue;
+            if(dot(cs.ng,unpackSnorm4x8(nr.surface.w).xyz)<.9) continue;
+            uint npx,npy; vec2 norigin; vec3 neye,ndir;
+            centerRay(qi,npx,npy,norigin,neye,ndir);
+            surfaceFromRecord(nr.surface,nr.inst.x,neye,ndir,ortho,nP[kValid],nV[kValid],nS[kValid]);
+            nRes[kValid]=nr;
+            kValid++;
+        }
+
+        uint winId=cId;
+        vec2 winUv=cUv;
+        float winPHat=pHatC;
+        bool fromNeighbor=false;
+        float W=cW;
+        uint outM=cM;
+
+        if(kValid>0u) {
+            float invK=1./float(kValid);
+            float cScaled=float(cM)*invK;
+            float mC=0.,wSum=0.;
+            float mAll=float(cM);
+            for(uint j=0u;j<kValid;j++) {
+                uint nid=nRes[j].sampleData.x;
+                vec2 nuv=unpackUnorm2x16(nRes[j].sampleData.y);
+                float nW=uintBitsToFloat(nRes[j].sampleData.z);
+                uint nM=nRes[j].sampleData.w&0x7fffffffu;
+                mAll+=float(nM);
+
+                float pHatC_at_N=evalCandidate(cId,cUv,nP[j],nV[j],nS[j],ld,ldist,dc,sc,di);
+                // Visibility-aware Pairwise MIS eliminates dark halos at shadow boundaries.
+                if(nW<=0. && pHatC_at_N>0.) {
+                    if(intersectRay(nP[j],ld,EPS,ldist-EPS,true).tri!=MISS)
+                        pHatC_at_N=0.;
+                }
+                float dC=float(nM)*pHatC_at_N+cScaled*pHatC;
+                if(dC>0.) mC+=invK*(cScaled*pHatC)/dC;
+                else mC+=invK;
+
+                if(nW>0. && nM>0u) {
+                    float pHatN_at_C=evalCandidate(nid,nuv,cp,cv,cs,ld,ldist,dc,sc,di);
+                    float pHatN_at_N=evalCandidate(nid,nuv,nP[j],nV[j],nS[j],ld,ldist,dc,sc,di);
+                    float dN=float(nM)*pHatN_at_N+cScaled*pHatN_at_C;
+                    if(dN>0. && pHatN_at_C>0.) {
+                        float wN=invK*(float(nM)*pHatN_at_N/dN)*pHatN_at_C*nW;
+                        wSum+=wN;
+                        if(wN>0. && random1()*wSum<wN) {
+                            winId=nid; winUv=nuv; winPHat=pHatN_at_C; fromNeighbor=true;
+                        }
+                    }
+                }
+            }
+            float wC=mC*pHatC*cW;
+            if(wC>0.) {
+                wSum+=wC;
+                if(random1()*wSum<wC) {
+                    winId=cId; winUv=cUv; winPHat=pHatC; fromNeighbor=false;
+                }
+            }
+            W=(winPHat>0.) ? (wSum/winPHat) : 0.;
+            outM=min(uint(mAll),20u);
+        }
+
+        if(W>0. && (fromNeighbor || cTempReused)) {
+            if(evalCandidate(winId,winUv,cp,cv,cs,ld,ldist,dc,sc,di)<=0. ||
+               intersectRay(cp,ld,EPS,ldist-EPS,true).tri!=MISS) {
+                W=0.;
+            }
+        }
+        if(isnan(W)||isinf(W)||W<0.) W=0.;
+        if(draw==0u) {
+            resOut[id]=Reservoir(
+                uvec4(winId,packUnorm2x16(winUv),floatBitsToUint(W),min(outM,20u)),
+                center.surface,
+                center.inst
+            );
+        }
+        vec3 outDiff=vec3(0),outSpec=vec3(0);
+        if(W>0. && evalCandidate(winId,winUv,cp,cv,cs,ld,ldist,dc,sc,di)>0.) {
+            outDiff=di*W;
+            outSpec=sc*W;
+            if(any(isnan(outDiff))||any(isinf(outDiff))) outDiff=vec3(0);
+            if(any(isnan(outSpec))||any(isinf(outSpec))) outSpec=vec3(0);
+            outDiff=max(outDiff,vec3(0));
+            outSpec=max(outSpec,vec3(0));
+            if(allowOutlierClamp) {
+                outDiff=min(outDiff,vec3(16.));
+                outSpec=min(outSpec,vec3(16.));
+            }
+        }
+        sumDiff+=outDiff;
+        sumSpec+=outSpec;
+        float ls=luminance(outDiff*cs.color+outSpec);
+        sumL+=ls;
+        sumL2+=ls*ls;
+    }
+    float invS=1./float(S);
+    float meanL=sumL*invS;
+    float varDirect=max(0.,(sumL2-float(S)*meanL*meanL)/float(S-1u))*invS;
+    if(allowOutlierClamp)
+        varDirect=min(varDirect,max(.05,meanL*meanL*4.));
+    uint stdBits=packHalf2x16(vec2(min(sqrt(varDirect),65504.),0.))&0xffffu;
+    restirDirect[id].diffIrrad=vec4(sumDiff*invS,cz);
+    restirDirect[id].specAndSpp=vec4(sumSpec*invS,uintBitsToFloat(sppBits|(stdBits<<16u)));
+}
+vec3 contribution(vec3 c) {
+    if(any(isnan(c))||any(isinf(c))) return vec3(0);
+    c=max(c,vec3(0));
+    if(indirect) c=min(c,vec3(10));
+    if(diagnostics || svgf) {
+        if(indirect) lightIndirect+=c; else lightDirect+=c;
+        if(transmitted) transmissionPass+=c;
+        if(inFog) volumePass+=c;
+        if(indirect && !inFog) {
+            if(glossy) specularPass+=c; else diffusePass+=c;
+        }
+    }
+    return c;
+}
+bool survive(inout vec3 weight) {
+    float q=clamp(peak(weight),.05,.95);
+    if(random1()>=q) return false;
+    weight/=q;
+    return true;
+}
+vec3 evalSky(vec3 d,bool lastSpecular,float prevPdf) {
+    if(!panorama) return F(57)*mix(V(51),d.z>0.?V(48):V(54),sqrt(abs(d.z)));
+    float pdf;
+    vec3 sky=environment(vec2(.5-atan(d.y,d.x)/(2.*PI),acos(clamp(d.z,-1.,1.))/PI),pdf);
+    if(!lastSpecular) sky*=mis(prevPdf,pdf);
+    return sky;
+}
+void applyWaterRipple(uint m,vec3 p,inout vec3 n) {
+    if(F(m+10)<=0.) return;
+    float t=F(96);
+    vec2 q=p.xy+vec2(0.,t*1.4),slope=vec2(0);
+    for(int j=0;j<7;j++) {
+        vec2 k=vec2(13+9*j,56+15*j);
+        slope+=normalize(k)*cos(dot(k,q)+t*(2.2+.7*float(j))+sin(q.x*24.))/(1.+.4*j);
+        q.x=-q.x;
+    }
+    n=unit(n+vec3(slope*F(m+10),0));
+}
+bool traceSubsurfaceWalk(uint object,uint m,inout vec3 p,inout vec3 d,inout Surface s,inout vec3 weight) {
+    vec3 q=p-s.ng*EPS,dir=cosineDir(-s.ng);
+    for(int step=0;step<48;step++) {
+        float dist=-max(F(m+22),2.*EPS)*log(max(1e-7,1.-random1()));
+        Hit walk=intersectRay(q,dir,1e-6,dist,false);
+        if(walk.tri!=MISS) {
+            if(walk.obj!=object) return false;
+            p=q+dir*walk.t;
+            s=surfaceAt(walk,dir);
+            d=-s.n;
+            return true;
+        }
+        q+=dir*dist;
+        weight*=sqrt(s.color);
+        dir=phaseDir(dir,0.);
+    }
+    return false;
+}
+bool matchesCanonicalGbuffer(uint id,uint object,vec3 p,vec3 ng) {
+    float rDepth=uintBitsToFloat(repro[id].geom.z);
+    float hitDepth=dot(p-V(32),V(35));
+    return rDepth>0. && repro[id].geom.x==(object+1u) &&
+           abs(hitDepth-rDepth)<=.02+.05*rDepth &&
+           dot(ng,unpackSnorm4x8(repro[id].geom.y).xyz)>=.9;
+}
+bool lookupRestirDi(uint id,vec3 p,vec3 v,Surface s,out vec3 directBase,out vec3 directSpec) {
+    directBase=vec3(0); directSpec=vec3(0);
+    if(!restirEnabled || restirDirect[id].diffIrrad.w<=0.) return false;
+    directBase=restirDirect[id].diffIrrad.rgb*s.color;
+    directSpec=restirDirect[id].specAndSpp.rgb;
+    // On sharp glossy surfaces, blend the multi-draw spatial average with the
+    // visibility-checked canonical reservoir to retain subpixel sharpness without 4x noise.
+    if(s.rough<.25) {
+        Reservoir r=resIn[id];
+        float rW=uintBitsToFloat(r.sampleData.z);
+        if(r.surface.y!=MISS && rW>0.) {
+            vec3 ld,dc,sc,di; float ldist;
+            if(evalCandidate(r.sampleData.x,unpackUnorm2x16(r.sampleData.y),
+                             p+s.ng*EPS,v,s,ld,ldist,dc,sc,di)>0. &&
+               intersectRay(p+s.ng*EPS,ld,EPS,ldist-EPS,true).tri==MISS) {
+                vec3 aaSpec=sc*rW;
+                if(!any(isnan(aaSpec)) && !any(isinf(aaSpec))) {
+                    float blend=smoothstep(.04,.25,s.rough);
+                    directSpec=mix(max(aaSpec,vec3(0)),directSpec,blend);
+                }
+            }
+        }
+    }
+    return true;
+}
+vec3 trace(vec3 p,vec3 d) {
+    vec3 L=vec3(0),weight=vec3(1);
+    bool guide=true,lastSpecular=true;
+    float prevPdf=0;
+    int diffuse=0,scattering=0;
+    indirect=false; transmitted=false; inFog=false; glossy=false;
+    primaryGlass=false;
+    layers=0; band=-1;
+    for(int depth=0;depth<MAX_DEPTH;depth++) {
+        Hit hit=intersectRay(p,d,EPS,1e6,false);
+        bool fog=false;
+        if(glass && layers>0) weight*=exp(-V(media[layers-1]+11)*hit.t);
+        else if(mist) {
+            float near,len=segment(p,d,hit.t,near);
+            if(len>0) {
+                float flight=-log(1-random1())/F(67);
+                if(flight<len) {
+                    p+=d*(near+flight);
+                    fog=true; inFog=true;
+                    weight*=V(64);
+                }
+            }
+        }
+        Surface s;
+        uint object=VOLUME;
+        bool more=depth+1<MAX_DEPTH;
+        bool usedSubsurface=false;
+        if(fog) {
+            more=more && (int(data[7])<0 || scattering<int(data[7]));
+            if(guide) { albedo+=vec3(.2); guide=false; }
+        } else {
+            if(hit.tri==MISS) {
+                vec3 value=contribution(weight*evalSky(d,lastSpecular,prevPdf));
+                L+=value; skyPass+=value;
+                if(guide) albedo+=vec3(.2);
+                break;
+            }
+            if(depth==0) alpha++;
+            object=hit.obj;
+            uint m=material(object);
+            s=surfaceAt(hit,-d);
+            p+=d*hit.t;
+            applyWaterRipple(m,p,s.n);
+            vec3 emission=V(m+14);
+            if(peak(emission)>0) {
+                float c=abs(dot(s.ng,-d));
+                if(!lastSpecular && F(m+4)<0 && data[19]>0 && c>1e-6)
+                    emission*=mis(prevPdf,luminance(emission)/F(70)*hit.t*hit.t/c);
+                vec3 value=contribution(weight*emission);
+                L+=value; emissionPass+=value;
+            }
+            if(glass && (s.transmission>=1 || (s.transmission>0 && random1()<s.transmission))) {
+                if(depth==0) primaryGlass=true;
+                if(!scatterGlass(m,s,p,d,weight,true)) break;
+                transmitted=transmitted || dot(s.ng,d)<0;
+                lastSpecular=true;
+                if(guide && dot(s.ng,d)>0) {
+                    albedo+=vec3(.1); normal+=s.n; guide=false;
+                }
+                continue;
+            }
+            if(guide) { albedo+=s.color; normal+=s.n; guide=false; }
+            if(subsurface && s.entering && s.subsurface>0 && random1()<s.subsurface*(1-s.metal)) {
+                usedSubsurface=true;
+                if(!traceSubsurfaceWalk(object,m,p,d,s,weight)) break;
+            }
+            more=more && diffuse<4;
+        }
+
+        vec3 v=-d,base=vec3(0),directBase;
+        vec3 sum=gatherLight(object,p,v,s,base);
+        bool usedRestir=false;
+        if(restirEnabled && depth==0 && !indirect && !fog && !usedSubsurface && s.transmission<=0. &&
+           matchesCanonicalGbuffer(currentPixelId,object,p,s.ng)) {
+            vec3 directSpec;
+            if(lookupRestirDi(currentPixelId,p,v,s,directBase,directSpec)) {
+                sum+=directBase+directSpec;
+                usedRestir=true;
+            }
+        }
+        if(!fog) p+=s.ng*EPS;
+        if(!usedRestir) sum+=lighting(p,v,s,fog,indirect,more,directBase);
+        L+=contribution(weight*sum);
+        if((diagnostics || svgf) && !indirect && !fog) {
+            base+=directBase;
+            diffusePass+=weight*base;
+            specularPass+=max(weight*(sum-base),vec3(0));
+        }
+        if(!more) break;
+        if(fog) {
+            if(++scattering>3 && !survive(weight)) break;
+            d=phaseDir(d,F(68));
+            prevPdf=phaseHG(dot(-v,d),F(68));
+        } else {
+            float nv=max(.001,dot(s.n,v));
+            float r0=(s.ior-1)/(s.ior+1);
+            vec2 lut=lookup(nv,s.rough);
+            float fCoat=clamp(r0*r0*lut.x+lut.y,0.,.999);
+            float pSpec=specularProb(s,s.ior,nv);
+            vec3 incomingWeight=weight;
+            if(random1()<pSpec) {
+                if(!indirect) glossy=true;
+                float a=s.rough*s.rough;
+                bool coat=s.coat>0 && random1()<.5*s.coat;
+                vec3 h=glassNormal(s.n,v,coat?max(.044722,s.coatRoughness):s.rough,
+                                   coat?1.:aspectRatio(s));
+                d=reflect(-v,h);
+                float nl=dot(s.n,d),vh=max(0.,dot(v,h));
+                if(nl<=0 || vh<=0 || dot(d,s.ng)<=0) break;
+                vec3 msMetal=1+s.color*(1/max(lut.x+lut.y,.05)-1);
+                vec3 fSpec=mix(vec3(dielectric(vh,1/s.ior)),fresnel(s.color,vh)*msMetal,s.metal);
+                float lamV=lambdaGGX(nv,a);
+                weight*=fSpec*((1+lamV)/(1+lamV+lambdaGGX(nl,a))/pSpec);
+            } else {
+                d=cosineDir(s.n);
+                if(dot(d,s.ng)<0) break;
+                weight*=(1-s.metal)*(1-fCoat)*s.color/(1-pSpec);
+                diffuse++;
+            }
+            prevPdf=bsdfPdf(s,s.ior,v,d);
+            if(coatings && (s.coat>0 || s.anisotropy>0 || s.sheen>0 || s.film>0))
+                weight=incomingWeight*response(s,s.ior,v,d,dot(s.n,d),true)*
+                       (dot(s.n,d)/max(1e-12,prevPdf));
+            if(depth>=3 && !survive(weight)) break;
+        }
+        lastSpecular=false;
+        indirect=true;
+    }
+    return L;
+}
+
+float filterOffset(float u) {
+    float x=u*1024;
+    uint k=min(uint(x),1023u);
+    return mix(A(data[9]+k),A(data[9]+k+1),x-k);
+}
+// The motion vector points from the current pixel centre to the same point
+// in the previous crop. Linear camera depth is comparable after projection.
+void motionAt(uint id,Hit hit,vec3 p,vec3 d,vec2 origin,vec3 spec,vec2 noise) {
+    vec3 n=vec3(0);
+    uint key=0;
+    float depth=0.;
+    vec3 prev=d;
+    bool ortho=(data[6]&256u)!=0;
+    if(hit.tri!=MISS) {
+        key=hit.obj+1;
+        uint m=material(key-1);
+        n=surfaceAt(hit,-d).ng;
+        vec3 point=p+d*hit.t;
+        depth=dot(point-V(32),V(35));
+        if(data[85]!=0 && data[m+44]!=0) {
+            uint k=m+45;
+            point=V(k)*point.x+V(k+4)*point.y+V(k+8)*point.z+V(k+12);
+        }
+        prev=point-V(71);
+    }
+    float z=dot(prev,V(74));
+    vec2 projected=vec2(dot(prev,V(77)),-dot(prev,V(80)));
+    projected/=ortho ? F(84) : max(z,1e-6)*F(83);
+    vec2 velocity=projected-(origin+.5);
+    if(ortho && key==0) velocity=vec2(0);
+    if(z<=0.) velocity=vec2(60000.);
+    spec=clamp(spec,vec3(0),vec3(65504));
+    repro[id].lobes=uvec4(packHalf2x16(spec.xy),packHalf2x16(vec2(spec.z,min(sqrt(noise.y),65504.))),
+                          floatBitsToUint(noise.x),packHalf2x16(clamp(velocity,-60000.,60000.)));
+    repro[id].geom=uvec4(key,packSnorm4x8(vec4(n,0)),floatBitsToUint(depth),
+                         floatBitsToUint(key==0?0.:z));
+}
+void renderPixel(uint id,uint i) {
+    bool diagnostic=diagnostics;
+    uint w=data[4],h=data[87];
+    uint px,py,pixelId;
+    if(data[30]!=0u && !diagnostic && (restirEnabled || adaptiveEnabled)) {
+        uint tileIdx=id>>6,lane=id&63u;
+        uint tilesX=(w+7u)>>3;
+        px=(tileIdx%tilesX)*8u+(lane&7u);
+        py=(tileIdx/tilesX)*8u+(lane>>3);
+        if(px>=w || py>=h) return;
+        pixelId=py*w+px;
+    } else {
+        px=id%w; py=id/w;
+        pixelId=id;
+    }
+    currentPixelId=pixelId;
+    uint x=data[2]+px,y=data[3]+py,maxSpp=data[5];
+    uint sppVar=(adaptiveEnabled || restirEnabled) ? floatBitsToUint(restirDirect[pixelId].specAndSpp.w) : 0u;
+    uint spp=adaptiveEnabled ? clamp(sppVar&0xffffu,1u,maxSpp) : maxSpp;
+    float restirStd=restirEnabled ? unpackHalf2x16(sppVar>>16u).x : 0.;
+    float restirVar=restirStd*restirStd;
+    vec2 origin=vec2(x,y)-.5*vec2(data[0],data[1]);
+    vec3 eye=V(32),front=V(35),right=V(38),up=V(41);
+    state=(y*data[0]+x+1771)^(data[31]*0x9e3779b9u)^(data[92]*0x9e3779b9u);
+    vec3 spec=vec3(0);
+    vec2 moments=vec2(0);
+    vec2 shift;
+    shift.y=random1(); shift.x=random1();
+    vec3 color=vec3(0);
+    albedo=vec3(0); normal=vec3(0); alpha=0;
+    lightDirect=vec3(0); lightIndirect=vec3(0);
+    diffusePass=vec3(0); specularPass=vec3(0); transmissionPass=vec3(0);
+    emissionPass=vec3(0); volumePass=vec3(0); skyPass=vec3(0);
+    float variance=0;
+    for(uint j=0;j<spp;j++) {
+        vec3 p,d;
+        if((data[6]&256u)!=0) {
+            vec2 box;
+            box.y=random1(); box.x=random1();
+            vec2 xy=(origin+box)*F(45);
+            p=eye+right*xy.x-up*xy.y; d=front;
+        } else {
+            vec2 jitter=fract(shift+vec2(float(j)/spp,j*.61803399));
+            vec2 xy=(origin+vec2(filterOffset(jitter.x),filterOffset(jitter.y)))*F(44);
+            vec2 lens=disk()*(F(47)*.5);
+            vec3 offset=right*lens.x+up*lens.y;
+            p=eye+offset;
+            d=unit(front+right*xy.x-up*xy.y-offset/F(46));
+        }
+        vec3 before=specularPass;
+        vec3 c=trace(p,d);
+        if(svgf) {
+            // Keep the split energy conserving, including paths through glass.
+            vec3 s=primaryGlass ? c : clamp(specularPass-before,vec3(0),c);
+            spec+=s;
+            vec2 y=vec2(luminance(c-s),luminance(s));
+            moments+=y*y;
+        }
+        color+=c;
+        variance+=luminance(c)*luminance(c);
+    }
+    color/=spp;
+    float mean=luminance(color);
+    float sampleVariance=spp>1?max(0.,(variance-spp*mean*mean)/(spp-1)):0.;
+    uint o=i*40;
+    if(data[30]!=0) {
+        vec3 a=albedo/spp,n=normal/spp;
+        film[pixelId].rgba=vec4(color,alpha/spp);
+        film[pixelId].guide=uvec4(packHalf2x16(a.xy),packHalf2x16(vec2(a.z,n.x)),
+                                  packHalf2x16(n.yz),floatBitsToUint(sampleVariance/spp+restirVar));
+    } else {
+        o=i*(diagnostic?50:10);
+        store3(o,color); store3(o+3,albedo/spp); store3(o+6,normal/spp); pixels[o+9]=alpha;
+        o+=10;
+    }
+    if(!diagnostic && !svgf) return;
+    if(svgf && (restirEnabled || adaptiveEnabled) && !diagnostic) {
+        spec/=spp;
+        vec2 meanL=vec2(luminance(color-spec),luminance(spec));
+        vec2 noise=max(vec2(0),moments/spp-meanL*meanL)/max(1.,float(spp)-1.);
+        noise+=vec2(restirVar,restirVar*.25);
+        spec=clamp(spec,vec3(0),vec3(65504));
+        repro[pixelId].lobes.xyz=uvec3(packHalf2x16(spec.xy),
+                                       packHalf2x16(vec2(spec.z,min(sqrt(noise.y),65504.))),
+                                       floatBitsToUint(noise.x));
+        return;
+    }
+    vec2 center=origin+.5;
+    bool ortho=(data[6]&256u)!=0;
+    vec3 p=ortho ? eye+(right*center.x-up*center.y)*F(45) : eye;
+    vec3 d=ortho ? front : unit(front+(right*center.x-up*center.y)*F(44));
+    Hit hit=intersectRay(p,d,EPS,1e6,false);
+    if(svgf) {
+        spec/=spp;
+        vec2 meanL=vec2(luminance(color-spec),luminance(spec));
+        vec2 noise=max(vec2(0),moments/spp-meanL*meanL)/max(1.,float(spp)-1.);
+        noise+=vec2(restirVar,restirVar*.25);
+        motionAt(pixelId,hit,p,d,origin,spec,noise);
+    }
+    if(!diagnostic) return;
+    store3(o,color); store3(o+3,lightDirect/spp); store3(o+6,lightIndirect/spp);
+    store3(o+9,diffusePass/spp); store3(o+12,specularPass/spp);
+    store3(o+15,transmissionPass/spp); store3(o+18,emissionPass/spp);
+    store3(o+21,volumePass/spp); store3(o+24,skyPass/spp);
+    pixels[o+39]=sampleVariance;
+
+    if(hit.tri==MISS) {
+        for(uint k=27;k<39;k++) pixels[o+k]=0;
+    } else {
+        Surface s=surfaceAt(hit,-d);
+        store3(o+27,p+d*hit.t); store3(o+30,s.n); store3(o+33,s.color);
+        pixels[o+36]=hit.t;
+        pixels[o+37]=float(hit.obj+1);
+        pixels[o+38]=float(triangles[hit.tri].face+1);
+    }
+}
+
+// Wavefront Path Tracing + ReSTIR GI passes.
+const uint WF_LAST_SPEC = 1u<<10;
+const uint WF_INDIRECT  = 1u<<11;
+const uint WF_IN_FOG    = 1u<<13;
+const uint WF_GLOSSY    = 1u<<14;
+const uint WF_PRIM_GLS  = 1u<<15;
+const uint WF_GUIDE_DN  = 1u<<16;
+const uint WF_GI_CAP    = 1u<<18;
+const uint WF_GI_SEC    = 1u<<19;
+const uint WF_IN_MED    = 1u<<22;
+
+void wfCommitSample(uint id,vec3 sampleL,vec3 sampleSpec,bool primGlass,
+                    vec3 giL,float giBouncePdf,uint flags,vec4 giPt) {
+    sampleL=clamp(max(sampleL,vec3(0)),vec3(0),vec3(1e5));
+    if(any(isnan(sampleL))||any(isinf(sampleL))) sampleL=vec3(0);
+    if(restirGiEnabled && (flags&WF_GI_CAP)!=0u && (flags&WF_GI_SEC)!=0u) {
+        giL=clamp(max(giL,vec3(0)),vec3(0),vec3(10));
+        if(any(isnan(giL))||any(isinf(giL))) giL=vec3(0);
+        uint cnts=floatBitsToUint(wfPaths[id].accNormal.w);
+        uint gCnt=(cnts&0xffffu)+1u;
+        uint sCnt=cnts>>16u;
+        wfPaths[id].accNormal.w=uintBitsToFloat((gCnt&0xffffu)|(sCnt<<16u));
+        float wSum=wfPaths[id].giAccum.w;
+        // Include cos(theta_v) in pHat so cosine-hemisphere pdf (cos/PI) cancels cleanly
+        // and grazing angles never explode via 1/cos(theta_v).
+        float cosV=clamp(giBouncePdf*PI,1e-4,1.);
+        float lumL=luminance(giL);
+        float pHat=lumL*cosV;
+        float wCand=PI*lumL;
+        wSum+=wCand;
+        wfPaths[id].giAccum.w=wSum;
+        GIReservoir res=giInit[id];
+        float winPHat=uintBitsToFloat(res.meta.w);
+        if(gCnt==1u || (wCand>0. && random1()*wSum<wCand)) {
+            res.x_s_n_s=giPt;
+            res.L_o_W=vec4(giL,0.);
+            winPHat=pHat;
+        }
+        float W=(winPHat>0.) ? (wSum/(float(gCnt)*winPHat)) : 0.;
+        if(isnan(W)||isinf(W)||W<0.) W=0.;
+        res.L_o_W.w=W;
+        res.meta=uvec4(floatBitsToUint(float(gCnt)),1u,
+                       floatBitsToUint(float(gCnt)/max(1.,float(gCnt+sCnt))),
+                       floatBitsToUint(winPHat));
+        giInit[id]=res;
+    }
+    film[id].rgba.rgb+=sampleL;
+    vec3 sPart=primGlass ? sampleL : clamp(sampleSpec,vec3(0),sampleL);
+    wfPaths[id].accSpec.xyz+=sPart;
+    float ld=luminance(sampleL-sPart);
+    float ls=luminance(sPart);
+    wfPaths[id].accAlbedo.w+=ld*ld;
+    wfPaths[id].accSpec.w+=ls*ls;
+}
+
+void wfGenPass(uint id) {
+    uint w=data[4],h=data[87];
+    uint px=id%w,py=id/w;
+    uint x=data[2]+px,y=data[3]+py;
+    uint maxSpp=batch.param1,sIdx=batch.param0;
+    if(sIdx==0u) {
+        film[id].rgba=vec4(0);
+        wfPaths[id].accAlbedo=vec4(0);
+        wfPaths[id].accNormal=vec4(0);
+        wfPaths[id].accSpec=vec4(0);
+        wfPaths[id].giAccum=vec4(0);
+        if(restirGiEnabled)
+            giInit[id]=GIReservoir(vec4(0),vec4(0),vec4(0),uvec4(0));
+    }
+    uint sppVar=(adaptiveEnabled || restirEnabled) ? floatBitsToUint(restirDirect[id].specAndSpp.w) : 0u;
+    uint pixSpp=adaptiveEnabled ? clamp(sppVar&0xffffu,1u,maxSpp) : maxSpp;
+    if(sIdx>=pixSpp) return;
+
+    state=(y*data[0]+x+1771)^(data[31]*0x9e3779b9u)^(data[92]*0x9e3779b9u);
+    vec2 shift=vec2(random1(),random1());
+    // Advance RNG deterministically per sample wave for independence.
+    state^=(sIdx+1u)*0x85ebca6bu;
+    state=state*747796405u+2891336453u;
+
+    vec2 origin=vec2(x,y)-.5*vec2(data[0],data[1]);
+    vec3 eye=V(32),front=V(35),right=V(38),up=V(41);
+    vec3 p,d;
+    if((data[6]&256u)!=0) {
+        vec2 box=vec2(random1(),random1());
+        vec2 xy=(origin+box)*F(45);
+        p=eye+right*xy.x-up*xy.y; d=front;
+    } else {
+        vec2 jitter=fract(shift+vec2(float(sIdx)/float(pixSpp),float(sIdx)*.61803399));
+        vec2 xy=(origin+vec2(filterOffset(jitter.x),filterOffset(jitter.y)))*F(44);
+        vec2 lens=disk()*(F(47)*.5);
+        vec3 offset=right*lens.x+up*lens.y;
+        p=eye+offset;
+        d=unit(front+right*xy.x-up*xy.y-offset/F(46));
+    }
+    wfPaths[id].origPdf=vec4(p,0.);
+    wfPaths[id].dirRng=vec4(d,uintBitsToFloat(state));
+    wfPaths[id].weightFlags=vec4(1,1,1,uintBitsToFloat(WF_LAST_SPEC));
+    wfPaths[id].radMed=vec4(0,0,0,uintBitsToFloat(MISS));
+    wfPaths[id].specGiPdf=vec4(0);
+    if(restirGiEnabled) {
+        wfPaths[id].giPoint=vec4(0);
+        wfPaths[id].giAccum.xyz=vec3(0);
+    }
+
+    uint idx=atomicAdd(wfCtrl.counts.x,1u);
+    wfQueues[idx]=id;
+}
+
+void wfPreparePass() {
+    if(gl_GlobalInvocationID.x!=0u) return;
+    if(batch.param0==0u) {
+        uint c=wfCtrl.counts.x;
+        wfCtrl.dispatch=uvec4((c+63u)/64u,1u,1u,c);
+        wfCtrl.counts=uvec4(0u);
+    } else {
+        uint c=wfCtrl.counts.y+wfCtrl.counts.z;
+        wfCtrl.dispatch=uvec4((c+63u)/64u,1u,1u,c);
+    }
+}
+
+void wfTracePass(uint i) {
+    if(i>=wfCtrl.dispatch.w) return;
+    uint cap=batch.count;
+    uint inBase=(batch.param0&1u)*cap;
+    uint slot=wfQueues[inBase+i];
+    vec3 o=wfPaths[slot].origPdf.xyz;
+    vec3 d=wfPaths[slot].dirRng.xyz;
+    Hit hit=intersectRay(o,d,EPS,1e6,false);
+    wfHits[slot]=HitRec(hit.t,hit.u,hit.v,hit.tri,hit.obj,0u,0u,0u);
+    // 2-sided material bucketing: opaque hits forward, complex/glass/mist backward.
+    bool isComplex=mist;
+    if(hit.tri!=MISS && !isComplex) {
+        uint m=material(hit.obj);
+        isComplex=(glass && F(m+8)>0.) || (subsurface && F(m+21)>0.) || (F(m+10)>0.);
+    }
+    uint shadeBase=2u*cap;
+    if(!isComplex) {
+        uint dst=atomicAdd(wfCtrl.counts.y,1u);
+        wfQueues[shadeBase+dst]=slot;
+    } else {
+        uint dst=atomicAdd(wfCtrl.counts.z,1u);
+        wfQueues[shadeBase+cap-1u-dst]=slot;
+    }
+}
+
+void wfShadePass(uint i) {
+    if(i>=wfCtrl.dispatch.w) return;
+    uint cap=batch.count;
+    uint shadeBase=2u*cap;
+    uint opaqueCnt=wfCtrl.counts.y;
+    uint id=(i<opaqueCnt) ? wfQueues[shadeBase+i]
+                          : wfQueues[shadeBase+cap-1u-(i-opaqueCnt)];
+    currentPixelId=id;
+    HitRec hr=wfHits[id];
+    Hit hit=Hit(hr.t,hr.u,hr.v,hr.tri,hr.obj);
+
+    vec3 p=wfPaths[id].origPdf.xyz;
+    float prevPdf=wfPaths[id].origPdf.w;
+    vec3 d=wfPaths[id].dirRng.xyz;
+    state=floatBitsToUint(wfPaths[id].dirRng.w);
+    vec3 weight=wfPaths[id].weightFlags.xyz;
+    uint flags=floatBitsToUint(wfPaths[id].weightFlags.w);
+    vec3 sampleL=wfPaths[id].radMed.xyz;
+    uint medMat=floatBitsToUint(wfPaths[id].radMed.w);
+    vec3 sampleSpec=wfPaths[id].specGiPdf.xyz;
+    float giBouncePdf=wfPaths[id].specGiPdf.w;
+    vec4 giPt=restirGiEnabled ? wfPaths[id].giPoint : vec4(0);
+    vec3 giL=restirGiEnabled ? wfPaths[id].giAccum.xyz : vec3(0);
+
+    uint depth=flags&15u;
+    uint diffBounces=(flags>>4)&7u;
+    uint scatBounces=(flags>>7)&7u;
+    bool lastSpecular=(flags&WF_LAST_SPEC)!=0u;
+    bool isIndirect=(flags&WF_INDIRECT)!=0u;
+    bool isFog=(flags&WF_IN_FOG)!=0u;
+    bool isGlossy=(flags&WF_GLOSSY)!=0u;
+    bool primGlass=(flags&WF_PRIM_GLS)!=0u;
+    bool guideDone=(flags&WF_GUIDE_DN)!=0u;
+    bool giCap=restirGiEnabled && (flags&WF_GI_CAP)!=0u;
+    bool giSec=restirGiEnabled && (flags&WF_GI_SEC)!=0u;
+    bool inMed=(flags&WF_IN_MED)!=0u;
+    int bandSaved=int((flags>>20)&3u)-1;
+
+    layers=inMed ? 1 : 0;
+    if(inMed) media[0]=medMat;
+    band=bandSaved;
+    indirect=isIndirect; inFog=isFog; glossy=isGlossy;
+    primaryGlass=primGlass;
+
+    uint maxBounces=glass ? 10u : 6u;
+    bool fog=false;
+    if(glass && layers>0) weight*=exp(-V(media[0]+11)*hit.t);
+    else if(mist) {
+        float near,len=segment(p,d,hit.t,near);
+        if(len>0.) {
+            float flight=-log(1.-random1())/F(67);
+            if(flight<len) {
+                p+=d*(near+flight);
+                fog=true; isFog=true; inFog=true;
+                weight*=V(64);
+            }
+        }
+    }
+
+    Surface s;
+    uint object=VOLUME;
+    bool more=(depth+1u)<maxBounces;
+    if(fog) {
+        more=more && (int(data[7])<0 || int(scatBounces)<int(data[7]));
+        if(!guideDone) { wfPaths[id].accAlbedo.xyz+=vec3(.2); guideDone=true; }
+        if(giCap && depth==1u) {
+            weight*=giL;
+            uint cnts=floatBitsToUint(wfPaths[id].accNormal.w);
+            uint gCnt=cnts&0xffffu;
+            uint sCnt=(cnts>>16u)+1u;
+            wfPaths[id].accNormal.w=uintBitsToFloat((gCnt&0xffffu)|(sCnt<<16u));
+            giCap=false;
+        }
+    } else {
+        if(hit.tri==MISS) {
+            vec3 sky=evalSky(d,lastSpecular,prevPdf);
+            if(any(isnan(sky))||any(isinf(sky))) sky=vec3(0);
+            sky=max(sky,vec3(0));
+            if(giCap && depth==1u) {
+                // Diffuse bounce missed geometry: add directly to film, track sky fraction.
+                sampleL+=giL*sky;
+                uint cnts=floatBitsToUint(wfPaths[id].accNormal.w);
+                uint gCnt=cnts&0xffffu;
+                uint sCnt=(cnts>>16u)+1u;
+                wfPaths[id].accNormal.w=uintBitsToFloat((gCnt&0xffffu)|(sCnt<<16u));
+                giCap=false;
+            } else if(giCap && giSec) {
+                giL+=min(weight*sky,vec3(10));
+            } else {
+                vec3 val=isIndirect ? min(weight*sky,vec3(10)) : weight*sky;
+                sampleL+=val;
+            }
+            if(!guideDone) { wfPaths[id].accAlbedo.xyz+=vec3(.2); guideDone=true; }
+            flags=(flags&~(WF_GI_CAP|WF_GI_SEC))|(giCap?WF_GI_CAP:0u)|(giSec?WF_GI_SEC:0u);
+            wfCommitSample(id,sampleL,sampleSpec,primGlass,giL,giBouncePdf,flags,giPt);
+            return;
+        }
+        if(depth==0u) film[id].rgba.a+=1.;
+        object=hit.obj;
+        uint m=material(object);
+        s=surfaceAt(hit,-d);
+        p+=d*hit.t;
+        applyWaterRipple(m,p,s.n);
+        if(giCap && depth==1u) {
+            giPt=vec4(p,uintBitsToFloat(packSnorm4x8(vec4(s.ng,0.))));
+            giSec=true;
+            giL=vec3(0);
+            weight=vec3(1);
+        }
+        vec3 emission=V(m+14);
+        if(peak(emission)>0.) {
+            float c=abs(dot(s.ng,-d));
+            if(!lastSpecular && F(m+4)<0. && data[19]>0u && c>1e-6)
+                emission*=mis(prevPdf,luminance(emission)/F(70)*hit.t*hit.t/c);
+            vec3 val=max(weight*emission,vec3(0));
+            if(any(isnan(val))||any(isinf(val))) val=vec3(0);
+            if(isIndirect) val=min(val,vec3(10));
+            if(giCap && giSec) giL+=val;
+            else sampleL+=val;
+        }
+        if(glass && (s.transmission>=1. || (s.transmission>0. && random1()<s.transmission))) {
+            if(depth==0u) primGlass=true;
+            if(!scatterGlass(m,s,p,d,weight,true)) {
+                flags=(flags&~(WF_GI_CAP|WF_GI_SEC))|(giCap?WF_GI_CAP:0u)|(giSec?WF_GI_SEC:0u);
+                wfCommitSample(id,sampleL,sampleSpec,primGlass,giL,giBouncePdf,flags,giPt);
+                return;
+            }
+            lastSpecular=true;
+            if(!guideDone && dot(s.ng,d)>0.) {
+                wfPaths[id].accAlbedo.xyz+=vec3(.1);
+                wfPaths[id].accNormal.xyz+=s.n;
+                guideDone=true;
+            }
+            if(!more) {
+                flags=(flags&~(WF_GI_CAP|WF_GI_SEC))|(giCap?WF_GI_CAP:0u)|(giSec?WF_GI_SEC:0u);
+                wfCommitSample(id,sampleL,sampleSpec,primGlass,giL,giBouncePdf,flags,giPt);
+                return;
+            }
+            uint nFlags=(depth+1u)|(diffBounces<<4)|(scatBounces<<7)|WF_LAST_SPEC|
+                        (isIndirect?WF_INDIRECT:0u)|
+                        (isFog?WF_IN_FOG:0u)|(isGlossy?WF_GLOSSY:0u)|
+                        (primGlass?WF_PRIM_GLS:0u)|(guideDone?WF_GUIDE_DN:0u)|
+                        (giCap?WF_GI_CAP:0u)|(giSec?WF_GI_SEC:0u)|
+                        (uint(clamp(band+1,0,3))<<20)|(layers>0?WF_IN_MED:0u);
+            wfPaths[id].origPdf=vec4(p,prevPdf);
+            wfPaths[id].dirRng=vec4(d,uintBitsToFloat(state));
+            wfPaths[id].weightFlags=vec4(weight,uintBitsToFloat(nFlags));
+            wfPaths[id].radMed=vec4(sampleL,uintBitsToFloat(layers>0?media[0]:MISS));
+            wfPaths[id].specGiPdf=vec4(sampleSpec,giBouncePdf);
+            if(restirGiEnabled) {
+                wfPaths[id].giPoint=giPt;
+                wfPaths[id].giAccum.xyz=giL;
+            }
+            uint outBase=(1u-(batch.param0&1u))*cap;
+            uint dst=atomicAdd(wfCtrl.counts.x,1u);
+            wfQueues[outBase+dst]=id;
+            return;
+        }
+        if(!guideDone) {
+            wfPaths[id].accAlbedo.xyz+=s.color;
+            wfPaths[id].accNormal.xyz+=s.n;
+            guideDone=true;
+        }
+        bool usedSss=false;
+        if(subsurface && s.entering && s.subsurface>0. && random1()<s.subsurface*(1.-s.metal)) {
+            usedSss=true;
+            if(!traceSubsurfaceWalk(object,m,p,d,s,weight)) {
+                flags=(flags&~(WF_GI_CAP|WF_GI_SEC))|(giCap?WF_GI_CAP:0u)|(giSec?WF_GI_SEC:0u);
+                wfCommitSample(id,sampleL,sampleSpec,primGlass,giL,giBouncePdf,flags,giPt);
+                return;
+            }
+        }
+        more=more && diffBounces<4u;
+
+        vec3 v=-d,base=vec3(0),directBase=vec3(0);
+        vec3 sum=gatherLight(object,p,v,s,base);
+        bool usedRestir=false;
+        bool gMatch=false;
+        if(depth==0u && !isIndirect && !fog && !usedSss && s.transmission<=0.) {
+            gMatch=matchesCanonicalGbuffer(id,object,p,s.ng);
+            vec3 directSpec;
+            if(gMatch && lookupRestirDi(id,p,v,s,directBase,directSpec)) {
+                sum+=directBase+directSpec;
+                usedRestir=true;
+            }
+        }
+        if(!fog) p+=s.ng*EPS;
+        if(!usedRestir) sum+=lighting(p,v,s,fog,isIndirect,more,directBase);
+        vec3 val=max(weight*sum,vec3(0));
+        if(any(isnan(val))||any(isinf(val))) val=vec3(0);
+        if(isIndirect) val=min(val,vec3(10));
+        if(giCap && giSec) giL+=val;
+        else {
+            sampleL+=val;
+            if(!isIndirect && !fog) {
+                base+=directBase;
+                sampleSpec+=max(weight*(sum-base),vec3(0));
+            } else if(isIndirect && !fog && isGlossy) {
+                sampleSpec+=val;
+            }
+        }
+        if(!more) {
+            flags=(flags&~(WF_GI_CAP|WF_GI_SEC))|(giCap?WF_GI_CAP:0u)|(giSec?WF_GI_SEC:0u);
+            wfCommitSample(id,sampleL,sampleSpec,primGlass,giL,giBouncePdf,flags,giPt);
+            return;
+        }
+        float nv=max(.001,dot(s.n,v));
+        float r0=(s.ior-1.)/(s.ior+1.);
+        vec2 lut=lookup(nv,s.rough);
+        float fCoat=clamp(r0*r0*lut.x+lut.y,0.,.999);
+        float pSpec=specularProb(s,s.ior,nv);
+        vec3 incomingWeight=weight;
+        if(random1()<pSpec) {
+            if(!isIndirect) isGlossy=true;
+            float a=s.rough*s.rough;
+            bool coat=s.coat>0. && random1()<.5*s.coat;
+            vec3 h=glassNormal(s.n,v,coat?max(.044722,s.coatRoughness):s.rough,
+                               coat?1.:aspectRatio(s));
+            d=reflect(-v,h);
+            float nl=dot(s.n,d),vh=max(0.,dot(v,h));
+            if(nl<=0. || vh<=0. || dot(d,s.ng)<=0.) {
+                flags=(flags&~(WF_GI_CAP|WF_GI_SEC))|(giCap?WF_GI_CAP:0u)|(giSec?WF_GI_SEC:0u);
+                wfCommitSample(id,sampleL,sampleSpec,primGlass,giL,giBouncePdf,flags,giPt);
+                return;
+            }
+            vec3 msMetal=1.+s.color*(1./max(lut.x+lut.y,.05)-1.);
+            vec3 fSpec=mix(vec3(dielectric(vh,1./s.ior)),fresnel(s.color,vh)*msMetal,s.metal);
+            float lamV=lambdaGGX(nv,a);
+            weight*=fSpec*((1.+lamV)/(1.+lamV+lambdaGGX(nl,a))/pSpec);
+        } else {
+            d=cosineDir(s.n);
+            if(dot(d,s.ng)<0.) {
+                flags=(flags&~(WF_GI_CAP|WF_GI_SEC))|(giCap?WF_GI_CAP:0u)|(giSec?WF_GI_SEC:0u);
+                wfCommitSample(id,sampleL,sampleSpec,primGlass,giL,giBouncePdf,flags,giPt);
+                return;
+            }
+            if(restirGiEnabled && depth==0u && !isIndirect && gMatch && !usedSss && s.transmission<=0.) {
+                giCap=true;
+                giSec=false;
+                giBouncePdf=max(1e-6,dot(s.n,d)/PI);
+                // Hold diffuse reflectance factor for potential depth-1 sky miss.
+                giL=(1.-s.metal)*(1.-fCoat)*s.color/(1.-pSpec);
+                weight=vec3(1);
+            } else {
+                weight*=(1.-s.metal)*(1.-fCoat)*s.color/(1.-pSpec);
+            }
+            diffBounces++;
+        }
+        prevPdf=bsdfPdf(s,s.ior,v,d);
+        if(!giCap && coatings && (s.coat>0. || s.anisotropy>0. || s.sheen>0. || s.film>0.))
+            weight=incomingWeight*response(s,s.ior,v,d,dot(s.n,d),true)*
+                   (dot(s.n,d)/max(1e-12,prevPdf));
+        if(depth>=3u && !survive(weight)) {
+            flags=(flags&~(WF_GI_CAP|WF_GI_SEC))|(giCap?WF_GI_CAP:0u)|(giSec?WF_GI_SEC:0u);
+            wfCommitSample(id,sampleL,sampleSpec,primGlass,giL,giBouncePdf,flags,giPt);
+            return;
+        }
+        lastSpecular=false;
+        isIndirect=true;
+        uint nFlags=(depth+1u)|(diffBounces<<4)|(scatBounces<<7)|WF_INDIRECT|
+                    (isFog?WF_IN_FOG:0u)|(isGlossy?WF_GLOSSY:0u)|
+                    (primGlass?WF_PRIM_GLS:0u)|(guideDone?WF_GUIDE_DN:0u)|
+                    (giCap?WF_GI_CAP:0u)|(giSec?WF_GI_SEC:0u)|
+                    (uint(clamp(band+1,0,3))<<20)|(layers>0?WF_IN_MED:0u);
+        wfPaths[id].origPdf=vec4(p,prevPdf);
+        wfPaths[id].dirRng=vec4(d,uintBitsToFloat(state));
+        wfPaths[id].weightFlags=vec4(weight,uintBitsToFloat(nFlags));
+        wfPaths[id].radMed=vec4(sampleL,uintBitsToFloat(layers>0?media[0]:MISS));
+        wfPaths[id].specGiPdf=vec4(sampleSpec,giBouncePdf);
+        if(restirGiEnabled) {
+            wfPaths[id].giPoint=giPt;
+            wfPaths[id].giAccum.xyz=giL;
+        }
+        uint outBase=(1u-(batch.param0&1u))*cap;
+        uint dst=atomicAdd(wfCtrl.counts.x,1u);
+        wfQueues[outBase+dst]=id;
+        return;
+    }
+
+    // Fog scattering bounce
+    vec3 v=-d,base=vec3(0),directBase;
+    vec3 sum=gatherLight(VOLUME,p,v,s,base);
+    sum+=lighting(p,v,s,true,isIndirect,more,directBase);
+    vec3 fval=max(weight*sum,vec3(0));
+    if(any(isnan(fval))||any(isinf(fval))) fval=vec3(0);
+    if(isIndirect) fval=min(fval,vec3(10));
+    sampleL+=fval;
+    scatBounces++;
+    if(!more || (scatBounces>3u && !survive(weight))) {
+        wfCommitSample(id,sampleL,sampleSpec,primGlass,giL,giBouncePdf,flags,giPt);
+        return;
+    }
+    d=phaseDir(d,F(68));
+    prevPdf=phaseHG(dot(-v,d),F(68));
+    lastSpecular=false;
+    isIndirect=true;
+    uint nFlags=(depth+1u)|(diffBounces<<4)|(scatBounces<<7)|WF_INDIRECT|
+                WF_IN_FOG|(isGlossy?WF_GLOSSY:0u)|
+                (primGlass?WF_PRIM_GLS:0u)|(guideDone?WF_GUIDE_DN:0u)|
+                (uint(clamp(band+1,0,3))<<20)|(layers>0?WF_IN_MED:0u);
+    wfPaths[id].origPdf=vec4(p,prevPdf);
+    wfPaths[id].dirRng=vec4(d,uintBitsToFloat(state));
+    wfPaths[id].weightFlags=vec4(weight,uintBitsToFloat(nFlags));
+    wfPaths[id].radMed=vec4(sampleL,uintBitsToFloat(layers>0?media[0]:MISS));
+    wfPaths[id].specGiPdf=vec4(sampleSpec,giBouncePdf);
+    if(restirGiEnabled) {
+        wfPaths[id].giPoint=giPt;
+        wfPaths[id].giAccum.xyz=giL;
+    }
+    uint outBase=(1u-(batch.param0&1u))*cap;
+    uint dst=atomicAdd(wfCtrl.counts.x,1u);
+    wfQueues[outBase+dst]=id;
+}
+
+void wfFinalizePass(uint id) {
+    uint maxSpp=batch.param0;
+    uint sppVar=(adaptiveEnabled || restirEnabled) ? floatBitsToUint(restirDirect[id].specAndSpp.w) : 0u;
+    uint spp=adaptiveEnabled ? clamp(sppVar&0xffffu,1u,maxSpp) : maxSpp;
+    float restirStd=restirEnabled ? unpackHalf2x16(sppVar>>16u).x : 0.;
+    float restirVar=restirStd*restirStd;
+    float inv=1./float(spp);
+    vec4 rgba=film[id].rgba*inv;
+    vec3 a=wfPaths[id].accAlbedo.xyz*inv;
+    vec3 n=wfPaths[id].accNormal.xyz*inv;
+    vec3 spec=wfPaths[id].accSpec.xyz*inv;
+    vec2 meanL=vec2(luminance(rgba.rgb-spec),luminance(spec));
+    vec2 moments=vec2(wfPaths[id].accAlbedo.w,wfPaths[id].accSpec.w)*inv;
+    vec2 noise=max(vec2(0),moments-meanL*meanL)/max(1.,float(spp)-1.);
+    noise+=vec2(restirVar,restirVar*.25);
+    film[id].rgba=rgba;
+    film[id].guide=uvec4(packHalf2x16(a.xy),packHalf2x16(vec2(a.z,n.x)),
+                         packHalf2x16(n.yz),floatBitsToUint(noise.x+noise.y));
+    spec=clamp(spec,vec3(0),vec3(65504));
+    repro[id].lobes.xyz=uvec3(packHalf2x16(spec.xy),
+                              packHalf2x16(vec2(spec.z,min(sqrt(noise.y),65504.))),
+                              floatBitsToUint(noise.x));
+    if(restirGiEnabled) {
+        uint cnts=floatBitsToUint(wfPaths[id].accNormal.w);
+        uint gCnt=cnts&0xffffu,sCnt=cnts>>16u;
+        float frac=(gCnt+sCnt)>0u ? (float(gCnt)/float(gCnt+sCnt)) : -1.;
+        giInit[id].meta.z=floatBitsToUint(frac);
+    }
+}
+
+float giTargetPdf(vec3 L,vec3 xv,vec3 nv,vec3 xs) {
+    vec3 d=xs-xv;
+    float q=dot(d,d);
+    if(q<1e-6) return 0.;
+    float ndl=max(0.,dot(nv,d*inversesqrt(q)));
+    return luminance(L)*ndl;
+}
+
+float giJacobian(vec3 x_v,vec3 x_s,vec3 n_s,vec3 q_v) {
+    vec3 dq=x_s-q_v,dc=x_s-x_v;
+    float dq2=dot(dq,dq),dc2=dot(dc,dc);
+    if(dq2<1e-6 || dc2<1e-6) return 0.;
+    vec3 wq=dq*inversesqrt(dq2),wc=dc*inversesqrt(dc2);
+    float cosQ=dot(n_s,-wq),cosC=dot(n_s,-wc);
+    if(cosQ<=1e-4 || cosC<=1e-4) return 0.;
+    return clamp((cosC/cosQ)*(dq2/dc2),0.,5.);
+}
+
+void restirGiTemporalPass(uint id) {
+    uint w=data[4],h=data[87];
+    uint px,py; vec2 origin; vec3 eye,rayDir;
+    centerRay(id,px,py,origin,eye,rayDir);
+    bool ortho=(data[6]&256u)!=0;
+    uvec4 g=repro[id].geom;
+    if(g.x==0u) {
+        giOut[id]=GIReservoir(vec4(0),vec4(0),vec4(0),uvec4(0));
+        return;
+    }
+    float depth=uintBitsToFloat(g.z);
+    vec3 front=V(35);
+    float denom=ortho ? 1. : max(1e-6,dot(rayDir,front));
+    vec3 xv=eye+rayDir*(depth/denom);
+    vec3 nv=unpackSnorm4x8(g.y).xyz;
+
+    GIReservoir init=giInit[id];
+    init.x_v_n_v=vec4(xv,uintBitsToFloat(g.y));
+    bool hasInit=init.meta.y!=0u;
+    float giFrac=uintBitsToFloat(init.meta.z);
+    bool canInherit=(!hasInit && giFrac<0.);
+
+    state=((data[3]+py)*data[0]+(data[2]+px)+54321u)^(data[31]*0x5bd1e995u+0x1b873593u)^(data[92]*0xc2b2ae35u);
+    vec2 mv=unpackHalf2x16(repro[id].lobes.w);
+    float cM=hasInit ? uintBitsToFloat(init.meta.x) : 0.;
+    float cW=hasInit ? init.L_o_W.w : 0.;
+    float pHatC=hasInit ? giTargetPdf(init.L_o_W.rgb,xv,nv,init.x_s_n_s.xyz) : 0.;
+    vec4 winXs=init.x_s_n_s;
+    vec3 winL=init.L_o_W.rgb;
+    float winPHat=pHatC;
+    float outM=cM;
+    float outW=cW;
+    uint outValid=hasInit ? 1u : 0u;
+
+    uint dbgFlags=data[97];
+    bool allowGiTemporal=(dbgFlags&4u)==0u;
+    if(allowGiTemporal && data[86]!=0u && (hasInit || canInherit) && abs(mv.x)<50000. && abs(mv.y)<50000.) {
+        ivec2 q=ivec2(round(vec2(px,py)+mv));
+        if(q.x>=0 && q.x<int(w) && q.y>=0 && q.y<int(h)) {
+            uint qi=uint(q.y)*w+uint(q.x);
+            Reprojection hRec=prevHist[qi];
+            float expected=uintBitsToFloat(g.w);
+            if(hRec.geom.x==g.x && abs(uintBitsToFloat(hRec.geom.z)-expected)<=.002+.02*expected &&
+               dot(nv,unpackSnorm4x8(hRec.geom.y).xyz)>=.88) {
+                GIReservoir prev=giIn[qi];
+                if(prev.meta.y!=0u) {
+                    float prevCap=(length(mv)>.5 || data[85]!=0u) ? 4. : 16.;
+                    float prevM=min(uintBitsToFloat(prev.meta.x),prevCap);
+                    float prevW=prev.L_o_W.w;
+                    float prevGiFrac=max(0.,uintBitsToFloat(prev.meta.z));
+                    if(prevM>0. && prevW>0. && !isnan(prevW) && !isinf(prevW)) {
+                        vec3 nsPrev=unpackSnorm4x8(floatBitsToUint(prev.x_s_n_s.w)).xyz;
+                        vec3 dc=prev.x_s_n_s.xyz-xv;
+                        float J=giJacobian(xv,prev.x_s_n_s.xyz,nsPrev,prev.x_v_n_v.xyz);
+                        if(J>0. && dot(nv,dc)>0.) {
+                            float pHatP=giTargetPdf(prev.L_o_W.rgb,xv,nv,prev.x_s_n_s.xyz)*J;
+                            float wC=pHatC*cW*cM;
+                            float wP=pHatP*prevW*prevM;
+                            float totW=wC+wP;
+                            outM=cM+prevM;
+                            if(wP>0. && (!hasInit || random1()*totW<wP)) {
+                                winXs=prev.x_s_n_s; winL=prev.L_o_W.rgb; winPHat=pHatP;
+                                outValid=2u; // bit 1 = temporal reuse -> verify visibility
+                            }
+                            if(canInherit) giFrac=prevGiFrac;
+                            else if(giFrac>=0.) giFrac=(giFrac*cM+prevGiFrac*prevM)/max(1e-6,outM);
+                            outW=(winPHat>0.) ? (totW/(outM*winPHat)) : 0.;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if(isnan(outW)||isinf(outW)||outW<0.) outW=0.;
+    giOut[id]=GIReservoir(
+        winXs,
+        vec4(winL,outW),
+        vec4(xv,uintBitsToFloat(g.y)),
+        uvec4(floatBitsToUint(min(outM,20.)),outValid,floatBitsToUint(max(0.,giFrac)),0u)
+    );
+}
+
+void restirGiSpatialPass(uint id) {
+    GIReservoir center=giIn[id];
+    if(center.meta.y==0u) {
+        giOut[id]=center;
+        return;
+    }
+    bool cTempReused=(center.meta.y&2u)!=0u;
+    uint w=data[4],h=data[87];
+    uint px=id%w,py=id/w;
+    vec3 xv=center.x_v_n_v.xyz;
+    vec3 nv=unpackSnorm4x8(floatBitsToUint(center.x_v_n_v.w)).xyz;
+    float cz=uintBitsToFloat(repro[id].geom.z);
+    float giFrac=uintBitsToFloat(center.meta.z);
+    if(giFrac<=0.) {
+        giOut[id]=center;
+        return;
+    }
+    float cM=uintBitsToFloat(center.meta.x);
+    float cW=center.L_o_W.w;
+    float pHatC=giTargetPdf(center.L_o_W.rgb,xv,nv,center.x_s_n_s.xyz);
+
+    uint dbgFlags=data[97];
+    bool allowGiSpatial=(dbgFlags&8u)==0u;
+    bool allowOutlierClamp=(dbgFlags&16u)==0u;
+    // Fetch canonical albedo/roughness/metal/ior/pSpec for unbiased diffuse BRDF weighting.
+    vec3 albedoC=vec3(unpackHalf2x16(film[id].guide.x),unpackHalf2x16(film[id].guide.y).x);
+    float fScale=1.;
+    float invDiffuseProb=1.;
+    vec3 sn=nv;
+    {
+        Hit cHit;
+        uint cObj=MISS;
+        vec3 sp,sv; Surface ss;
+        bool haveSurf=false;
+        if(restirEnabled && resIn[id].surface.y!=MISS) {
+            Reservoir rs=resIn[id];
+            uint npx,npy; vec2 norigin; vec3 neye,ndir;
+            centerRay(id,npx,npy,norigin,neye,ndir);
+            bool ortho=(data[6]&256u)!=0;
+            surfaceFromRecord(rs.surface,rs.inst.x,neye,ndir,ortho,sp,sv,ss);
+            haveSurf=true;
+        } else if(repro[id].geom.x!=0u) {
+            uint npx,npy; vec2 norigin; vec3 neye,ndir;
+            centerRay(id,npx,npy,norigin,neye,ndir);
+            cHit=intersectRay(neye,ndir,EPS,1e6,false);
+            if(cHit.tri!=MISS) {
+                sv=-ndir;
+                ss=surfaceAt(cHit,sv);
+                haveSurf=true;
+            }
+        }
+        if(haveSurf) {
+            float nvDot=max(.001,dot(ss.n,sv));
+            float r0=(ss.ior-1.)/(ss.ior+1.);
+            vec2 lut=lookup(nvDot,ss.rough);
+            float fCoat=clamp(r0*r0*lut.x+lut.y,0.,.999);
+            fScale=(1.-ss.metal)*(1.-fCoat);
+            float pSpec=specularProb(ss,ss.ior,nvDot);
+            invDiffuseProb=1./max(.1,1.-pSpec);
+            albedoC=ss.color;
+            sn=ss.n;
+        }
+    }
+
+    uint S=4u;
+    const uint K=2u;
+    state=((data[3]+py)*data[0]+(data[2]+px)+77773u)^(data[31]*0x9e3779b1u+0x85ebca77u)^(data[92]*0x27d4eb2fu);
+    vec3 sumGi=vec3(0);
+    float sumL=0.,sumL2=0.;
+
+    for(uint draw=0u;draw<S;draw++) {
+        GIReservoir nRes[K];
+        uint kValid=0u;
+        for(uint k=0u;allowGiSpatial && k<K;k++) {
+            float ang=random1()*2.*PI;
+            float rad=12.*sqrt(random1());
+            ivec2 q=ivec2(int(px)+int(round(cos(ang)*rad)),int(py)+int(round(sin(ang)*rad)));
+            if(q.x<0 || q.x>=int(w) || q.y<0 || q.y>=int(h)) continue;
+            uint qi=uint(q.y)*w+uint(q.x);
+            if(qi==id) continue;
+            GIReservoir nr=giIn[qi];
+            if(nr.meta.y==0u) continue;
+            float nz=uintBitsToFloat(repro[qi].geom.z);
+            if(abs(cz-nz)>.05*cz+.01) continue;
+            vec3 nn=unpackSnorm4x8(floatBitsToUint(nr.x_v_n_v.w)).xyz;
+            if(dot(nv,nn)<.9) continue;
+            nRes[kValid++]=nr;
+        }
+        vec4 winXs=center.x_s_n_s;
+        vec3 winL=center.L_o_W.rgb;
+        float W=cW,winPHat=pHatC,outM=cM;
+        bool fromNeighbor=false;
+
+        if(kValid>0u) {
+            float invK=1./float(kValid);
+            float cScaled=cM*invK;
+            float mC=0.,wSum=0.,mAll=cM;
+            vec3 nsC=unpackSnorm4x8(floatBitsToUint(center.x_s_n_s.w)).xyz;
+            for(uint j=0u;j<kValid;j++) {
+                float nM=uintBitsToFloat(nRes[j].meta.x);
+                float nW=nRes[j].L_o_W.w;
+                mAll+=nM;
+                vec3 nXv=nRes[j].x_v_n_v.xyz;
+                vec3 nNv=unpackSnorm4x8(floatBitsToUint(nRes[j].x_v_n_v.w)).xyz;
+                float J_c_n=giJacobian(nXv,center.x_s_n_s.xyz,nsC,xv);
+                float pHatC_at_N=giTargetPdf(center.L_o_W.rgb,nXv,nNv,center.x_s_n_s.xyz)*J_c_n;
+                if(nW<=0. && pHatC_at_N>0.) {
+                    vec3 toCN=center.x_s_n_s.xyz-nXv;
+                    float distCN=length(toCN);
+                    if(distCN>2.*EPS && intersectRay(nXv+nNv*EPS,toCN/distCN,EPS,distCN-2.*EPS,true).tri!=MISS)
+                        pHatC_at_N=0.;
+                }
+                float dC=nM*pHatC_at_N+cScaled*pHatC;
+                mC+=(dC>0.) ? invK*(cScaled*pHatC)/dC : invK;
+
+                if(nW>0. && nM>0.) {
+                    vec3 nsN=unpackSnorm4x8(floatBitsToUint(nRes[j].x_s_n_s.w)).xyz;
+                    float J_n_c=giJacobian(xv,nRes[j].x_s_n_s.xyz,nsN,nXv);
+                    vec3 dc=nRes[j].x_s_n_s.xyz-xv;
+                    if(J_n_c>0. && dot(nv,dc)>0.) {
+                        float pHatN_at_N=giTargetPdf(nRes[j].L_o_W.rgb,nXv,nNv,nRes[j].x_s_n_s.xyz);
+                        float pHatN_at_C=giTargetPdf(nRes[j].L_o_W.rgb,xv,nv,nRes[j].x_s_n_s.xyz)*J_n_c;
+                        float dN=nM*pHatN_at_N+cScaled*pHatN_at_C;
+                        if(dN>0. && pHatN_at_C>0.) {
+                            float wN=invK*(nM*pHatN_at_N/dN)*pHatN_at_C*nW;
+                            wSum+=wN;
+                            if(wN>0. && random1()*wSum<wN) {
+                                winXs=nRes[j].x_s_n_s; winL=nRes[j].L_o_W.rgb;
+                                winPHat=pHatN_at_C; fromNeighbor=true;
+                            }
+                        }
+                    }
+                }
+            }
+            float wC=mC*pHatC*cW;
+            if(wC>0.) {
+                wSum+=wC;
+                if(random1()*wSum<wC) {
+                    winXs=center.x_s_n_s; winL=center.L_o_W.rgb;
+                    winPHat=pHatC; fromNeighbor=false;
+                }
+            }
+            W=(winPHat>0.) ? (wSum/winPHat) : 0.;
+            outM=min(mAll,20.);
+        }
+
+        vec3 toS=winXs.xyz-xv;
+        float dist=length(toS);
+        vec3 dir=dist>1e-5 ? toS/dist : sn;
+        float ndl=max(0.,dot(sn,dir));
+        vec3 nsWin=unpackSnorm4x8(floatBitsToUint(winXs.w)).xyz;
+        if(W>0. && (dist<=2.*EPS || ndl<=0. || dot(nv,dir)<=0. || dot(nsWin,-dir)<=0.))
+            W=0.;
+        // Only trace visibility ray when sample was reused from a neighbor or previous frame.
+        if(W>0. && (fromNeighbor || cTempReused)) {
+            if(intersectRay(xv+nv*EPS,dir,EPS,dist-2.*EPS,true).tri!=MISS)
+                W=0.;
+        }
+        if(isnan(W)||isinf(W)||W<0.) W=0.;
+        if(draw==0u) {
+            giOut[id]=GIReservoir(winXs,vec4(winL,W),center.x_v_n_v,
+                                  uvec4(floatBitsToUint(outM),1u,center.meta.z,0u));
+        }
+        vec3 giVal=max(winL*W*giFrac*fScale*invDiffuseProb*(albedoC/PI)*ndl,vec3(0));
+        if(any(isnan(giVal))||any(isinf(giVal))) giVal=vec3(0);
+        if(allowOutlierClamp) giVal=min(giVal,vec3(10));
+        sumGi+=giVal;
+        float ls=luminance(giVal);
+        sumL+=ls; sumL2+=ls*ls;
+    }
+    float invS=1./float(S);
+    vec3 finalGi=sumGi*invS;
+    float meanL=sumL*invS;
+    float varGi=max(0.,(sumL2-float(S)*meanL*meanL)/float(S-1u))*invS;
+    film[id].rgba.rgb+=finalGi;
+    float prevVar=uintBitsToFloat(repro[id].lobes.z);
+    repro[id].lobes.z=floatBitsToUint(prevVar+varGi);
+    float prevGuideVar=uintBitsToFloat(film[id].guide.w);
+    film[id].guide.w=floatBitsToUint(prevGuideVar+varGi);
+}
+
+void main() {
+    uint i=gl_GlobalInvocationID.x;
+    if(wfPrepare) { wfPreparePass(); return; }
+    if(wfTrace) { wfTracePass(i); return; }
+    if(wfShade) { wfShadePass(i); return; }
+    if(i>=batch.count) return;
+    uint id=batch.first+i;
+    if(photonPass) emitPhoton(id,i*13);
+    else if(restirTemporal) { restirTemporalPass(id); return; }
+    else if(restirSpatial) { restirSpatialPass(id); return; }
+    else if(wfGen) { wfGenPass(id); return; }
+    else if(wfFinalize) { wfFinalizePass(id); return; }
+    else if(restirGiTemporal) { restirGiTemporalPass(id); return; }
+    else if(restirGiSpatial) { restirGiSpatialPass(id); return; }
+    else renderPixel(id,i);
+    done[i]=1;
+}

@@ -4,7 +4,7 @@ import math
 import unittest
 
 from agent3d import DEMOS, sha
-from agent3d.animate import compile_keys
+from agent3d.animate import validate_keys
 from agent3d.glb_tools import read_accessor, read_glb
 from agent3d.solid import make_resolvers
 
@@ -13,11 +13,11 @@ class ContactRevisionTests(unittest.TestCase):
     def test_linear_tracks_can_include_the_loop_endpoint(self):
         num, vec = make_resolvers({})
         keys = [[i / 24, i] for i in range(481)]
-        compile_keys({"keys": keys, "ease": "linear"}, num, vec)
+        validate_keys({"keys": keys, "ease": "linear"}, num, vec)
         with self.assertRaisesRegex(ValueError, "481"):
-            compile_keys({"keys": keys + [[21, 0]], "ease": "linear"}, num, vec)
+            validate_keys({"keys": keys + [[21, 0]], "ease": "linear"}, num, vec)
         with self.assertRaisesRegex(ValueError, "64"):
-            compile_keys({"keys": keys}, num, vec)
+            validate_keys({"keys": keys}, num, vec)
 
     def test_baked_clip_is_complete_without_the_solver(self):
         root = DEMOS / "factory"

@@ -2,6 +2,12 @@
 
 Concise reference covering every interface, scene schema, PBR material system, renderer, animation/physics feature, and verification workflow in Agent3D. Load only the topic file you need to keep context usage low.
 
+[Большие сцены в SDK и MCP](streaming.md)
+
+[Жидкости, дым и огонь в SDK и MCP](fluids.md)
+
+[Волосы, шерсть и частицы в SDK и MCP](hair-and-particles.md)
+
 ## Choosing an Interface
 
 | Task | Recommended Interface | Why |
@@ -20,7 +26,7 @@ Concise reference covering every interface, scene schema, PBR material system, r
    - Every write (`apply`, `set`, `patch`, `region`, `material`, `animate`, `blender_op`, `import_mesh`, `add_asset`, `generate_mesh`, `rollback`) requires `expected` equal to the current revision (`0` for a new project).
    - History lives in `<project>/assembly.json`, geometry in `<project>/assembly-NNN.glb` with SHA-256 verification and `glb_tools.py` checks.
    - Mismatched `expected` fails with `Stale revision` and leaves history untouched.
-4. **Zero Blender dependency**: geometry compiles through the pure **Bob** engine (`BOB` or `.runtime/bob/dist/bob-linux-x86_64`). Still photo rendering uses Bob or the optional native C++ CPU path tracer (`render.engine = "agent3d"`, Embree 4 + Open Image Denoise 2 + OpenMP).
+4. **Zero Blender / Zero Bob dependency**: geometry compiles natively through Python + `manifold3d` (`solid_native.py`), animations/rigs through `animate_native.py`, FX through `fx_stage.py`, and photo/video/4-view rendering through the native C++ CPU/Vulkan path tracer (`render.engine = "agent3d"` / `"agent3d_gpu"`, Embree 4 + Open Image Denoise 2 + OpenMP).
 
 ## Typical Agent Loop
 
@@ -30,6 +36,10 @@ Concise reference covering every interface, scene schema, PBR material system, r
 4. **Render / compare**: run `render_photo` (draft `800x500`, `16 spp` → final `1920x1200`, `64 spp`), `render_video` (for animated scenes), or `diff` (against reference views).
 
 ## Index
+
+- [SDK and MCP roadmap (Русский)](sdk-mcp-blender-checklist.md) — Blender capability checklist, priorities and agent handoff log.
+- [modeling.md](modeling.md) — modifier and Shader Nodes reference, SDK edits and backend comparison.
+- [agent-sessions.md](agent-sessions.md) — spatial queries, named drafts, incremental CPU/Vulkan preview, render passes, OpenEXR and the interactive inspector.
 
 - [mcp-and-sdk.md](mcp-and-sdk.md) — MCP tools (`assembly`, `run_code`, `desk`), Python SDK `Scene`, CLI, and Studio HTTP API.
 - [scene-spec.md](scene-spec.md) — `mode: "solid"` schema, all primitives and `ops`, curated assets, mesh imports, hybrid `blender_ops`, and legacy support-graph mode.

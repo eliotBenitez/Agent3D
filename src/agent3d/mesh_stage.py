@@ -6,14 +6,10 @@ and GLB serialization to glb_tools.write_scene_glb.
 
 import hashlib
 import math
-import os
-import subprocess
-import tempfile
 from pathlib import Path
 
-from agent3d.desk import WORK, require
-from agent3d.bob_common import FX_OPS
-from agent3d.platform_utils import resolve_bob
+from agent3d.desk import require
+from agent3d.scene_common import FX_OPS
 from agent3d.glb_tools import (
     _compute_vertex_normals,
     _cross,
@@ -32,6 +28,7 @@ from agent3d.glb_tools import (
 from agent3d.mesh_io import (
     build_mat_dict,
     merge_imported_material,
+    parse_glb_instanced,
     parse_glb_merged_with_pbr,
     parse_obj,
     parse_stl,
@@ -327,7 +324,7 @@ def _extract_preserved_anims(gltf, bin_bytes):
             tgt = ch.get("target") or {}
             ni = tgt.get("node")
             path = tgt.get("path")
-            if ni is None or path not in ("translation", "rotation"):
+            if ni is None or path not in ("translation", "rotation", "scale"):
                 continue
             sp = samplers[ch["sampler"]]
             times = read_accessor(gltf, bin_bytes, sp["input"])
@@ -353,32 +350,11 @@ _SIDE_VECTORS = {
 
 
 def run_mesh_stage(root, doc, base_glb, out_glb):
-    """Execute imports and typed blender_ops purely in Python + Bob (zero Blender)."""
+    """Execute imports and typed mesh/FX ops purely in Python (zero Blender, zero Bob)."""
     root = Path(root).resolve()
     ops = doc.get("blender_ops") or []
     fx_ops = [op for op in ops if op.get("op") in FX_OPS]
     mesh_ops = [op for op in ops if op.get("op") not in FX_OPS]
-
-    if fx_ops and not (doc.get("imports") or {}) and not (doc.get("geo_nodes") or {}) and not mesh_ops:
-        from agent3d.bob_fx import compile_bob_fx
-        from agent3d.solid import make_resolvers
-
-        num_fn, vec_fn = make_resolvers(doc.get("params", {}))
-        bob = resolve_bob(WORK)
-        with tempfile.TemporaryDirectory() as td:
-            script = compile_bob_fx(doc, Path(td), num_fn, vec_fn)
-            proc = subprocess.run(
-                [bob, "eval", "--strict", "--scene", "--out", str(out_glb)],
-                input=script,
-                text=True,
-                capture_output=True,
-                timeout=180,
-                cwd=td,
-                check=False,
-            )
-            if proc.returncode:
-                raise RuntimeError((proc.stderr + proc.stdout)[-1000:])
-        return
 
     objs = {}
     skinned_oids = set()
@@ -398,7 +374,7 @@ def run_mesh_stage(root, doc, base_glb, out_glb):
                 skinned_oids.add(oid)
             info = extract_mesh_zup(gltf, bin_bytes, ni, wms[ni])
             item_cfg = (doc.get("objects") or {}).get(oid) or {}
-            mat_d = build_mat_dict(oid, item_cfg)
+            mat_d = build_mat_dict(oid, item_cfg, doc.get("params"))
             mo = _MeshObj(name, info["local_verts"], info["faces"], mat_d, uvs=info["uvs"], extras=info["extras"])
             mo.translation = tuple(info["origin"])
             mo.rotation = tuple(info["q"])
@@ -420,11 +396,56 @@ def run_mesh_stage(root, doc, base_glb, out_glb):
         pbr_bundle = None
         if ext == ".obj":
             verts, faces, uvs = parse_obj(asset_path)
-            mat_imp = build_mat_dict(name, imp)
+            mat_imp = build_mat_dict(name, imp, doc.get("params"))
         elif ext == ".stl":
             verts, faces, uvs = parse_stl(asset_path)
-            mat_imp = build_mat_dict(name, imp)
+            mat_imp = build_mat_dict(name, imp, doc.get("params"))
         elif ext == ".glb":
+            _g_hdr, _g_bin = read_glb(asset_path)
+            _g_nodes = [nd for nd in (_g_hdr.get("nodes") or []) if "mesh" in nd]
+            _g_meshes = _g_hdr.get("meshes") or []
+            _has_anims = bool(_g_hdr.get("animations"))
+            _is_instanced = (
+                len(_g_nodes) > len(_g_meshes)
+                or any("prototype" in (nd.get("extras") or {}) for nd in _g_nodes)
+                or any("instance_id" in (nd.get("extras") or {}) for nd in _g_nodes)
+            )
+            if (_is_instanced or _has_anims) and not imp.get("flatten"):
+                inst_items = parse_glb_instanced(asset_path)
+                require(bool(inst_items), f"No mesh found in import {name}")
+                pbr_seen = set()
+                node_name_map = {}
+                for ii, item in enumerate(inst_items):
+                    pkey = item["prototype"]
+                    bundle = item["pbr_bundle"] if pkey not in pbr_seen else None
+                    pbr_seen.add(pkey)
+                    mat_i = item["mat"] if item["mat"] else merge_imported_material(pkey, imp, item["pbr_bundle"])
+                    orig_name = item.get("name") or str(ii)
+                    out_node_name = f"p_{name}__{orig_name}" if _has_anims else f"p_{name}__{ii}"
+                    if _has_anims and item.get("name"):
+                        node_name_map[item["name"]] = out_node_name
+                    mo_i = _MeshObj(
+                        out_node_name,
+                        item["verts"],
+                        item["faces"],
+                        mat_i,
+                        uvs=item["uvs"],
+                        extras=item["extras"],
+                        pbr_bundle=bundle,
+                    )
+                    mo_i.prototype = pkey
+                    mo_i.translation = item["translation"]
+                    mo_i.rotation = item["rotation"]
+                    if item["scale"] is not None:
+                        mo_i.scale = item["scale"]
+                    objs[f"{name}__{orig_name}" if _has_anims else f"{name}__{ii}"] = mo_i
+                if _has_anims:
+                    for _anim_item in _extract_preserved_anims(_g_hdr, _g_bin):
+                        mapped = node_name_map.get(_anim_item["node_name"])
+                        if mapped is not None:
+                            _anim_item["node_name"] = mapped
+                            preserved_anims.append(_anim_item)
+                continue
             verts, faces, uvs, pbr_bundle = parse_glb_merged_with_pbr(asset_path)
             mat_imp = merge_imported_material(name, imp, pbr_bundle)
         else:
@@ -438,6 +459,8 @@ def run_mesh_stage(root, doc, base_glb, out_glb):
         rq = _euler_xyz_deg_to_quat(*imp["rotate"]) if "rotate" in imp else (1.0, 0.0, 0.0, 0.0)
         tr = tuple(imp["at"]) if "at" in imp else (0.0, 0.0, 0.0)
         mo_imp = _MeshObj("p_" + name, verts, faces, mat_imp, uvs=uvs, pbr_bundle=pbr_bundle)
+        if imp.get("hidden"):
+            mo_imp.extras["a3d_hidden"] = True
         mo_imp.translation = tr
         mo_imp.rotation = rq
         objs[name] = mo_imp
@@ -459,11 +482,19 @@ def run_mesh_stage(root, doc, base_glb, out_glb):
             rot = vec_fn(spec["rotate"], 3) if "rotate" in spec else [0.0, 0.0, 0.0]
             tr = tuple(vec_fn(spec["at"], 3)) if "at" in spec else (0.0, 0.0, 0.0)
             rq = _euler_xyz_deg_to_quat(*rot)
-            mat_geo = build_mat_dict(name, spec)
+            mat_geo = build_mat_dict(name, spec, doc.get("params"))
             mo_geo = _MeshObj("p_" + name, verts, faces, mat_geo, uvs=uvs)
             mo_geo.translation = tr
             mo_geo.rotation = rq
             objs[name] = mo_geo
+
+    if doc.get("modifiers") or doc.get("shader_nodes"):
+        from agent3d.modeling import evaluate
+
+        try:
+            evaluate(doc, objs, skinned_oids)
+        except ImportError as exc:
+            raise RuntimeError("Install modeling tools with uv pip install -e '.[modeling]'") from exc
 
     def req_obj(oid):
         if oid not in objs:
@@ -658,33 +689,16 @@ def run_mesh_stage(root, doc, base_glb, out_glb):
             mo = req_obj(op["id"])
             mo.skin_data = build_skin_rig_data(mo, op, num_fn, vec_fn)
 
-    # Filter preserved base_glb animations so nodes overridden by rigid_body aren't duplicated
-    overridden = {mo.name for mo in objs.values() if mo.anim_t or mo.anim_r}
-    keep_anims = [a for a in preserved_anims if a["node_name"] not in overridden]
-
-    extra_gltf, extra_bin = None, b""
     if fx_ops:
-        from agent3d.bob_fx import compile_bob_fx
+        from agent3d.fx_stage import apply_fx_ops
         from agent3d.solid import make_resolvers
 
         num_fn, vec_fn = make_resolvers(doc.get("params", {}))
-        bob = resolve_bob(WORK)
-        with tempfile.TemporaryDirectory() as td:
-            fx_doc = {"mode": "solid", "params": doc.get("params", {}), "objects": {}, "blender_ops": fx_ops}
-            script = compile_bob_fx(fx_doc, Path(td), num_fn, vec_fn)
-            fx_glb = Path(td) / "fx.glb"
-            proc = subprocess.run(
-                [bob, "eval", "--strict", "--scene", "--out", str(fx_glb)],
-                input=script,
-                text=True,
-                capture_output=True,
-                timeout=180,
-                cwd=td,
-                check=False,
-            )
-            if proc.returncode:
-                raise RuntimeError((proc.stderr + proc.stdout)[-1000:])
-            extra_gltf, extra_bin = read_glb(fx_glb)
+        apply_fx_ops(doc, objs, _MeshObj, num_fn, vec_fn)
+
+    # Filter preserved base_glb animations so nodes overridden by rigid_body/keyframe aren't duplicated
+    overridden = {mo.name for mo in objs.values() if mo.anim_t or mo.anim_r}
+    keep_anims = [a for a in preserved_anims if a["node_name"] not in overridden]
 
     Path(out_glb).parent.mkdir(parents=True, exist_ok=True)
-    write_scene_glb(list(objs.values()), out_glb, extra_gltf=extra_gltf, extra_bin=extra_bin, preserve_anims=keep_anims)
+    write_scene_glb(list(objs.values()), out_glb, preserve_anims=keep_anims)

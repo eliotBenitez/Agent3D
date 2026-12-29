@@ -1,17 +1,14 @@
 """Typed animation, rigging, IK, spring-physics compiler and video/GIF renderer."""
 
 import math
-import os
 import re
 import shutil
-import subprocess
 import tempfile
 from copy import deepcopy
 from pathlib import Path
 
-from agent3d.desk import WORK, require
+from agent3d.desk import require
 from agent3d.graph import check_id
-from agent3d.platform_utils import resolve_bob
 
 EASE_MODES = ("smooth", "linear", "hold", "in", "out", "bounce", "spring")
 CYCLE_MODES = ("walk", "run", "idle", "jump", "turn", "wave", "attack", "flap", "glide")
@@ -19,66 +16,35 @@ RIG_PRESETS = ("biped", "bird", "quadruped")
 RIG_NAMES = ("humanoid", "mixamo", "unreal")
 
 
-def _fmt_bool(val):
-    return "true" if val else "false"
-
-
-def _fmt_val(val):
-    if isinstance(val, bool):
-        return _fmt_bool(val)
-    if isinstance(val, str):
-        return f'"{val}"'
-    if isinstance(val, (list, tuple)):
-        return "(" + ",".join(str(x) for x in val) + ")"
-    return str(val)
-
-
-def compile_keys(spec, num_fn, vec_fn, dim=1):
-    """Validate and compile a keyframe track dict into a Bob keys(t, ...) expression."""
+def validate_keys(spec, num_fn, vec_fn, dim=1):
+    """Validate a keyframe track dict (timestamps, bounds, ease, loop)."""
     require(isinstance(spec, dict), "Expected keyframe object")
-    require(
-        set(spec) <= {"keys", "ease", "loop"},
-        "Unknown keyframe field",
-    )
+    require(set(spec) <= {"keys", "ease", "loop"}, "Unknown keyframe field")
     entries = spec.get("keys")
-    # A sampled linear track may include both endpoints of a 480-frame clip.
     limit = 481 if spec.get("ease") == "linear" else 64
-    require(
-        isinstance(entries, list) and 2 <= len(entries) <= limit,
-        f"Expected 2..{limit} keyframes",
-    )
+    require(isinstance(entries, list) and 2 <= len(entries) <= limit, f"Expected 2..{limit} keyframes")
     ease = spec.get("ease", "smooth")
     require(ease in EASE_MODES, f"Unknown ease mode: {ease}")
     loop = spec.get("loop", False)
     require(loop in (False, True, "pingpong"), f"Invalid loop mode: {loop}")
-
     prev_t = -1.0
-    compiled = []
     for entry in entries:
-        require(
-            isinstance(entry, list) and len(entry) in (2, 3),
-            "Keyframe must be [t, value] or [t, value, ease]",
-        )
+        require(isinstance(entry, list) and len(entry) in (2, 3), "Keyframe must be [t, value] or [t, value, ease]")
         t = num_fn(entry[0])
         require(t >= 0 and t >= prev_t, "Keyframe times must be non-negative and non-decreasing")
         prev_t = t
-        val = num_fn(entry[1]) if dim == 1 else tuple(vec_fn(entry[1], dim))
+        _ = num_fn(entry[1]) if dim == 1 else tuple(vec_fn(entry[1], dim))
         if len(entry) == 3:
-            k_ease = entry[2]
-            require(k_ease in EASE_MODES, f"Unknown keyframe ease: {k_ease}")
-            compiled.append(f"({t},{_fmt_val(val)},\"{k_ease}\")")
-        else:
-            compiled.append(f"({t},{_fmt_val(val)})")
-    loop_expr = f'"{loop}"' if isinstance(loop, str) else _fmt_bool(loop)
-    return f'keys(t,[{",".join(compiled)}],ease="{ease}",loop={loop_expr})'
+            require(entry[2] in EASE_MODES, f"Unknown keyframe ease: {entry[2]}")
 
 
-def _compile_vec_or_keys(val, num_fn, vec_fn, dim=3):
+def _validate_vec_or_keys(val, num_fn, vec_fn, dim=3):
     if isinstance(val, dict) and "keys" in val:
-        return compile_keys(val, num_fn, vec_fn, dim=dim)
-    if dim == 1:
-        return str(num_fn(val))
-    return str(tuple(vec_fn(val, dim)))
+        validate_keys(val, num_fn, vec_fn, dim=dim)
+    elif dim == 1:
+        num_fn(val)
+    else:
+        vec_fn(val, dim)
 
 
 def _validate_pose(pose_spec, num_fn, vec_fn):
@@ -110,24 +76,24 @@ def _validate_pose(pose_spec, num_fn, vec_fn):
                 # Detect scalar vs 3-tuple from first key
                 first = bval["keys"][0][1] if bval.get("keys") and isinstance(bval["keys"][0], list) and len(bval["keys"][0]) >= 2 else 0
                 dim = 3 if isinstance(first, list) else 1
-                compile_keys(bval, num_fn, vec_fn, dim=dim)
+                validate_keys(bval, num_fn, vec_fn, dim=dim)
             elif isinstance(bval, list):
                 vec_fn(bval, 3)
             else:
                 num_fn(bval)
     if "move" in pose_spec:
-        _compile_vec_or_keys(pose_spec["move"], num_fn, vec_fn, dim=3)
+        _validate_vec_or_keys(pose_spec["move"], num_fn, vec_fn, dim=3)
     if "reach" in pose_spec:
         reaches = pose_spec["reach"]
         require(isinstance(reaches, list) and len(reaches) <= 16, "Expected up to 16 IK reach targets")
         for r in reaches:
             require(isinstance(r, dict) and set(r) <= {"bone", "at", "bend", "turn"}, "Invalid IK reach entry")
             check_id(r.get("bone", ""))
-            _compile_vec_or_keys(r.get("at"), num_fn, vec_fn, dim=3)
+            _validate_vec_or_keys(r.get("at"), num_fn, vec_fn, dim=3)
             if "bend" in r:
                 vec_fn(r["bend"], 3)
             if "turn" in r:
-                _compile_vec_or_keys(r["turn"], num_fn, vec_fn, dim=3)
+                _validate_vec_or_keys(r["turn"], num_fn, vec_fn, dim=3)
     if "jiggle" in pose_spec:
         jg = pose_spec["jiggle"]
         require(
@@ -155,7 +121,7 @@ def _validate_pose(pose_spec, num_fn, vec_fn):
             require(isinstance(jg["slide"], bool), "Expected boolean jiggle slide")
     if "clips" in pose_spec:
         cmap = pose_spec["clips"]
-        require(isinstance(cmap, dict) and 1 <= len(cmap) <= 12, "Expected 1..12 clip poses")
+        require(isinstance(cmap, dict) and 1 <= len(cmap) <= 10000, "Expected 1..10000 clip poses")
         for cname, cspec in cmap.items():
             check_id(cname)
             _validate_pose(cspec, num_fn, vec_fn)
@@ -165,19 +131,19 @@ def _validate_animate(anim, num_fn, vec_fn):
     require(isinstance(anim, dict), "Expected animate object")
     require(set(anim) <= {"move", "rotate", "scale", "follow"}, "Unknown animate field")
     if "move" in anim:
-        compile_keys(anim["move"], num_fn, vec_fn, dim=3)
+        validate_keys(anim["move"], num_fn, vec_fn, dim=3)
     if "rotate" in anim:
         rot = anim["rotate"]
         if isinstance(rot, dict) and "spin" in rot:
             require(set(rot) <= {"spin"}, "Unknown spin field")
             vec_fn(rot["spin"], 3)
         else:
-            compile_keys(rot, num_fn, vec_fn, dim=3)
+            validate_keys(rot, num_fn, vec_fn, dim=3)
     if "scale" in anim:
         sc = anim["scale"]
         first = sc["keys"][0][1] if isinstance(sc, dict) and sc.get("keys") and isinstance(sc["keys"][0], list) and len(sc["keys"][0]) >= 2 else 1
         dim = 3 if isinstance(first, list) else 1
-        compile_keys(sc, num_fn, vec_fn, dim=dim)
+        validate_keys(sc, num_fn, vec_fn, dim=dim)
     if "follow" in anim:
         fl = anim["follow"]
         require(
@@ -220,13 +186,13 @@ def validate_anim(doc, num_fn, vec_fn):
         fps = anim_cfg.get("fps", 24)
         require(type(fps) == int and 1 <= fps <= 60, "Expected fps 1..60")
         frames = anim_cfg.get("frames", 48)
-        require(type(frames) == int and 2 <= frames <= 480, "Expected frames 2..480")
+        require(type(frames) == int and 2 <= frames <= 100000, "Expected frames 2..100000")
         if "shutter" in anim_cfg:
             sh = num_fn(anim_cfg["shutter"])
             require(0 <= sh <= 1, "Expected shutter 0..1")
         if "clips" in anim_cfg:
             raw_clips = anim_cfg["clips"]
-            require(isinstance(raw_clips, list) and 1 <= len(raw_clips) <= 12, "Expected 1..12 clips")
+            require(isinstance(raw_clips, list) and 1 <= len(raw_clips) <= 10000, "Expected 1..10000 clips")
             for c in raw_clips:
                 if isinstance(c, str):
                     check_id(c)
@@ -245,8 +211,8 @@ def validate_anim(doc, num_fn, vec_fn):
         if "camera" in anim_cfg:
             cam = anim_cfg["camera"]
             require(isinstance(cam, dict) and set(cam) <= {"at", "look", "fov"}, "Invalid camera config")
-            _compile_vec_or_keys(cam.get("at"), num_fn, vec_fn, dim=3)
-            _compile_vec_or_keys(cam.get("look"), num_fn, vec_fn, dim=3)
+            _validate_vec_or_keys(cam.get("at"), num_fn, vec_fn, dim=3)
+            _validate_vec_or_keys(cam.get("look"), num_fn, vec_fn, dim=3)
             if "fov" in cam:
                 fov = num_fn(cam["fov"])
                 require(10 <= fov <= 120, "Camera fov out of range 10..120")
@@ -334,66 +300,6 @@ def validate_anim(doc, num_fn, vec_fn):
     }
 
 
-def _emit_pose(rig_var, pose_spec, num_fn, vec_fn):
-    if not pose_spec:
-        return f"pose({rig_var})"
-    if "cycle" in pose_spec:
-        c = pose_spec["cycle"]
-        c_expr = "clip" if c == "$clip" else f'"{c}"'
-        args = [rig_var, c_expr]
-        if "style" in pose_spec:
-            args.append(f"style={num_fn(pose_spec['style'])}")
-        if "stride" in pose_spec:
-            args.append(f"stride={num_fn(pose_spec['stride'])}")
-        if pose_spec.get("travel"):
-            args.append("travel=true")
-        if "path" in pose_spec:
-            pts = [tuple(vec_fn(p, 3)) for p in pose_spec["path"]]
-            args.append(f"path={pts}")
-        expr = f"cycle({','.join(args)})"
-    else:
-        expr = f"pose({rig_var})"
-
-    if "bones" in pose_spec or "move" in pose_spec:
-        kw = []
-        for bname, bval in pose_spec.get("bones", {}).items():
-            if isinstance(bval, dict) and "keys" in bval:
-                first = bval["keys"][0][1]
-                dim = 3 if isinstance(first, list) else 1
-                kw.append(f"{bname}={compile_keys(bval, num_fn, vec_fn, dim=dim)}")
-            elif isinstance(bval, list):
-                kw.append(f"{bname}={tuple(vec_fn(bval, 3))}")
-            else:
-                kw.append(f"{bname}={num_fn(bval)}")
-        if "move" in pose_spec:
-            kw.append(f"move={_compile_vec_or_keys(pose_spec['move'], num_fn, vec_fn, dim=3)}")
-        base = rig_var if expr == f"pose({rig_var})" else expr
-        expr = f"pose({base},{','.join(kw)})"
-
-    for r in pose_spec.get("reach", []):
-        at_expr = _compile_vec_or_keys(r["at"], num_fn, vec_fn, dim=3)
-        r_args = [expr, f'"{r["bone"]}"', at_expr]
-        if "bend" in r:
-            r_args.append(f"bend={tuple(vec_fn(r['bend'], 3))}")
-        if "turn" in r:
-            r_args.append(f"turn={_compile_vec_or_keys(r['turn'], num_fn, vec_fn, dim=3)}")
-        expr = f"reach({','.join(r_args)})"
-
-    if "jiggle" in pose_spec:
-        jg = pose_spec["jiggle"]
-        j_args = [expr, str(list(jg["bones"]))]
-        for k in ("stiffness", "damping", "gravity", "loop", "bend"):
-            if k in jg:
-                j_args.append(f"{k}={num_fn(jg[k])}")
-        if "wind" in jg:
-            j_args.append(f"wind={tuple(vec_fn(jg['wind'], 3))}")
-        if "slide" in jg:
-            j_args.append(f"slide={_fmt_bool(jg['slide'])}")
-        expr = f"jiggle({','.join(j_args)})"
-
-    return expr
-
-
 def _quat_to_euler_xyz(q):
     """Convert quaternion [w, x, y, z] matching orientation() (extrinsic XYZ) to degrees."""
     w, x, y, z = q
@@ -408,191 +314,6 @@ def _quat_to_euler_xyz(q):
     cosy_cosp = 1.0 - 2.0 * (y * y + z * z)
     rz = math.atan2(siny_cosp, cosy_cosp)
     return (round(math.degrees(rx), 6), round(math.degrees(ry), 6), round(math.degrees(rz), 6))
-
-
-def compile_scene_script(
-    doc,
-    nodes,
-    num_fn,
-    vec_fn,
-    clip_filter=None,
-    include_scene=False,
-    include_fur=False,
-    camera_override=None,
-    render_override=None,
-):
-    """Compile a full solid scene document into a Bob-Pipe script string."""
-    meta = validate_anim(doc, num_fn, vec_fn)
-    if clip_filter is not None:
-        require(isinstance(clip_filter, str), "Invalid clip name")
-        check_id(clip_filter)
-        if meta["clips"]:
-            require(clip_filter in meta["clips"], f"Unknown clip: {clip_filter}")
-        else:
-            raise ValueError(f"Unknown clip: {clip_filter}")
-    lines = []
-
-    anim_cfg = doc.get("animation") or {}
-    raw_clips = anim_cfg.get("clips") or []
-    if raw_clips:
-        clip_args = []
-        once_list = []
-        for c in raw_clips:
-            cname = c if isinstance(c, str) else c["name"]
-            if clip_filter and cname != clip_filter:
-                continue
-            if isinstance(c, dict) and "duration" in c:
-                clip_args.append(f"{cname}={num_fn(c['duration'])}")
-                if c.get("loop") is False:
-                    once_list.append(cname)
-            else:
-                clip_args.append(f'"{cname}"')
-        if clip_filter and not clip_args:
-            clip_args = [f'"{clip_filter}"']
-        if once_list:
-            clip_args.append(f"once={once_list}")
-        lines.append(f"clips({','.join(clip_args)})")
-    elif clip_filter:
-        lines.append(f'clips("{clip_filter}")')
-
-    if meta["animated"] or not include_scene:
-        fps = meta["fps"]
-        frames = meta["frames"]
-        shutter = num_fn(anim_cfg.get("shutter", 0))
-        render_args = [f"frames={frames}", f"fps={fps}"]
-        if shutter > 0:
-            render_args.append(f"shutter={shutter}")
-        lines.append(f"render({','.join(render_args)})")
-
-    if "camera" in anim_cfg and not include_scene:
-        cam = anim_cfg["camera"]
-        at_e = _compile_vec_or_keys(cam["at"], num_fn, vec_fn, dim=3)
-        look_e = _compile_vec_or_keys(cam["look"], num_fn, vec_fn, dim=3)
-        fov_e = f",fov={num_fn(cam['fov'])}" if "fov" in cam else ""
-        lines.append(f"camera({at_e},{look_e}{fov_e})")
-
-    rigs_cfg = doc.get("rigs") or {}
-    for rid, rspec in rigs_cfg.items():
-        rvar = f"_rig_{rid}"
-        pvar = f"_pose_{rid}"
-        if "preset" in rspec:
-            s_args = [f'"{rspec["preset"]}"', str(num_fn(rspec.get("size", 1.7)))]
-            if rspec.get("root"):
-                s_args.append("root=true")
-            if "names" in rspec:
-                s_args.append(f'names="{rspec["names"]}"')
-            for jn, jv in rspec.get("joints", {}).items():
-                s_args.append(f"{jn}={tuple(vec_fn(jv, 3))}")
-            if rspec.get("add"):
-                add_items = []
-                for b in rspec["add"]:
-                    tup = [f'"{b["name"]}"', str(tuple(vec_fn(b["head"], 3))), str(tuple(vec_fn(b["tail"], 3))), f'"{b["parent"]}"']
-                    if "role" in b:
-                        tup.append(f'"{b["role"]}"')
-                    add_items.append("(" + ",".join(tup) + ")")
-                s_args.append(f"add=[{','.join(add_items)}]")
-            lines.append(f"{rvar} = skeleton({','.join(s_args)})")
-        else:
-            b_items = []
-            for b in rspec["bones"]:
-                head = "0" if b["head"] == 0 else str(tuple(vec_fn(b["head"], 3)))
-                parent = "0" if b["parent"] == 0 else f'"{b["parent"]}"'
-                b_items.append(f'("{b["name"]}",{head},{tuple(vec_fn(b["tail"], 3))},{parent})')
-            lines.append(f"{rvar} = skeleton([{','.join(b_items)}])")
-
-        pose_spec = rspec.get("pose") or {}
-        clip_poses = pose_spec.get("clips")
-        if clip_poses:
-            if clip_filter and clip_filter in clip_poses:
-                lines.append(f"{pvar} = {_emit_pose(rvar, clip_poses[clip_filter], num_fn, vec_fn)}")
-            else:
-                base_pose = {k: v for k, v in pose_spec.items() if k != "clips"}
-                fallback = _emit_pose(rvar, base_pose if base_pose else next(iter(clip_poses.values())), num_fn, vec_fn)
-                expr = fallback
-                for cname, cspec in reversed(list(clip_poses.items())):
-                    c_expr = _emit_pose(rvar, cspec, num_fn, vec_fn)
-                    expr = f'({c_expr}) if clip == "{cname}" else ({expr})'
-                lines.append(f"{pvar} = {expr}")
-        else:
-            lines.append(f"{pvar} = {_emit_pose(rvar, pose_spec, num_fn, vec_fn)}")
-
-    items = doc.get("objects", {})
-    for name, o in nodes.items():
-        if o.get("imported"):
-            continue
-        item = items[name]
-        expr = o["code"]
-        rig_bind = item.get("rig")
-        if rig_bind:
-            if "rotate" in item:
-                expr += f" | rot{tuple(vec_fn(item['rotate'], 3))}"
-            if "at" in item:
-                expr += f" | move{tuple(vec_fn(item['at'], 3))}"
-        else:
-            eu = _quat_to_euler_xyz(o["q"])
-            if any(abs(a) > 1e-6 for a in eu):
-                expr += f" | rot{eu}"
-            ctr = tuple(round(c, 6) for c in o["center"])
-            if any(abs(c) > 1e-6 for c in ctr):
-                expr += f" | move{ctr}"
-
-        anim = item.get("animate") or {}
-        if "scale" in anim:
-            sc = anim["scale"]
-            first = sc["keys"][0][1]
-            dim = 3 if isinstance(first, list) else 1
-            expr += f" | scale({compile_keys(sc, num_fn, vec_fn, dim=dim)})"
-        if "rotate" in anim:
-            rot = anim["rotate"]
-            if isinstance(rot, dict) and "spin" in rot:
-                sx, sy, sz = vec_fn(rot["spin"], 3)
-                expr += f" | rot({sx}*t,{sy}*t,{sz}*t)"
-            else:
-                expr += f" | rot({compile_keys(rot, num_fn, vec_fn, dim=3)})"
-        if "move" in anim:
-            expr += f" | move({compile_keys(anim['move'], num_fn, vec_fn, dim=3)})"
-        if "follow" in anim:
-            fl = anim["follow"]
-            pts = [tuple(vec_fn(p, 3)) for p in fl["path"]]
-            dur = num_fn(fl.get("duration", 2.0))
-            off = num_fn(fl.get("offset", 0.0))
-            bank = num_fn(fl.get("bank", 0.0))
-            u_expr = f"((t/{dur}+{off})%1.0)"
-            b_expr = f",bank={bank}" if abs(bank) > 1e-9 else ""
-            expr += f" | follow({pts},{u_expr}{b_expr})"
-
-        if rig_bind:
-            rid = rig_bind if isinstance(rig_bind, str) else rig_bind["id"]
-            bones = None if isinstance(rig_bind, str) else rig_bind.get("bones")
-            if isinstance(bones, str):
-                expr += f' | bind(_pose_{rid},"{bones}")'
-            elif isinstance(bones, list):
-                expr += f" | bind(_pose_{rid},{bones})"
-            else:
-                expr += f" | bind(_pose_{rid})"
-
-        expr += " | " + o.get(
-            "mat_expr",
-            f'mat("m_{name}",color="{o["color"]}",metallic={o["metallic"]},roughness=0.36)',
-        )
-        if include_fur and o.get("fur_expr"):
-            expr += " | " + o["fur_expr"]
-        lines.append(f"p_{name} = {expr}")
-
-    if include_scene:
-        from agent3d.materials import emit_scene_cfg
-
-        lines.extend(
-            emit_scene_cfg(
-                doc.get("scene"),
-                num_fn,
-                vec_fn,
-                camera_override=camera_override,
-                render_override=render_override,
-            )
-        )
-
-    return "\n".join(lines) + "\n", meta
 
 
 def apply_anim_op(doc, data):
@@ -717,173 +438,39 @@ def apply_anim_op(doc, data):
 
 
 def render_media(doc, out_path, fmt="gif", clip=None, size="480x360", frames=24, preview=True):
-    """Render an animated solid scene to GIF or MP4 using Bob (and ffmpeg for MP4)."""
+    """Render an animated solid scene to GIF or MP4 natively via agent3d (zero Bob)."""
     require(fmt in ("gif", "mp4"), "Format must be gif or mp4")
     require(bool(re.fullmatch(r"\d{3,4}x\d{3,4}", str(size))), "Invalid size WxH")
     w, h = (int(x) for x in size.split("x"))
     require(160 <= w <= 1280 and 120 <= h <= 1280, "Size out of range 160..1280")
-    require(type(frames) == int and 2 <= frames <= 180, "Frames must be 2..180")
+    require(type(frames) == int and 2 <= frames <= 100000, "Frames must be 2..100000")
     if clip is not None:
         require(isinstance(clip, str), "Invalid clip name")
         check_id(clip)
     if fmt == "mp4":
         require(shutil.which("ffmpeg") is not None, "ffmpeg не найден для экспорта MP4")
 
-    from agent3d.solid import compile_bob_scene
-
-    script, _ = compile_bob_scene(doc, clip_filter=clip)
-    bob = resolve_bob(WORK)
-    out = Path(out_path)
-    out.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory() as td:
-        target = out if fmt == "gif" else Path(td) / "anim.y4m"
-        cmd = [bob, "eval", "--strict"]
-        if preview:
-            cmd.append("--preview")
-        cmd.extend(["--frames", str(frames), "--size", size, "--render", str(target)])
-        proc = subprocess.run(cmd, input=script, text=True, capture_output=True, timeout=180, check=False)
-        if proc.returncode:
-            raise RuntimeError((proc.stderr + proc.stdout)[-800:])
-        if fmt == "mp4":
-            ff = subprocess.run(
-                [
-                    "ffmpeg",
-                    "-y",
-                    "-i",
-                    str(target),
-                    "-pix_fmt",
-                    "yuv420p",
-                    "-movflags",
-                    "+faststart",
-                    str(out),
-                ],
-                text=True,
-                capture_output=True,
-                timeout=90,
-                check=False,
-            )
-            if ff.returncode:
-                raise RuntimeError((ff.stderr + ff.stdout)[-800:])
-    raw = out.read_bytes()
-    require(len(raw) > 16, "Empty rendered media")
-    if fmt == "gif":
-        require(raw[:4] == b"GIF8", "Invalid GIF header")
-    else:
-        require(b"ftyp" in raw[:32], "Invalid MP4 header")
-    return {"file": str(out), "format": fmt, "bytes": len(raw)}
-
-
-def _build_pure_bob_script(doc, asset_dir, spp=16, frames=1, fps=24, t_override=None):
-    from agent3d.bob_common import merge_render_header
-    from agent3d.bob_fx import compile_bob_fx
-    from agent3d.materials import emit_scene_cfg
-    from agent3d.solid import make_resolvers
+    from agent3d.animate_native import build_animated_scene_glb, render_glb_video
+    from agent3d.solid import compile_doc, make_resolvers
 
     num_fn, vec_fn = make_resolvers(doc.get("params", {}))
-    body = compile_bob_fx(doc, asset_dir, num_fn, vec_fn)
-    scene_cfg = doc.get("scene") or {}
-    # Force ground=false unless explicitly configured as a dict so valley/cutaway slabs never get cut by a default studio plane
-    sc_copy = dict(scene_cfg)
-    if "ground" not in sc_copy:
-        sc_copy["ground"] = False
-    sc_lines = emit_scene_cfg(
-        sc_copy,
-        num_fn,
-        vec_fn,
-        render_override={"spp": spp, "photo": False},
-    )
-    header, extra_lines = merge_render_header(sc_lines, frames=frames, fps=fps, spp=spp, t_override=t_override)
-    return "\n".join(header + [body] + extra_lines) + "\n"
+    meta = validate_anim(doc, num_fn, vec_fn)
+    if clip is not None:
+        require(clip in (meta["clips"] or []), f"Unknown clip: {clip}")
 
-
-def render_bob_photo(doc, out_path, size="1280x720", spp=24, frame=None, fps=24, timeout=240):
-    """Render a still PNG strictly via Bob's built-in path tracer (ZERO Blender calls)."""
-    from agent3d.bob_common import validate_render_size
-
-    w, h = validate_render_size(size, max_dim=1920)
-    size = f"{w}x{h}"
-    require(type(spp) == int and 2 <= spp <= 256, "spp must be 2..256")
-    bob = resolve_bob(WORK)
-    out = Path(out_path)
-    out.parent.mkdir(parents=True, exist_ok=True)
-    t_ov = ((frame - 1) / float(fps)) if frame is not None else 2.2
+    nodes = compile_doc(doc)
     with tempfile.TemporaryDirectory() as td:
-        script = _build_pure_bob_script(doc, Path(td), spp=spp, frames=1, fps=fps, t_override=t_ov)
-        proc = subprocess.run(
-            [bob, "eval", "--strict", "--size", size, "--spp", str(spp), "--render", str(out)],
-            input=script,
-            text=True,
-            capture_output=True,
-            timeout=timeout,
-            cwd=td,
-            check=False,
+        glb_path = Path(td) / "anim.glb"
+        build_animated_scene_glb(doc, nodes, glb_path, clip_filter=clip)
+        spp = 4 if preview else 8
+        return render_glb_video(
+            glb_path,
+            doc,
+            out_path,
+            fmt=fmt,
+            frames=frames,
+            size=size,
+            fps=int(meta["fps"]),
+            spp=spp,
+            clip=clip,
         )
-        if proc.returncode:
-            raise RuntimeError((proc.stderr + proc.stdout)[-1000:])
-    raw = out.read_bytes()
-    require(len(raw) > 100 and raw[:4] == b"\x89PNG", "Invalid rendered PNG")
-    return {"file": str(out), "size": size, "spp": spp, "bytes": len(raw)}
-
-
-def render_bob_cinema(doc, out_path, fmt="mp4", frames=96, fps=24, size="1280x720", spp=12, timeout=900):
-    """Render a full procedural animation strictly via Bob + ffmpeg (ZERO Blender calls)."""
-    from agent3d.bob_common import validate_render_size
-
-    require(fmt in ("gif", "mp4"), "Format must be gif or mp4")
-    w, h = validate_render_size(size, max_dim=1920)
-    size = f"{w}x{h}"
-    require(type(frames) == int and 2 <= frames <= 360, "Frames must be 2..360")
-    require(type(fps) == int and 1 <= fps <= 60, "fps must be 1..60")
-    require(type(spp) == int and 2 <= spp <= 128, "spp must be 2..128")
-    if fmt == "mp4":
-        require(shutil.which("ffmpeg") is not None, "ffmpeg не найден для экспорта MP4")
-    bob = resolve_bob(WORK)
-    out = Path(out_path)
-    out.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory() as td:
-        target = out if fmt == "gif" else Path(td) / "anim.y4m"
-        script = _build_pure_bob_script(doc, Path(td), spp=spp, frames=frames, fps=fps, t_override=None)
-        proc = subprocess.run(
-            [bob, "eval", "--strict", "--frames", str(frames), "--fps", str(fps), "--size", size, "--spp", str(spp), "--render", str(target)],
-            input=script,
-            text=True,
-            capture_output=True,
-            timeout=timeout,
-            cwd=td,
-            check=False,
-        )
-        if proc.returncode:
-            raise RuntimeError((proc.stderr + proc.stdout)[-1000:])
-        if fmt == "mp4":
-            ff = subprocess.run(
-                [
-                    "ffmpeg",
-                    "-y",
-                    "-i",
-                    str(target),
-                    "-c:v",
-                    "libx264",
-                    "-preset",
-                    "medium",
-                    "-crf",
-                    "18",
-                    "-pix_fmt",
-                    "yuv420p",
-                    "-movflags",
-                    "+faststart",
-                    str(out),
-                ],
-                text=True,
-                capture_output=True,
-                timeout=120,
-                check=False,
-            )
-            if ff.returncode:
-                raise RuntimeError((ff.stderr + ff.stdout)[-800:])
-    raw = out.read_bytes()
-    require(len(raw) > 16, "Empty rendered media")
-    if fmt == "gif":
-        require(raw[:4] == b"GIF8", "Invalid GIF header")
-    else:
-        require(b"ftyp" in raw[:32], "Invalid MP4 header")
-    return {"file": str(out), "format": fmt, "bytes": len(raw)}

@@ -361,5 +361,6 @@ void main() {
     }
 
     uint pidx = py * w + px;
-    accum[pidx] += vec4(sum_rad, float(batch_spp));
+    vec4 previous = sample_off == 0u ? vec4(0.0) : accum[pidx];
+    accum[pidx] = previous + vec4(sum_rad, float(batch_spp));
 }

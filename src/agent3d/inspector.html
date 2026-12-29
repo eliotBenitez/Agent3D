@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent3D · Диагностика кадра</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101414;color:#f5f7f5;font:15px/1.5 system-ui,sans-serif}
+main{width:min(1420px,96%);margin:24px auto}header,footer{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+header{margin-bottom:18px}h1{font-size:20px;margin:0;font-weight:600}b{color:#bef48d}small{color:#a6b0ad;font-size:14px}
+section{display:grid;grid-template-columns:204px minmax(0,1fr);gap:18px}nav{display:flex;flex-direction:column;gap:3px}
+button{color:#c6d1cf;text-align:left;background:transparent;border:0;border-radius:6px;padding:7px 12px;font:inherit;cursor:pointer}
+button:hover{background:#263030}button[aria-pressed=true]{color:#102017;background:#bef48d}
+figure{margin:0;position:relative;align-self:start}img,canvas{display:block;width:100%;border-radius:8px}canvas{position:absolute;inset:0;cursor:crosshair}
+output{color:#eaf4ef;font:14px monospace}footer{margin-top:12px;justify-content:space-between}
+@media(max-width:850px){section{display:block}nav{flex-direction:row;overflow-x:auto;margin-bottom:12px}button{white-space:nowrap}}
+</style>
+<main>
+<header><h1><b>Agent3D</b>　Диагностика кадра</h1><small id="summary"></small></header>
+<section>
+<nav aria-label="Слои кадра"></nav>
+<div>
+<figure><img alt="Кадр" src="beauty.png"><canvas></canvas></figure>
+<footer><output>Наведите курсор на объект</output><small>Нажмите, чтобы выделить объект</small></footer>
+</div>
+</section>
+</main>
+<script>
+const data = /*FRAME*/;
+const names = {beauty:"Результат",raw:"Линейный RGB",direct:"Прямой свет",indirect:"Непрямой свет",diffuse:"Диффузный свет",specular:"Отражения",transmission:"Прохождение",emission:"Свечение",volume:"Объём",sky:"Окружение",position:"Координаты",normal:"Нормали",albedo:"Альбедо",depth:"Глубина",primitive:"Примитивы",face:"Грани",variance:"Дисперсия",object_id:"Объекты",material_id:"Материалы",motion:"Движение",difference:"Разница ×4"};
+const get = selector => document.querySelector(selector);
+const [w,h] = data.size;
+get("#summary").textContent = 'v'+data.revision+'  ·  '+w+' × '+h+'  ·  '+data.spp+' spp  ·  '+data.objects.length+' объектов';
+const canvas = get("canvas");
+canvas.width = w;
+canvas.height = h;
+const ctx = canvas.getContext("2d");
+const bytes = key => Uint8Array.from(atob(data[key]), c=>c.charCodeAt(0)).buffer;
+const ids = new Uint16Array(bytes("object_id"));
+const mats = new Uint16Array(bytes("material_id"));
+const depth = new Float32Array(bytes("depth"));
+for (const key of data.layers) {
+  const button = document.createElement("button");
+  button.textContent = names[key] || key;
+  button.setAttribute("aria-pressed", key === "beauty");
+  button.onclick = () => {
+    get("img").src = key + ".png";
+    for (const other of get("nav").children) other.setAttribute("aria-pressed", other === button);
+  };
+  get("nav").append(button);
+}
+let selected = 0;
+function probe(e) {
+  const x = Math.floor(e.offsetX*w/canvas.clientWidth);
+  const y = Math.floor(e.offsetY*h/canvas.clientHeight);
+  const i = x+y*w;
+  get("output").textContent = [x+', '+y, data.objects[ids[i]-1] || "Фон", data.materials[mats[i]-1],depth[i]?.toFixed(3)+' м'].filter(Boolean).join("  ·  ");
+  return ids[i];
+}
+canvas.onpointermove = probe;
+canvas.onclick = e => {
+  const id = probe(e);
+  selected = selected === id ? 0 : id;
+  ctx.clearRect(0,0,w,h);
+  if (!selected) return;
+  const overlay = ctx.createImageData(w,h);
+  for (let i=0;i<ids.length;i++) if (ids[i] !== selected) overlay.data[4*i+3] = 184;
+  ctx.putImageData(overlay,0,0);
+};
+</script>
+</html>

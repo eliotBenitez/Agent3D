@@ -40,6 +40,21 @@ export function resolveSceneProfile(spec, project) {
   if (spec?.animation?.clips?.some((c) => c.name === "valley") || project === "valley") {
     return { outdoor: true };
   }
+  const camera = spec?.scene?.camera;
+  if ((spec?.shader_nodes || spec?.modifiers) && camera && !camera.ortho &&
+      [...(camera.at || []), ...(camera.look || [])].length === 6 &&
+      [...camera.at, ...camera.look, camera.fov ?? 36].every(Number.isFinite)) {
+    const yUp = ([x, y, z]) => [x, z, -y];
+    const lens = { fov: camera.fov ?? 36 };
+    for (const key of ["aperture", "focus"]) {
+      if (Number.isFinite(camera[key])) lens[key] = camera[key];
+    }
+    return {
+      outdoor: false,
+      views: { recipeCamera: [yUp(camera.at), yUp(camera.look), lens] },
+      viewLabels: { recipeCamera: "Камера сцены" },
+    };
+  }
   return { outdoor: false };
 }
 

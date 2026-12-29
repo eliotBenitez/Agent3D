@@ -12,3 +12,55 @@ demos/*/.lock
 demos/lodge/*.glb
 demos/lodge/assets/
 renders/*.mp4
+renders/**/*.mp4
+renders/*/flythrough_frames/
+
+# Local multilayer renders from examples/agent_session.py
+renders/agent_diagnostics/
+
+# Local build outputs, fit scratch, and agent configs
+build/
+dist/
+fit/
+.agents/
+.codex/
+
+# Internal audit/review reports referencing local renders
+docs/gemini-mountain-town*
+docs/mountain-town-v2-*
+
+# Ignore local renders except showcase assets referenced by README/docs
+renders/*
+!renders/factory_contacts.json
+!renders/factory_drives.json
+!renders/factory_jam.png
+!renders/factory_live.png
+!renders/glass_caustic.png
+!renders/lodge.png
+!renders/lodge_agent3d_deck.png
+!renders/lodge_agent3d_dock.png
+!renders/lodge_agent3d_lake.png
+!renders/lodge_bob_before.png
+!renders/lodge_caustics_deck.png
+!renders/lodge_caustics_dock.png
+!renders/lodge_caustics_lake.png
+!renders/lodge_compare.html
+!renders/lodge_comparison_preview.png
+!renders/lodge_deck.png
+!renders/lodge_dock.png
+!renders/lodge_dock_neutral.png
+!renders/lodge_final_deck.png
+!renders/lodge_final_dock.png
+!renders/lodge_final_lake.png
+!renders/lodge_interior_deck.png
+!renders/lodge_needles_mask.png
+!renders/lodge_needles_opaque.png
+!renders/lodge_optics_deck.png
+!renders/lodge_optics_dock.png
+!renders/lodge_optics_lake.png
+!renders/lodge_studio.png
+!renders/lodge_v4_comparison.png
+!renders/lodge_v4_deck.png
+!renders/lodge_v4_dock.png
+!renders/lodge_v4_lake.png
+!renders/valley.png

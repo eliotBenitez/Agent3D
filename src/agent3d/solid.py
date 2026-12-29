@@ -1,11 +1,11 @@
-"""Typed Bob-Pipe compiler. Local solid recipes and rigid parent frames."""
+"""Typed parametric solid compiler. Local solid recipes and rigid parent frames."""
 
 import math
 import re
 from copy import deepcopy
 
 from agent3d.desk import require
-from agent3d.animate import compile_scene_script, validate_anim
+from agent3d.animate import validate_anim
 from agent3d.geo_nodes import validate_geo_nodes
 from agent3d.graph import check_id
 from agent3d.hybrid import validate_hybrid
@@ -79,12 +79,14 @@ def compile_doc(doc):
         set(doc)
         <= {
             "mode",
+            "semantics",
             "params",
             "objects",
             "animation",
             "rigs",
             "scene",
             "imports",
+            "modifiers", "shader_nodes",
             "geo_nodes",
             "blender_ops",
         },
@@ -523,6 +525,8 @@ def compile_doc(doc):
         code = recipe(item)
         solved[name] = {
             "code": code,
+            "solid_spec": item,
+            "material_cfg": item,
             "center": pos,
             "q": q,
             "color": color,
@@ -584,31 +588,6 @@ def compile_doc(doc):
             "imported": True,
         }
     return solved
-
-
-def compile_bob_scene(
-    doc,
-    clip_filter=None,
-    include_scene=False,
-    include_fur=False,
-    camera_override=None,
-    render_override=None,
-):
-    """Compile a solid scene doc with optional animation/rigs/scene/PBR into a Bob-Pipe script."""
-    nodes = compile_doc(doc)
-    num, vec = make_resolvers(doc.get("params", {}))
-
-    return compile_scene_script(
-        doc,
-        nodes,
-        num,
-        vec,
-        clip_filter=clip_filter,
-        include_scene=include_scene,
-        include_fur=include_fur,
-        camera_override=camera_override,
-        render_override=render_override,
-    )
 
 
 def _local_extents(item, params, geo=None):

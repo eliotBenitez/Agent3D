@@ -180,6 +180,7 @@ function make(model, bounds, outdoor, sky, views, setupScene) {
     o.castShadow = o.receiveShadow = outdoor;
     let node = o;
     while (node && !node.name.startsWith("p_")) node = node.parent;
+    if (node?.userData.a3d_hidden) o.visible = false;
     o.userData.id = (node?.name || o.name).replace(/^p_/, "");
     o.material = o.material.clone();
     o.userData.baseEmissive = o.material.emissive
@@ -519,6 +520,23 @@ export function setMorphInfluence(id, name, value) {
       }
     });
   }
+  draw();
+}
+export function setCameraPose(pose) {
+  if (!pose?.at || !pose?.look) return;
+  const pos = new T.Vector3(...pose.at).applyQuaternion(zToY);
+  const tgt = new T.Vector3(...pose.look).applyQuaternion(zToY);
+  camera.position.copy(pos);
+  controls.target.copy(tgt);
+  if (Number.isFinite(Number(pose.fov)) && Number(pose.fov) > 1 && Number(pose.fov) < 175) {
+    camera.fov = Number(pose.fov);
+  }
+  camera.near = Math.max(0.02, Math.min(0.25, radius * 0.002));
+  camera.far = Math.max(200, radius * 200);
+  controls.maxDistance = Math.max(200, radius * 80);
+  controls.minDistance = 0.05;
+  camera.updateProjectionMatrix();
+  controls.update();
   draw();
 }
 export function getCameraPose() {

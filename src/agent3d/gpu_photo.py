@@ -123,19 +123,19 @@ def _compile_gpu_commands(cpp_src: Path, comp_src: Path, spv_out: Path, bin_out:
     return spv_cmd, cpp_cmd, deps
 
 
-def _gpu_artifacts() -> tuple[Path, Path]:
+def _gpu_artifacts(kernel="gpu_photo") -> tuple[Path, Path]:
     here = Path(__file__).parent
-    cpp_src = here / "gpu_photo.cpp"
-    comp_src = here / "gpu_photo.comp"
-    h = hashlib.sha256(cpp_src.read_bytes() + b"\0" + comp_src.read_bytes()).hexdigest()[:20]
+    cpp_src = here / f"{kernel}.cpp"
+    comp_src = here / f"{kernel}.comp"
+    h = hashlib.sha256(cpp_src.read_bytes() + (here / "vulkan_common.hpp").read_bytes() + b"\0" + comp_src.read_bytes()).hexdigest()[:20]
     cache = cache_dir("agent3d")
     if sys.platform == "win32":
         cache.mkdir(parents=True, exist_ok=True)
     else:
         cache.mkdir(mode=0o700, parents=True, exist_ok=True)
     suffix = ".exe" if sys.platform == "win32" else ""
-    spv_target = cache / f"gpu_photo-{h}.spv"
-    bin_target = cache / f"gpu_photo-{h}{suffix}"
+    spv_target = cache / f"{kernel}-{h}.spv"
+    bin_target = cache / f"{kernel}-{h}{suffix}"
     if spv_target.is_file() and bin_target.is_file():
         return spv_target, bin_target
 
@@ -224,7 +224,7 @@ def _pack_gpu_scene(glb_path, doc, camera=None) -> bytes:
     world = scene_cfg.get("world") or {}
     preset = world.get("environment") or world.get("preset")
     if preset in WORLD_ENVIRONMENTS:
-        base_env = WORLD_ENVIRONMENTS[preset]
+        base_env = {}  # Fast preview has no HDR sampler.
         world_col = _hex_linear(world.get("color", base_env.get("color", "#dce8f5")))
         world_str = float(num_fn(world.get("strength", base_env.get("strength", 0.8))))
     else:
@@ -256,7 +256,7 @@ def _pack_gpu_scene(glb_path, doc, camera=None) -> bytes:
     return bytes(buf)
 
 
-def render_gpu(glb_path, doc, out_path, width, height, spp, camera=None, timeout=180):
+def render_gpu_fast(glb_path, doc, out_path, width, height, spp, camera=None, timeout=180):
     """Render a static GLB scene via the headless Vulkan Compute path tracer."""
     spv_path, bin_path = _gpu_artifacts()
     payload = _pack_gpu_scene(glb_path, doc, camera=camera)
@@ -288,3 +288,13 @@ def render_gpu(glb_path, doc, out_path, width, height, spp, camera=None, timeout
         "engine": "agent3d_gpu",
         "device": device_name,
     }
+
+
+def render_gpu(glb_path, doc, out_path, width, height, spp, camera=None, timeout=180, *, transparent=False,
+               render_v2=None, render_control=None):
+    from .native_photo import render_native
+
+    return render_native(
+        glb_path, doc, out_path, width, height, spp, camera, timeout, vulkan=True, transparent=transparent,
+        render_v2=render_v2, render_control=render_control,
+    )

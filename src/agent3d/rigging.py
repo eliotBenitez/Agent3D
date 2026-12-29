@@ -17,8 +17,8 @@ RIG_PRESETS = ("biped", "quadruped", "arm", "tentacle")
 SKIN_MODES = ("capsule", "rigid")
 CONSTRAINT_TYPES = ("look_at", "limit_rotation", "copy_rotation")
 
-MAX_BONES = 64
-MAX_FRAMES = 240
+MAX_BONES = 512
+MAX_FRAMES = 100000
 
 
 # ---------------------------------------------------------------------------

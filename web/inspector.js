@@ -1,3 +1,4 @@
+import { renderRecipes } from "./recipes.js";
 import { getMorphTargets, setMorphInfluence } from "./view.js";
 
 const shapes = {
@@ -433,6 +434,7 @@ export function renderInspector(ctx) {
     }
   }
 
+  renderRecipes(ctx, section, chosen, draft);
   const pbrSec = section("Материал PBR");
   const curMat = o.material || {};
   const mpRow = node("label", pbrSec, "Пресет");
@@ -457,6 +459,10 @@ export function renderInspector(ctx) {
   const roughInp = pbrField("Шероховатость", curMat.roughness, 1);
   const transInp = pbrField("Прозрачность", curMat.transmission, 1);
   const coatInp = pbrField("Лак", curMat.clearcoat, 1);
+  const layers = Object.entries({
+    aniso: "Анизотропия", sheen: "Бархат", subsurface: "Подповерхностное рассеяние",
+    iridescence: "Иризация", dispersion: "Дисперсия", coat_roughness: "Шероховатость лака",
+  }).map(([key, title]) => [key, pbrField(title, curMat[key])]);
   const emiInp = pbrField("Свечение", curMat.emission, 20);
   const shRow = node("label", pbrSec, "Шейдер");
   const shSel = node("select", shRow);
@@ -471,6 +477,7 @@ export function renderInspector(ctx) {
     const payload = { id: chosen };
     if (mpSel.value) payload.preset = mpSel.value;
     const matPatch = {};
+    for (const [key, el] of layers) if (el.value !== "") matPatch[key] = el.valueAsNumber;
     if (roughInp.value !== "") matPatch.roughness = roughInp.valueAsNumber;
     if (transInp.value !== "") matPatch.transmission = transInp.valueAsNumber;
     if (coatInp.value !== "") matPatch.clearcoat = coatInp.valueAsNumber;
@@ -494,6 +501,10 @@ export function renderInspector(ctx) {
   const applyLightBtn = node("button", lightSec, "Применить свет", "smallbtn");
   applyLightBtn.id = "applyLight";
   applyLightBtn.onclick = () => ctx.edit("material", { scene_preset: lpSel.value });
+  const device = node("select", node("label", lightSec, "Рендер"));
+  device.id = "photoBackend";
+  for (const [value, title] of [["", "Из сцены"], ["cpu", "Agent3D CPU"], ["gpu", "Vulkan + CPU"]])
+    node("option", device, title).value = value;
   const sppRow = node("label", lightSec, "Качество");
   const sppSel = node("select", sppRow);
   for (const [v, lbl] of [
@@ -507,7 +518,7 @@ export function renderInspector(ctx) {
   sppSel.value = "16";
   const renderPhotoBtn = node("button", lightSec, "📷 Фоторендер", "primary smallbtn");
   renderPhotoBtn.id = "renderPhotoBtn";
-  renderPhotoBtn.onclick = () => ctx.triggerPhotoRender(Number(sppSel.value), true);
+  renderPhotoBtn.onclick = () => ctx.triggerPhotoRender(Number(sppSel.value), true, device.value);
 
   const hybSec = section("Сетка · UV / Скульпт / Физика");
   info(hybSec, "UV-слои", g?.uv_layers?.length ? g.uv_layers.join(", ") : "нет");

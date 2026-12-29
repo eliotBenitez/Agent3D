@@ -3,7 +3,7 @@
 # Agent3D Studio
 
 **Transactional, verified 3D studio, native CPU path tracer, and MCP engine for AI agents.**<br/>
-Powered by Python 3.12+, WebGL 2, Bob 1.2.1, Embree 4 + OIDN 2, and MuJoCo — zero Blender dependency.
+Powered by Python 3.12+, `manifold3d`, WebGL 2, Embree 4 + OIDN 2 / Vulkan, and MuJoCo — zero Blender, zero Bob dependency.
 
 [![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-3776AB?style=flat-square&logo=python&logoColor=white)](pyproject.toml)
 [![License: GPL-3.0](https://img.shields.io/badge/License-GPL--3.0-2E7D32?style=flat-square)](LICENSE)
@@ -25,11 +25,15 @@ Powered by Python 3.12+, WebGL 2, Bob 1.2.1, Embree 4 + OIDN 2, and MuJoCo — z
 
 ## Highlights
 
+Use [modifier stacks, Shader Nodes and shared CPU/Vulkan rendering](docs/modeling.md) with `uv pip install -e '.[modeling]'`. Try the [material lab](examples/material_lab.py).
+
+Install the optional [agent sessions](docs/agent-sessions.md) with `uv pip install -e '.[agents]'`. Named MCP drafts support spatial queries, resident CPU and Vulkan workers, local rerenders, visual diagnostics and single-revision commits.
+
 | Area | What Agent3D Studio Provides |
 |---|---|
 | **Transactional glTF 2.0 revisions** | Canonical `.glb` revision history with SHA-256 checksums, optimistic `expected` locking, automated geometry/topology checks, file locking, and instant rollback. |
 | **AI-native interfaces** | MCP stdio server (`assembly`, `run_code`, `desk`), Code Mode Python SDK (`Scene`), CLI, and loopback Studio HTTP API. |
-| **Zero Blender dependency** | Parametric CSG (`mode=solid`), procedural studio assets, mesh imports, UV/Edit/Sculpt/Shape Keys, and animation compiled via Bob 1.2.1 (override path via `BOB`). |
+| **Zero Blender dependency** | Parametric CSG (`mode=solid`), procedural studio assets, mesh imports, UV/Edit/Sculpt/Shape Keys, Geometry Nodes, sculpting, rigging, and animation compiled purely in Python + `manifold3d` and native C++/Vulkan renderers. |
 | **Native CPU & Vulkan GPU path tracers** | Optional C++ CPU renderer (`render.engine = "agent3d"`, Embree 4 + OIDN 2: `AgX`, HDRI, glass, mist, caustics) and cross-platform Vulkan 1.1+ Compute GPU renderer (`render.engine = "agent3d_gpu"`). |
 | **Geometry Nodes, Sculpting & Skinning** | Pure-Python JSON DAG (`geo_nodes`: 21 node types, 6 fields), 10-brush sculpting (`symmetry`, `mask`, conforming `detail_size`), and glTF 2.0 `skins` (`JOINTS_0`, `WEIGHTS_0`, 2-bone pole IK, FABRIK, constraints) — zero Blender/Bob required. |
 | **Live MuJoCo robotics physics** | Real-time 576 Hz servo-driven contact simulation in Studio with obstacle stall testing, resistance/friction/gravity sliders, and preset scenarios. |
@@ -70,7 +74,6 @@ Open a bundled demo project directly:
   - Windows: MSVC (`cl.exe`) or MSYS2/MinGW (`clang++`/`g++`), `glm`, `embree4`, and `OpenImageDenoise 2` (set `EMBREE_DIR` / `OIDN_DIR` if needed).
   - Custom compiler/flags: `CXX`, `AGENT3D_CXXFLAGS`, `AGENT3D_LDFLAGS`.
 - **MP4 video export**: requires `ffmpeg`.
-- **Bob binary**: resolved via `BOB`, platform-specific `.runtime/bob/dist/bob-<os>-<arch>` (`.exe` on Windows), or `bob` on `PATH`.
 
 ---
 
@@ -84,7 +87,7 @@ Built and rendered with zero Blender and zero Bob dependency:
 - **Geometry Nodes** ([examples/geo_nodes_garden.json](examples/geo_nodes_garden.json)): 21 node types (primitives, Bezier/Catmull-Rom sweeps, modifiers, Poisson scattering & instancing) and 6 procedural fields with `$param` bindings.
 - **Upgraded Sculpting** ([examples/sculpted_bust.json](examples/sculpted_bust.json)): 10 brushes (`inflate`, `grab`, `smooth`, `flatten`, `pinch`, `draw`, `clay`, `crease`, `scrape`, `snake_hook`), X/Y/Z symmetry, vertex masks, stroke spacing, and conforming local subdivision (`detail_size`).
 - **glTF 2.0 Skinning & Rigging** ([examples/rigged_arm.json](examples/rigged_arm.json)): native `skins`, `JOINTS_0`/`WEIGHTS_0`, `inverseBindMatrices`, capsule/rigid auto-weights, analytical 2-bone pole IK, FABRIK, and bone constraints.
-- **Vulkan GPU Path Tracer** (`render.engine = "agent3d_gpu"`): cross-platform Vulkan 1.1+ compute shader (`src/agent3d/gpu_photo.comp`) with BVH traversal, PBR metallic/roughness, Snell/Fresnel glass, emissive materials, point/sun/area NEE lights, progressive SPP batching, and `AgX`/`ACES`/`Filmic` tonemapping.
+- **Vulkan rendering** uses `agent3d_gpu` to trace paths and evaluate materials, lighting and diagnostic passes on the GPU. Vulkan ray queries accelerate traversal on supported hardware. Bloom and display transforms run on Vulkan. SVGF reprojects history across resident previews and filters diffuse and specular light separately on Vulkan. Set `AGENT3D_DENOISER=oidn` for the OIDN path. See [requirements](docs/modeling.md).
 
 ---
 
@@ -108,7 +111,6 @@ Run `./start.sh demos/lodge`. Three bottom buttons switch between the wide shot 
 > ```sh
 > .venv/bin/python examples/lodge.py demos/lodge .runtime/lodge --fetch
 > ```
-> Pass `BOB=/path/to/bob` if Bob is installed outside `.runtime/bob/dist/bob-linux-x86_64`.
 
 **Cycles parity (RGB MAE, 0–255 scale)** — measured by [examples/lodge_compare.py](examples/lodge_compare.py) after Lanczos-resizing each Agent3D frame to the saved Cycles reference resolution (lower is closer; sensitive to exposure):
 
@@ -125,7 +127,7 @@ Run `./start.sh demos/lodge`. Three bottom buttons switch between the wide shot 
 
 <br/>
 
-Select any angle in Studio and click **Photo** to render the current view at `1920 × 1200` and `48 spp`. The linked v4 PNGs were rendered at `64 spp`.
+Select any angle in Studio and click **Photo** to render the current view at `1920 × 1200` and `48 spp`. The linked v4 PNGs were rendered at `64 spp`. The [updated terrace render](renders/lodge_interior_deck.png) uses the same scene and exposure with spherical lamp sampling, linear texture filtering, Blackman–Harris pixel filtering and the [OpenColorIO AgX display transform](docs/materials-lighting-render.md).
 
 - **Alpha-masked foliage.** With `render.engine = "agent3d"`, the renderer reads GLB files directly. For `MASK` materials, texture alpha is multiplied by base color opacity and tested against `alphaCutoff` at every intersection, letting gaps between pine needles show through in the frame, shadows, and reflections. Compare the same view [opaque](renders/lodge_needles_opaque.png) vs. [masked](renders/lodge_needles_mask.png). Lighting combines the Misty Pines panorama with area and point lights.
 - **Dielectric glass.** Front windows (including the gable triangle) have 21 mm thickness and IOR 1.48. Rays refract at each boundary via Snell's law, choose reflection vs. transmission by Fresnel with total internal reflection, and sample GGX microfacet normals. Volumetric absorption supports `attenuationColor` and `attenuationDistance` from `KHR_materials_volume`. Medium tracking requires closed geometry with outward normals.
@@ -148,7 +150,7 @@ Select any angle in Studio and click **Photo** to render the current view at `19
 
 ```sh
 for view in lake deck dock; do
-  .venv/bin/python examples/lodge_photo.py "$view" "renders/lodge_v4_${view}.png" --revision 4
+  .venv/bin/python examples/lodge_photo.py "$view" "renders/lodge_current_${view}.png" --revision 4
 done
 .venv/bin/python examples/caustics.py renders/glass_caustic.png
 .venv/bin/python examples/lodge_compare.py
@@ -285,19 +287,19 @@ src/agent3d/
 │                         # Parametric CSG (mode=solid), support graph, and solver
 ├── glb_tools.py / mesh_io.py / mesh_stage.py / physics.py
 │                         # Native glTF 2.0 I/O & checks, UV/Edit/Sculpt/Shape Keys, Rigid Body & Cloth
-├── materials.py          # 29 PBR presets, 8 lighting presets, procedural shaders, Bob photo render
+├── materials.py          # 29 PBR presets, 8 lighting presets, procedural shaders, native photo render
 ├── assets.py             # Procedural studio asset library (add_asset)
 ├── mesh_gateway.py       # Offline & HTTP mesh generation gateway (generate_mesh)
-├── bob_fx.py / bob_views.py / bob_common.py / animate.py
-│                         # Procedural scenes, ortho/iso views, animation, and video export
+├── solid_native.py / animate_native.py / fx_stage.py / views.py
+│                         # manifold3d CSG compiler, animation/rigs, procedural FX, and 4-view renderer
 ├── native_photo.py / native_photo.cpp
 │                         # Optional CPU path tracer (Embree 4 + OIDN 2 + OpenMP)
 ├── gpu_photo.py / gpu_photo.cpp / gpu_photo.comp
-│                         # Optional cross-platform Vulkan Compute GPU path tracer (agent3d_gpu)
+│                         # Standalone fast Vulkan preview (gpu_fast)
 ├── geo_nodes.py          # Pure-Python Geometry Nodes DAG engine & procedural fields
 ├── rigging.py            # glTF 2.0 skinning, auto-weights, 2-bone pole IK, FABRIK & constraints
 ├── sculpt.py             # 10-brush sculpting, symmetry, masking & conforming local subdivision
-├── platform_utils.py     # Cross-platform locking, Bob lookup, cache dirs & process groups
+├── platform_utils.py     # Cross-platform locking, cache dirs & process groups
 ├── factory_live.py / factory_physics.py / factory_drives.py
 │                         # Live MuJoCo session manager, physics world, and servo drive models
 ├── studio.py             # Local HTTP server (projects, presets, history, previews, GLB/GIF/MP4)
@@ -313,7 +315,7 @@ tests/                    # Unit tests, Playwright E2E scripts, and LLM/VLM benc
 web/                      # Studio browser frontend (WebGL 2 / Three.js)
 ```
 
-> JSON schema fields `blender_ops` and action `blender_op` are retained for backward compatibility and execute entirely in Python + Bob.
+> JSON schema fields `blender_ops` and action `blender_op` are retained for backward compatibility and execute entirely in Python + `manifold3d`.
 
 ---
 

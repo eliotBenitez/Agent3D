@@ -9,8 +9,8 @@ from agent3d.desk import require
 from agent3d.glb_tools import _weld_mesh, _world_matrices, extract_mesh_zup, read_glb
 from agent3d.materials import resolve_material
 
-MAX_IMPORT_VERTS = 250_000
-MAX_IMPORT_FACES = 500_000
+MAX_IMPORT_VERTS = 2_000_000
+MAX_IMPORT_FACES = 4_000_000
 MAX_IMPORT_IMAGE_BYTES = 16_000_000
 _DATA_URI_RE = re.compile(r"^data:([^;,]+);base64,(.+)$", re.DOTALL)
 
@@ -25,10 +25,10 @@ def srgb_hex_to_linear_rgba(hx):
     return [out[0], out[1], out[2], 1.0]
 
 
-def build_mat_dict(name, item):
+def build_mat_dict(name, item, params=None):
     from agent3d.solid import make_resolvers
 
-    num_fn, _ = make_resolvers({})
+    num_fn, _ = make_resolvers(params or {})
     cfg = resolve_material(item, num_fn)
     color = cfg.get("color", "#8fa4b8")
     metallic = float(cfg.get("metallic", 0.1))
@@ -47,7 +47,19 @@ def build_mat_dict(name, item):
     if "ior" in cfg:
         exts["KHR_materials_ior"] = {"ior": float(cfg["ior"])}
     if "clearcoat" in cfg and float(cfg["clearcoat"]) > 0:
-        exts["KHR_materials_clearcoat"] = {"clearcoatFactor": float(cfg["clearcoat"])}
+        exts["KHR_materials_clearcoat"] = {
+            "clearcoatFactor": cfg["clearcoat"], "clearcoatRoughnessFactor": cfg.get("coat_roughness", .12)
+        }
+    if cfg.get("aniso"):
+        exts["KHR_materials_anisotropy"] = {"anisotropyStrength": cfg["aniso"]}
+    if cfg.get("sheen"):
+        exts["KHR_materials_sheen"] = {"sheenColorFactor": [cfg["sheen"]] * 3, "sheenRoughnessFactor": .5}
+    if cfg.get("iridescence"):
+        exts["KHR_materials_iridescence"] = {"iridescenceFactor": cfg["iridescence"]}
+    if cfg.get("dispersion"):
+        exts["KHR_materials_dispersion"] = {"dispersion": cfg["dispersion"]}
+    if cfg.get("subsurface"):
+        m["extras"] = {"subsurface": cfg["subsurface"], "subsurfaceRadius": cfg.get("subsurface_radius", .01)}
     if "emissive" in cfg:
         ef = srgb_hex_to_linear_rgba(cfg["emissive"])[:3]
         m["emissiveFactor"] = ef
@@ -174,6 +186,11 @@ def parse_stl(path):
 
 def _iter_mat_texture_refs(mat):
     """Yield every textureInfo dict attached to a glTF 2.0 material."""
+    for extension in (mat.get("extensions") or {}).values():
+        if isinstance(extension,dict):
+            for key,slot in extension.items():
+                if key.endswith("Texture") and isinstance(slot,dict) and "index" in slot:
+                    yield slot
     pbr = mat.get("pbrMetallicRoughness")
     if isinstance(pbr, dict):
         for slot in ("baseColorTexture", "metallicRoughnessTexture"):
@@ -276,13 +293,25 @@ def merge_imported_material(name, imp, pbr_bundle):
         override = build_mat_dict(name, imp)
         pbr_dst = mat.setdefault("pbrMetallicRoughness", {})
         pbr_src = override.get("pbrMetallicRoughness") or {}
-        for factor in ("baseColorFactor", "metallicFactor", "roughnessFactor"):
-            if factor in pbr_src:
+        fields = imp.get("material") or {}
+        if isinstance(fields, str):
+            fields = {"preset": fields}
+        for key, factor in (
+            ("color", "baseColorFactor"),
+            ("metallic", "metallicFactor"),
+            ("roughness", "roughnessFactor"),
+        ):
+            if factor in pbr_src and (key in imp or key in fields or "preset" in fields):
                 pbr_dst[factor] = pbr_src[factor]
         if "emissiveFactor" in override:
             mat["emissiveFactor"] = override["emissiveFactor"]
         if "extensions" in override:
-            mat.setdefault("extensions", {}).update(override["extensions"])
+            for ext, value in override["extensions"].items():
+                if ext == "KHR_materials_ior" and not ("ior" in fields or "preset" in fields):
+                    continue
+                mat.setdefault("extensions", {})[ext] = value
+        if fields.get("transmission") == 0:
+            mat.get("extensions", {}).pop("KHR_materials_transmission", None)
     return mat
 
 
@@ -317,6 +346,90 @@ def parse_glb_merged_with_pbr(path):
             uvs.extend([(0.0, 0.0)] * len(info["verts"]))
     pbr_bundle = _extract_pbr_bundle(gltf, bin_bytes, first_mat_idx)
     return verts, faces, uvs if has_uv else [], pbr_bundle
+
+
+def parse_glb_instanced(path):
+    """Read a GLB preserving shared meshes, per-node transforms, materials, PBR maps, and extras.
+
+    Returns list of dicts with keys:
+      name, prototype, verts, faces, uvs, mat, pbr_bundle, translation, rotation, scale, extras
+    """
+    from copy import deepcopy
+    from .glb_tools import _mat4_mul, gltf_to_zup, quat_gltf_to_zup, read_accessor
+
+    gltf, bin_bytes = read_glb(path)
+    meshes = gltf.get("meshes") or []
+    materials = gltf.get("materials") or []
+    nodes = gltf.get("nodes") or []
+
+    # Decode each unique (mesh_idx, prim_idx) once!
+    proto_cache = {}
+    for mi, mesh in enumerate(meshes):
+        for pi, prim in enumerate(mesh.get("primitives") or []):
+            attrs = prim.get("attributes") or {}
+            if "POSITION" not in attrs:
+                continue
+            pos_g = read_accessor(gltf, bin_bytes, attrs["POSITION"])
+            verts = [gltf_to_zup(*p) for p in pos_g]
+            if "indices" in prim:
+                inds = read_accessor(gltf, bin_bytes, prim["indices"])
+                faces = [(int(inds[k]), int(inds[k + 1]), int(inds[k + 2])) for k in range(0, len(inds) - 2, 3)]
+            else:
+                faces = [(k, k + 1, k + 2) for k in range(0, len(verts) - 2, 3)]
+            uvs = []
+            if "TEXCOORD_0" in attrs:
+                uv_raw = read_accessor(gltf, bin_bytes, attrs["TEXCOORD_0"])
+                uvs = [(float(u), float(v)) for u, v in uv_raw]
+            mat_idx = prim.get("material")
+            mat_dict = deepcopy(materials[mat_idx]) if mat_idx is not None and 0 <= mat_idx < len(materials) else {}
+            pbr_bundle = _extract_pbr_bundle(gltf, bin_bytes, mat_idx)
+            proto_key = mesh.get("name") or f"mesh_{mi}"
+            if len(mesh.get("primitives") or []) > 1:
+                proto_key = f"{proto_key}_p{pi}"
+            proto_cache[(mi, pi)] = {
+                "prototype": proto_key,
+                "verts": verts,
+                "faces": faces,
+                "uvs": uvs,
+                "mat": mat_dict,
+                "pbr_bundle": pbr_bundle,
+            }
+
+    out = []
+    for ni, node in enumerate(nodes):
+        if "mesh" not in node:
+            continue
+        mi = node["mesh"]
+        if not (0 <= mi < len(meshes)):
+            continue
+        tr_g = node.get("translation", [0.0, 0.0, 0.0])
+        tr_z = gltf_to_zup(*tr_g)
+        rot_g = node.get("rotation", [0.0, 0.0, 0.0, 1.0])
+        rot_z = quat_gltf_to_zup(rot_g)
+        sc_g = node.get("scale")
+        sc_z = (float(sc_g[0]), float(sc_g[2]), float(sc_g[1])) if sc_g is not None else None
+        extras = deepcopy(node.get("extras") or {})
+        base_name = node.get("name") or f"node_{ni}"
+        prims = meshes[mi].get("primitives") or []
+        for pi in range(len(prims)):
+            proto = proto_cache.get((mi, pi))
+            if proto is None:
+                continue
+            inst_name = base_name if len(prims) == 1 else f"{base_name}_p{pi}"
+            out.append({
+                "name": inst_name,
+                "prototype": proto["prototype"],
+                "verts": proto["verts"],
+                "faces": proto["faces"],
+                "uvs": proto["uvs"],
+                "mat": proto["mat"],
+                "pbr_bundle": proto["pbr_bundle"],
+                "translation": tr_z,
+                "rotation": rot_z,
+                "scale": sc_z,
+                "extras": extras,
+            })
+    return out
 
 
 def parse_glb_merged(path):

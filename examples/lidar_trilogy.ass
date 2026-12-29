@@ -1,0 +1,27 @@
+[Script Info]
+ScriptType: v4.00+
+PlayResX: 1280
+PlayResY: 720
+ScaledBorderAndShadow: yes
+YCbCr Matrix: TV.709
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Index,Rubik,18,&H00FFEC85,&H00000000,&H90100B06,&H60100B06,-1,0,0,0,100,100,2,0,1,1,0,7,48,48,36,1
+Style: Title,Rubik,34,&H00FFF9F1,&H00000000,&H70100B06,&H80100B06,-1,0,0,0,100,100,0,0,1,1,1,7,48,48,64,1
+Style: Key,Rubik,25,&H00FFFFFF,&H00000000,&H20170F08,&H20170F08,0,0,0,0,100,100,0,0,3,9,0,2,40,40,42,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 1,0:00:00.00,0:00:05.95,Index,,0,0,0,,{\fad(220,160)}01    /    LiDAR
+Dialogue: 1,0:00:00.00,0:00:05.95,Title,,0,0,0,,{\fad(220,160)}Сканирование долины
+Dialogue: 1,0:00:01.00,0:00:05.80,Key,,0,0,0,,{\fad(180,180)}Каждое отражение даёт точку на поверхности
+Dialogue: 1,0:00:06.00,0:00:11.95,Index,,0,0,0,,{\fad(160,160)}02    /    КЛАССИФИКАЦИЯ
+Dialogue: 1,0:00:06.00,0:00:11.95,Title,,0,0,0,,{\fad(160,160)}На краю крыши
+Dialogue: 1,0:00:06.25,0:00:08.30,Key,,0,0,0,,{\fad(160,140)}К какому классу относится точка?
+Dialogue: 1,0:00:08.35,0:00:10.97,Key,,0,0,0,,{\fad(120,80)\c&H98FF8E&}Растительность{\c&HFFFFFF&}    или    {\c&HFF9D61&}здание{\c&HFFFFFF&}?
+Dialogue: 1,0:00:11.00,0:00:11.98,Key,,0,0,0,,{\fad(70,80)\c&HFF9D61&}Здание
+Dialogue: 1,0:00:12.00,0:00:17.95,Index,,0,0,0,,{\fad(160,200)}03    /    РЕКОНСТРУКЦИЯ
+Dialogue: 1,0:00:12.00,0:00:17.95,Title,,0,0,0,,{\fad(160,200)}От точек к рельефу
+Dialogue: 1,0:00:12.00,0:00:14.77,Key,,0,0,0,,{\fad(160,120)\c&H69AEFF&}Грунт      {\c&HFFDE46&}Вода      {\c&HFF9D61&}Здания      {\c&H98FF8E&}Растительность      {\c&H8D59FF&}Шум
+Dialogue: 1,0:00:14.84,0:00:17.90,Key,,0,0,0,,{\fad(160,200)}Убираем шум и возвращаем поверхности

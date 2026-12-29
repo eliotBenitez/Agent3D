@@ -353,7 +353,7 @@ def trace_loops(mask_img, eps_ratio=0.015, grid_max=112, min_hole_ratio=0.008):
         if norm_area > 0:
             outers.append((norm_area, norm))
         elif norm_area < 0:
-            # Reverse hole loop to CCW for Bob extrude2d.
+            # Reverse hole loop to CCW for extrude2d.
             holes.append((abs(norm_area), list(reversed(norm))))
 
     outers.sort(key=lambda item: item[0], reverse=True)

@@ -906,3 +906,27 @@ dialog#config {
   border-left: 1px solid var(--line);
 }
 #lodgeViews :is(button, a):hover { background: #363c42; }
+
+.recipe-row {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  font: 12px monospace;
+}
+.recipe-row span { flex: 1; overflow-wrap: anywhere; }
+.recipe-row button { padding: 4px 7px; }
+#props details { margin: 8px 0; font-size: 12px; }
+#props details details { border-left: 1px solid var(--line); padding-left: 10px; }
+#props summary { color: var(--accent); cursor: pointer; padding: 4px 0; }
+#props details select { max-width: 62%; min-width: 38px; }
+#props details label input + select { width: 40px; }
+.recipe-source {
+  width: 100%;
+  resize: vertical;
+  padding: 8px;
+  font: 12px/1.5 monospace;
+  color: #e7ebee;
+  background: #111820;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}

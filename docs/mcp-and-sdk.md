@@ -2,6 +2,12 @@
 
 Interface reference matching `src/agent3d/server.py`, `src/agent3d/sdk.py`, `src/agent3d/assembly.py`, and `src/agent3d/studio.py`.
 
+[Большие сцены в SDK и MCP](streaming.md)
+
+[Жидкости, дым и огонь в SDK и MCP](fluids.md)
+
+[Волосы, шерсть и частицы в SDK и MCP](hair-and-particles.md)
+
 ## 1. MCP Server (stdio)
 
 Run for a single trusted local project directory:
@@ -12,7 +18,25 @@ agent3d-mcp <project_dir>
 .venv/bin/python -m agent3d.server <project_dir>
 ```
 
-Exposed tools: `assembly`, `run_code`, and `desk` (legacy desk demo).
+Exposed tools: `assembly`, `run_code`, `agent_session`, `discover`, `job`, and `desk` (legacy desk demo).
+
+### `discover(operation, name=None, query=None, params=None, category=None, limit=8, stdout_id=None, offset=0)`
+
+Self-description and discovery API (API v2.1.0):
+- `list`: list registered operations (optionally filtered by `category`).
+- `describe`: full typed docs, units, ranges, defaults, examples, compatibility, and schema for `name`.
+- `schema`: JSON Schema (Draft 2020-12) for `name` (or all operations if omitted).
+- `mcp_schemas`: generated MCP tool/action schemas derived from the typed SDK registry.
+- `capabilities`: hardware/compute resources (CPU, RAM, GPU/Vulkan, optional packages) and backend limits.
+- `search`: intent/keyword search over SDK & MCP operations.
+- `validate_call`: dry-run schema & scene compatibility validation without executing.
+- `errors`: full catalog of structured error codes and recovery hints.
+- `version`: current API version.
+- `read_stdout`: read paginated overflow stdout from `run_code` using `stdout_id`, `offset`, `limit`.
+
+### `job(operation, action=None, data=None, job_id=None, priority=0, timeout=30.0)`
+
+Manage asynchronous background tasks (`submit`, `status`, `progress`, `cancel`, `pause`, `resume`, `result`, `logs`, `list`) with priority queue and persistent logs under `.agent3d/jobs/`.
 
 ### `assembly(action, data=None, expected=None)`
 
@@ -138,3 +162,47 @@ Start: `./start.sh --no-browser --port 0 --workspace <dir> [projects...]`. The s
 - Key `POST` routes:
   - `/create` — `{"name": "my_proj"}` (creates a new solid project with a single block).
   - `/api/<project>/edit` — `{"action": "...", "expected": N, "data": {...}}` (body up to 24 MB). Also handles `factory_live` for interactive MuJoCo physics (see [animation-and-physics.md](animation-and-physics.md)).
+
+## Native transport and memory controls
+
+Pass `render_v2` to `Scene.render_photo` or in MCP `assembly` → `render_photo` → `data`. Options apply to the requested still. Object names below refer to existing GLB mesh nodes, with or without the `p_` prefix.
+
+```python
+result = scene.render_photo(
+    backend="cpu", size="800x600", spp=64,
+    render_v2={
+        "bsdf_layers": {"panel": [
+            {"type": "coat", "coverage": 1, "ior": 1.48, "roughness": 0.06},
+            {"type": "surface", "coverage": 0.3, "color": [0.8, 0.2, 0.05],
+             "metallic": 0.8, "roughness": 0.25},
+        ]},
+        "medium_priority": {"glass": 10, "water": 5},
+        "instance_groups": [["panel", "glass", "water"]],
+        "out_of_core": True,
+        "page_threshold_bytes": 1048576,
+    },
+)
+```
+
+- **BSDF**. The C++ integrator samples an ordered list from outside in. Each surface intercepts its coverage of the remaining paths. A coat multiplies coverage by dielectric Fresnel and samples a tinted reflective lobe. The original textured material receives the remainder. RGB is linear. Coverage, roughness, metallic and RGB are in [0, 1], IOR in [1, 10]. The stack supports arbitrary length with these two layer models. It approximates thin coatings and does not simulate internal inter-layer scattering.
+- **Media**. Use closed glass meshes with consistent winding. Higher signed integer priority wins, with the most recent entry winning ties. Default priority is zero. Lower-priority boundaries inside the dominant medium update membership without refracting the ray. Reflection preserves membership.
+- **Embree**. Instances share prototype geometry. Alpha-masked instances use independent filtered BLASes. Each primitive can belong to one group. An Embree build with `EMBREE_MAX_INSTANCE_LEVEL_COUNT=2` or higher enables an extra level for groups. The single-level fallback preserves composed world transforms. Check `instance_levels` in the single-worker result. Compile and run against matching Embree headers and libraries.
+- **Paging**. On Linux, texture, HDR, vertex, normal, UV and index arrays at or above the threshold use file-backed mappings. The OS manages page residency. Temporary storage must have room for the packed scene and mapped arrays. The packed file and unlinked array files use the Agent3D user cache under `paging/`. Set `XDG_CACHE_HOME` to a disk-backed filesystem for scenes larger than RAM. Embree trees, frame buffers and individual texture decoding still need memory. The threshold is per allocation, not a process memory cap.
+
+### Vulkan
+
+```json
+{
+  "action": "render_photo",
+  "data": {
+    "backend": "gpu",
+    "size": "1280x720",
+    "spp": 32,
+    "render_v2": {"gpu_devices": [0, 1], "vram_budget_mb": 2048}
+  }
+}
+```
+
+Use one Vulkan enumeration index per physical adapter. Omit `gpu_devices` for automatic single-device selection. With multiple indices, independent native processes trace horizontal strips concurrently. They overlap by up to 32 rows for postprocessing. Only the core rows are published. Each GPU needs its own scene copy. The result includes `gpu_tiles` with indices, UUIDs and core rectangles. Missing or duplicate device UUIDs abort publication. Physical multi-GPU image quality and speed still require a two-adapter test.
+
+The optional MiB budget applies to managed scene buffers per process. Vulkan checks heap pressure via `VK_EXT_memory_budget` when available and uses a capacity-based fallback. At descriptor update boundaries, cold host-mappable buffers can move to a separate host heap. `evicted_bytes` reports migrations. On unified heaps there is no separate target. Ray-query acceleration structures, working buffers and postprocessing can exceed this budget. The fast preview shares the allocator and accepts `AGENT3D_VRAM_MB` through the process environment.

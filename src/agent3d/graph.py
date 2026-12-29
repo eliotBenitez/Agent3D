@@ -65,7 +65,7 @@ def constraints(nodes):
 
 def solve(doc):
     require(
-        isinstance(doc, dict) and set(doc) <= {"params", "objects"},
+        isinstance(doc, dict) and set(doc) <= {"params", "objects", "semantics"},
         "Expected params and objects",
     )
     params = doc.get("params", {})

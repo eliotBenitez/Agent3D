@@ -137,6 +137,32 @@ class TestV11Procedural(unittest.TestCase):
             v_info = render_blend_video(blend, doc, mp4, fmt="mp4", frames=4, size="320x240", fps=12, spp=2, timeout=120)
             self.assertGreater(v_info["bytes"], 1000)
 
+    def test_fx_stage_resolves_dollar_params(self):
+        from agent3d.fx_stage import apply_fx_ops
+        from agent3d.mesh_stage import _MeshObj
+        from agent3d.solid import make_resolvers
+
+        doc = {
+            "mode": "solid",
+            "params": {"lbl_z": 1.25, "lbl_sz": 0.22},
+            "objects": {},
+            "blender_ops": [
+                {
+                    "op": "label_3d",
+                    "name": "p_lbl",
+                    "text": "TEST",
+                    "at": [0.0, -1.0, "$lbl_z"],
+                    "size": "$lbl_sz",
+                    "color": "#ffd565",
+                }
+            ],
+        }
+        num_fn, vec_fn = make_resolvers(doc["params"])
+        objs = {}
+        apply_fx_ops(doc, objs, _MeshObj, num_fn, vec_fn)
+        self.assertIn("fx_lbl_p_lbl", objs)
+        self.assertAlmostEqual(objs["fx_lbl_p_lbl"].translation[2], 1.258, places=4)
+
 
 if __name__ == "__main__":
     unittest.main()

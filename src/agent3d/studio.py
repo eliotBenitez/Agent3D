@@ -30,7 +30,7 @@ from agent3d.assembly import (
 from agent3d.assets import list_assets
 from agent3d.factory_live import factory_live, factory_sessions
 from agent3d.graph import check_id
-from agent3d.hybrid import native_photo_enabled, render_blend_photo, render_blend_video
+from agent3d.hybrid import native_photo_enabled, photo_backend, render_blend_photo, render_blend_video
 from agent3d.materials import list_presets, render_photo
 from agent3d.mesh_gateway import list_mesh_generators
 from agent3d.multiview import normalize_references
@@ -70,6 +70,7 @@ pending = {}
 diffs = {}
 media_cache = {}
 _history_cache = {}
+active_ops = {}
 
 
 def _history_entry(root):
@@ -243,9 +244,19 @@ class Studio(BaseHTTPRequestHandler):
                 )
             if path == "/projects":
                 return self.send(list(self.server.projects))
+            if re.fullmatch(r"/renders/material_lab/(?:index\.html|(?:[a-z]+-)?[a-z]+\.png|report\.json)", path):
+                root = (HERE / "renders" / "material_lab").resolve()
+                f = (root / Path(path).name).resolve()
+                if f.parent == root and f.is_file():
+                    return self.send(f.read_bytes(), mimetypes.guess_type(f.name)[0])
+            if re.fullmatch(r"/renders/agent_diagnostics/(?:index\.html|[a-z_]+\.png)", path):
+                root = (HERE / "renders" / "agent_diagnostics").resolve()
+                f = (root / Path(path).name).resolve()
+                if f.parent == root and f.is_file():
+                    return self.send(f.read_bytes(), mimetypes.guess_type(f.name)[0])
             # Only the bundled comparison and its stills are public here.
             if path == "/renders/glass_caustic.png" or re.fullmatch(
-                r"/renders/lodge(?:_compare\.html|(?:_deck|_dock|_dock_neutral|"
+                r"/renders/lodge(?:_compare\.html|(?:_deck|_dock|_dock_neutral|_interior_deck|"
                 r"_(?:agent3d|optics|final|caustics|v4)_(?:lake|deck|dock))?\.png)",
                 path,
             ):
@@ -355,6 +366,111 @@ class Studio(BaseHTTPRequestHandler):
                         **report,
                     }
                 )
+            if action == "validate_scene":
+                from agent3d.scene_validator import validate_project
+
+                entries = history(root)
+                require(expected == len(entries), "Stale revision")
+                last = entries[-1]
+                doc = last["spec"]
+                stats_path = root / "stats.json"
+                stats_data = json.loads(stats_path.read_text()) if stats_path.is_file() else None
+                glb_path = root / last["file"] if last.get("file") else None
+                interiors_path = root / "interiors.json"
+                interiors_data = json.loads(interiors_path.read_text()) if interiors_path.is_file() else None
+                return self.send(
+                    validate_project(
+                        root,
+                        doc,
+                        stats_data,
+                        glb_path=glb_path if (glb_path is not None and glb_path.is_file()) else None,
+                        interiors=interiors_data,
+                    )
+                )
+            if action == "cancel_op":
+                cfg = command.get("data") or {}
+                op_id = cfg.get("op_id")
+                cancelled = 0
+                with lock:
+                    for key, op in list(active_ops.items()):
+                        if (op_id and key == op_id) or (not op_id and op.get("project") == m[1]):
+                            op["event"].set()
+                            proc = op.get("proc")
+                            if proc is not None and proc.poll() is None:
+                                try:
+                                    proc.terminate()
+                                except OSError:
+                                    pass
+                            cancelled += 1
+                return self.send({"ok": True, "cancelled": cancelled})
+            if action == "render_diagnostics":
+                from agent3d.sdk import Scene
+
+                entries = history(root)
+                require(expected == len(entries), "Stale revision")
+                cfg = command.get("data") or {}
+                layer = str(cfg.get("layer", "albedo"))
+                allowed_layers = ("beauty", "albedo", "normal", "depth", "primitive", "variance", "lod", "motion", "spp", "history_confidence")
+                require(layer in allowed_layers, f"Unknown diagnostic layer: {layer}")
+                sz_str = str(cfg.get("size", "480x270"))
+                sw, sh = (int(v) for v in sz_str.lower().split("x"))
+                spp = max(4, int(cfg.get("spp", 4)))
+                cam = cfg.get("camera")
+                op_id = str(cfg.get("op_id") or uuid.uuid4().hex)
+                cancel_ev = threading.Event()
+                with lock:
+                    active_ops[op_id] = {"event": cancel_ev, "proc": None, "project": m[1]}
+                try:
+                    with render_sem, tempfile.TemporaryDirectory(dir=root) as td:
+                        if cancel_ev.is_set():
+                            return self.send({"ok": False, "cancelled": True})
+                        with Scene(root) as sc:
+                            res = sc.render_diagnostics(
+                                td,
+                                layers=[layer] if layer != "beauty" else ["beauty"],
+                                size=(sw, sh),
+                                spp=spp,
+                                camera=cam,
+                            )
+                        if cancel_ev.is_set():
+                            return self.send({"ok": False, "cancelled": True})
+                        img_path = Path(res["files"][layer])
+                        blob = img_path.read_bytes()
+                    token = uuid.uuid4().hex
+                    fname = re.sub(r"[^a-zA-Z0-9._-]", "_", f"{m[1]}-{layer}.png")
+                    with lock:
+                        _cache_put(
+                            media_cache,
+                            8,
+                            token,
+                            {"bytes": blob, "mime": "image/png", "filename": fname},
+                        )
+                    return self.send({
+                        "ok": True,
+                        "layer": layer,
+                        "url": f"/media/{token}.png",
+                        "metrics": res["metrics"],
+                        "region": res["region"],
+                    })
+                finally:
+                    with lock:
+                        active_ops.pop(op_id, None)
+            if action == "set_weather":
+                from agent3d.terrain import apply_weather_to_doc
+
+                entries = history(root)
+                require(expected == len(entries), "Stale revision")
+                cfg = command.get("data") or {}
+                preset = cfg.get("preset", "rainy_dusk")
+                doc = apply_weather_to_doc(
+                    entries[-1]["spec"],
+                    preset,
+                    rain_intensity=cfg.get("rain_intensity"),
+                    wind_strength=cfg.get("wind_strength"),
+                    project_dir=root,
+                )
+                rev = execute_scene(root, "apply", doc, expected=expected, actor="Studio")
+                return self.send({"ok": True, "revision": rev, "weather": doc["scene"]["weather"]})
             if action == "render_photo":
                 entries = history(root)
                 require(expected == len(entries), "Stale revision")
@@ -362,6 +478,7 @@ class Studio(BaseHTTPRequestHandler):
                 doc = last["spec"]
                 require(doc.get("mode") == "solid", "Фоторендер доступен только в режиме solid")
                 cfg = command.get("data") or {}
+                doc = photo_backend(doc, cfg.get("backend"))
                 size = cfg.get("size", "800x600")
                 spp = int(cfg.get("spp", 32))
                 camera = cfg.get("camera")
@@ -375,7 +492,7 @@ class Studio(BaseHTTPRequestHandler):
                             src.resolve().parent == root and sha(src) == last["sha256"],
                             "Damaged revision",
                         )
-                        render_blend_photo(src, doc, out, size=size, spp=spp, camera=camera)
+                        render_blend_photo(src, doc, out, size=size, spp=spp, camera=camera, transparent=transparent)
                     else:
                         render_photo(
                             doc,
@@ -491,7 +608,7 @@ class Studio(BaseHTTPRequestHandler):
                     "region",
                     "material",
                     "animate",
-                    "blender_op",
+                    "modifier", "shader_nodes", "blender_op",
                     "import_mesh",
                     "add_asset",
                     "generate_mesh",
@@ -511,8 +628,6 @@ class Studio(BaseHTTPRequestHandler):
                         type(data) == int and 1 <= data < len(entries),
                         "Unknown revision",
                     )
-                    data = entries[data - 1]["spec"]
-                    action = "apply"
                 result = execute_scene(
                     root, action, data, expected, engine, actor="Studio"
                 )

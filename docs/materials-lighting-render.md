@@ -13,7 +13,7 @@ Set inline on an object/import (`"material": {...}`) or via `assembly("material"
 | `metallic`, `roughness`, `transmission`, `clearcoat`, `sheen`, `subsurface`, `wear`, `dirt`, `grime`, `aniso`, `alpha` | `0..1` | Core PBR and procedural weathering parameters |
 | `ior` | `1..3` | Index of refraction (default `1.5`, water `1.333`) |
 | `emission` | `0..100` | Emissive strength multiplier |
-| `shader` | shader name below | Bob procedural shader |
+| `shader` | shader name below | Procedural shader preset |
 | `scale` | `>0 .. 500` | Procedural shader scale |
 | `bump` | `0..20` | Procedural bump strength |
 | `round` | `0..0.1` | Shader edge-rounding radius |
@@ -56,19 +56,19 @@ Allowed keys: `camera`, `camera_track`, `world`, `lights`, `ground`, `render`.
 | Field | Range / Values | Description |
 |---|---|---|
 | `engine` | `"agent3d"`, `"cycles"`, `"eevee"` | `"agent3d"` selects the built-in CPU path tracer |
-| `photo` | bool | Bob photo mode |
+| `photo` | bool | Legacy compatibility flag (native `agent3d` path tracer is always used) |
 | `spp` | `4..256` (int) | Samples per pixel |
 | `tonemap` | `"aces"`, `"agx"`, `"filmic"`, `"none"` | Defaults to **`"aces"`** in `agent3d` for backward compatibility; set **`"agx"`** for Cycles parity |
 | `look` | string (max 48 chars) | AgX look transform (see below) |
 | `exposure` | `-6..6` | Exposure in EV (`2^exposure`) |
 | `bloom` | `0..1` | Linear bloom post-effect |
-| `lens`, `round`, `transparent` | — | Bob post-effects / transparent background |
+| `lens`, `round`, `transparent` | — | Post-effects / transparent RGBA background (`transparent` supported natively) |
 | `volume_bounces` | `0..8` (int) | Max secondary volume bounces (`0` = single scattering, matching Cycles) |
 | `water_material` | material name (e.g. `"m_lake"`) | Adds procedural wind ripples to water normals |
 | `caustic_photons` | `10000..4000000` (int) | Caustic photon map count (auto by default) |
 | `caustic_radius` | `0.001..2` (m) | Photon gather radius (6× for mist volume) |
 
-Supported `render.look` values (case-insensitive):
+Supported `render.look` values (case-insensitive). The numbers below describe the built-in approximation.
 - `AgX - Very Low Contrast` (`contrast=0.7, sat=1.0`)
 - `AgX - Low Contrast` (`contrast=0.8, sat=1.0`)
 - `AgX - Medium Low Contrast` (`contrast=0.9, sat=1.05`)
@@ -79,21 +79,25 @@ Supported `render.look` values (case-insensitive):
 
 ## 3. Native CPU Path Tracer (`render.engine = "agent3d"`) & GPU Backend (`"agent3d_gpu"`)
 
-### Vulkan Compute GPU Path Tracer (`render.engine = "agent3d_gpu"`)
-Cross-platform headless Vulkan 1.1+ compute renderer (`src/agent3d/gpu_photo.cpp` + `src/agent3d/gpu_photo.comp` + `src/agent3d/gpu_photo.py`). Automatically compiles the GLSL 450 shader to SPIR-V (`glslc` or `glslangValidator`) and the C++17 Vulkan host into the per-user cache (`cache_dir("agent3d")`). Supports BVH acceleration, multi-bounce PBR metallic/roughness, Snell/Fresnel glass refraction, emissive materials, point/sun/area NEE lights with shadow rays, progressive SPP batching, and AgX/ACES/Filmic tonemapping. Requires Vulkan SDK headers/loader (`libvulkan` / `vulkan-1.lib`), `glslc` or `glslangValidator`, and a C++17 compiler (respects `VULKAN_SDK`, `CXX`, `AGENT3D_CXXFLAGS`, `AGENT3D_LDFLAGS`).
+### Vulkan path tracing (`render.engine = "agent3d_gpu"`)
+
+The [Vulkan integrator](modeling.md) traces paths, shades surfaces and volumes, and evaluates lighting and diagnostic passes on the GPU. Install the CPU dependencies below plus Vulkan headers and loader, and glslc or glslangValidator. The worker compiles `rays.comp` to SPIR-V and caches the executable alongside it. The standalone `gpu_fast` preview retains the older C++17 and GLSL renderer.
+
+Use `scene.render_photo(backend="gpu", transparent=True)` or `backend="cpu"` for RGBA PNG output, including scenes with imported meshes and modifiers. Both backends default to RGB. For timing comparisons, warm the compiler cache and use the same GLB, camera, sample count and resolution. Pipeline setup, data transfers and denoiser startup can dominate small frames. See [ray queries and GPU post-processing](modeling.md#ray-queries-and-gpu-post-processing) for backend controls and OCIO precision.
 
 ### Build & Caching (CPU `agent3d`)
 `src/agent3d/native_photo.cpp` compiles automatically on first use into `$XDG_CACHE_HOME/agent3d/photo-<sha20>` (or `~/.cache/agent3d`). Requires `g++` with OpenMP, `glm`, `embree4`, and `OpenImageDenoise 2` headers/libraries. Editing `.cpp` automatically invalidates the cache hash.
 
 ### Physical Pipeline (Cycles Parity)
-- **Color management**: exact IEC 61966-2-1 sRGB EOTF for textures and hex colors; analytical `AgX` + `AgX Log` looks (`MAE ~0.91/255` vs Blender 5.3 `AgX_Base_sRGB.cube`).
+- **Color management.** The CPU renderer decodes sRGB texels before bilinear interpolation. Normal maps and material channels stay linear. For a named AgX contrast look, set `AGENT3D_OCIO` to a local `config.ocio` with a linear Rec.709 scene role, the requested look and an AgX view on the sRGB display. This path requires the OpenColorIO 2 development library. On Linux, Agent3D also detects system headers and AgX configurations in `/usr/share/blender/*/datafiles/colormanagement`. It applies exposure, the look and the display transform once in that order. The renderer uses built-in analytical AgX when no configuration is selected or when you set `AGENT3D_OCIO=off`. Neither path invokes Blender.
+- **Materials and lighting.** Normal strength blends the base and mapped normals. Direct lighting samples the solid angle of spherical point lights and allows partially visible lamps at grazing incidence. Multi-light scenes use two direct lighting estimates on the first surface, including surfaces seen through windows. A Blackman–Harris filter distributes camera rays and denoising guides over the same pixel footprint.
 - **HDR environment**: direct `float32` linear RGB transport from `.hdr`, 2D CDF importance sampling (`EnvSampler`) with MIS.
 - **Principled BSDF**: does **not** multiply baked `occlusionTexture` into `Base Color` (matching Blender's glTF importer); precomputed `32×32` GGX VNDF split-sum LUT (`BrdfLut`) for dielectric energy conservation and metallic multiscattering; exact Smith-GGX `G2/G1` without hard clamps.
 - **Lighting, glass & mist**: square `area` lights, NEE for opaque emissive meshes (`cutoff < 0`) with MIS, Snell/Fresnel dielectric glass with nested media and Beer–Lambert absorption (`KHR_materials_volume`), photon-mapped caustics, single/multi-bounce `mist` scattering (`tnear = 0` for volume shadow rays), diffuse depth 4, indirect sample clamp `10.0`, `wMis = 1` through glass and on terminal bounces, Open Image Denoise (HDR + `albedo` + `normal`).
 
 ## 4. Verified Cycles-Parity Recipe (`demos/lodge` rev 4)
 
-On the lakeside cabin scene, this config achieves RGB MAE **`5.43 / 4.98 / 5.19`** (0–255) against Cycles references across `lake / deck / dock` (2.3–2.8× closer than v3):
+The archived v4 lakeside cabin renders achieved RGB MAE **`5.43 / 4.98 / 5.19`** (0–255) against Cycles references across `lake / deck / dock` (2.3–2.8× closer than v3):
 
 ```json
 {

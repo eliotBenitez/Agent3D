@@ -3,7 +3,7 @@
 # Agent3D Studio
 
 **面向 AI 智能体的事务型、可验证 3D 工作室、原生 CPU 路径追踪器与 MCP 引擎。**<br/>
-基于 Python 3.12+、WebGL 2、Bob 1.2.1、Embree 4 + OIDN 2 与 MuJoCo 构建，零 Blender 依赖。
+基于 Python 3.12+、`manifold3d`、WebGL 2、Embree 4 + OIDN 2 / Vulkan 与 MuJoCo 构建，零 Blender、零 Bob 依赖。
 
 [![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-3776AB?style=flat-square&logo=python&logoColor=white)](pyproject.toml)
 [![License: GPL-3.0](https://img.shields.io/badge/License-GPL--3.0-2E7D32?style=flat-square)](LICENSE)
@@ -29,7 +29,7 @@
 |---|---|
 | **事务型 glTF 2.0 版本控制** | 以 `.glb` 作为规范修订格式，提供 SHA-256 校验历史、`expected` 乐观锁、自动几何与拓扑校验、文件锁以及一键回滚。 |
 | **原生 AI 接口** | MCP stdio 服务器（`assembly`、`run_code`、`desk`）、Code Mode Python SDK（`Scene`）、CLI 以及本地回环 Studio HTTP API。 |
-| **零 Blender 依赖** | 参数化 CSG（`mode=solid`）、程序化资产、网格导入、UV/Edit/Sculpt/Shape Keys 与动画全部由 Bob 1.2.1 编译执行（可通过 `BOB` 覆盖路径）。 |
+| **零 Blender 依赖** | 参数化 CSG（`mode=solid`）、程序化资产、网格导入、UV/Edit/Sculpt/Shape Keys、Geometry Nodes、雕刻、绑定与动画全部由纯 Python + `manifold3d` 与原生 C++/Vulkan 渲染器执行。 |
 | **原生 CPU 与 Vulkan GPU 路径追踪器** | 可选 C++ CPU 渲染器（`render.engine = "agent3d"`，Embree 4 + OIDN 2：`AgX`、HDRI、玻璃、雾效、焦散）与跨平台 Vulkan 1.1+ Compute GPU 渲染器（`render.engine = "agent3d_gpu"`）。 |
 | **Geometry Nodes、雕刻与蒙皮** | 纯 Python JSON DAG（`geo_nodes`：21 种节点、6 种程序化场）、10 笔刷雕刻（对称、遮罩、无缝局部细分 `detail_size`）以及 glTF 2.0 `skins`（`JOINTS_0`、`WEIGHTS_0`、2-bone pole IK、FABRIK 与约束），零 Blender/Bob 依赖。 |
 | **实时 MuJoCo 机器人物理** | 在 Studio 中以 576 Hz 实时运行伺服驱动与接触仿真，支持限位堵转测试以及阻力、摩擦力和重力交互滑块。 |
@@ -70,7 +70,6 @@ uv pip install -r requirements-dev.txt
   - Windows：MSVC（`cl.exe`）或 MSYS2/MinGW（`clang++`/`g++`）、`glm`、`embree4` 与 `OpenImageDenoise 2`（按需设置 `EMBREE_DIR` / `OIDN_DIR`）。
   - 自定义编译器与参数：`CXX`、`AGENT3D_CXXFLAGS`、`AGENT3D_LDFLAGS`。
 - **MP4 视频导出**：需要 `ffmpeg`。
-- **Bob 可执行文件**：按 `BOB` 环境变量、平台路径 `.runtime/bob/dist/bob-<os>-<arch>`（Windows 为 `.exe`）、`PATH` 中的 `bob` 顺序查找。
 
 ---
 
@@ -84,7 +83,7 @@ uv pip install -r requirements-dev.txt
 - **Geometry Nodes**（[examples/geo_nodes_garden.json](examples/geo_nodes_garden.json)）：21 种节点（基础图元、贝塞尔/Catmull-Rom 扫掠、修改器、泊松分布与实例化）以及 6 种支持 `$param` 的程序化场。
 - **雕刻升级**（[examples/sculpted_bust.json](examples/sculpted_bust.json)）：10 种笔刷（`inflate`、`grab`、`smooth`、`flatten`、`pinch`、`draw`、`clay`、`crease`、`scrape`、`snake_hook`）、X/Y/Z 对称、顶点遮罩、`spacing` 插值与无缝局部细分（`detail_size`）。
 - **glTF 2.0 蒙皮与绑定**（[examples/rigged_arm.json](examples/rigged_arm.json)）：原生 `skins`、`JOINTS_0`/`WEIGHTS_0`、`inverseBindMatrices`、胶囊/刚体自动权重、解析 2-bone pole IK、FABRIK 与骨骼约束。
-- **Vulkan GPU 路径追踪器**（`render.engine = "agent3d_gpu"`）：跨平台 Vulkan 1.1+ 计算着色器（`src/agent3d/gpu_photo.comp`），支持 BVH、PBR 金属/粗糙度、Snell/Fresnel 玻璃、自发光材质、`point`/`sun`/`area` NEE 直接光、渐进 SPP 分批渲染与 `AgX`/`ACES`/`Filmic` 色调映射。
+- **Vulkan GPU 路径追踪器**（`render.engine = "agent3d_gpu"`）使用 `src/agent3d/rays.comp` 在 GPU 上计算材质、直接和间接光照、玻璃折射、雾、焦散及诊断通道。支持光线查询的设备可使用 Vulkan 硬件光追。Vulkan 负责辉光和颜色变换，默认的 SVGF 会重投影会话历史，并在 Vulkan 上分别过滤漫反射和镜面光照。设置 `AGENT3D_DENOISER=oidn` 可使用 OIDN。
 
 ---
 
@@ -108,7 +107,6 @@ uv pip install -r requirements-dev.txt
 > ```sh
 > .venv/bin/python examples/lodge.py demos/lodge .runtime/lodge --fetch
 > ```
-> 若 Bob 不在默认路径 `.runtime/bob/dist/bob-linux-x86_64`，请设置 `BOB=/path/to/bob`。
 
 **与 Cycles 的对比（RGB MAE，0–255 色阶）** —— 由 [examples/lodge_compare.py](examples/lodge_compare.py) 在使用 Lanczos 将 Agent3D 帧缩放到对应 Cycles 参考分辨率后计算（数值越小越接近，受曝光影响）：
 
@@ -285,11 +283,11 @@ src/agent3d/
 │                         # 参数化 CSG（mode=solid）、支撑图与求解器
 ├── glb_tools.py / mesh_io.py / mesh_stage.py / physics.py
 │                         # 原生 glTF 2.0 读写与校验、UV/Edit/Sculpt/Shape Keys、刚体与布料
-├── materials.py          # 29 种 PBR 预设、8 种光照预设、程序化着色器与 Bob 照片渲染
+├── materials.py          # 29 种 PBR 预设、8 种光照预设、程序化着色器与原生照片渲染
 ├── assets.py             # 程序化工作室资产库（add_asset）
 ├── mesh_gateway.py       # 离线与 HTTP 网格生成网关（generate_mesh）
-├── bob_fx.py / bob_views.py / bob_common.py / animate.py
-│                         # 程序化场景、正交/等轴测视图、动画与视频导出
+├── solid_native.py / animate_native.py / fx_stage.py / views.py
+│                         # manifold3d CSG 编译器、动画/骨骼、程序化 FX 与四视图渲染
 ├── native_photo.py / native_photo.cpp
 │                         # 可选 CPU 路径追踪器（Embree 4 + OIDN 2 + OpenMP）
 ├── gpu_photo.py / gpu_photo.cpp / gpu_photo.comp
@@ -297,7 +295,7 @@ src/agent3d/
 ├── geo_nodes.py          # 纯 Python Geometry Nodes DAG 引擎与程序化场
 ├── rigging.py            # glTF 2.0 蒙皮、自动权重、2-bone pole IK、FABRIK 与约束
 ├── sculpt.py             # 10 笔刷雕刻、对称、遮罩与无缝局部细分
-├── platform_utils.py     # 跨平台文件锁、Bob 查找、缓存目录与进程组管理
+├── platform_utils.py     # 跨平台文件锁、缓存目录与进程组管理
 ├── factory_live.py / factory_physics.py / factory_drives.py
 │                         # 实时 MuJoCo 会话管理、物理世界与伺服驱动模型
 ├── studio.py             # 本地 HTTP 服务器（项目、预设、历史、预览、GLB/GIF/MP4）
@@ -313,7 +311,7 @@ tests/                    # 单元测试、Playwright E2E 脚本与 LLM/VLM 基�
 web/                      # Studio 浏览器前端（WebGL 2 / Three.js）
 ```
 
-> JSON 模式字段 `blender_ops` 与动作 `blender_op` 为保持向后兼容而保留，实际完全由 Python + Bob 执行。
+> JSON 模式字段 `blender_ops` 与动作 `blender_op` 为保持向后兼容而保留，实际完全由 Python + `manifold3d` 执行。
 
 ---
 

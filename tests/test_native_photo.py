@@ -107,10 +107,16 @@ class NativePhotoTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             model, photo = Path(td) / "shadow.glb", Path(td) / "shadow.png"
             write_scene_glb([wall, blocker], model)
-            render_blend_photo(model, doc, photo, size="160x120", spp=8)
-            with Image.open(photo) as result:
-                self.assertGreater(result.getpixel((80, 30))[0], 150)
-                self.assertLess(result.getpixel((80, 90))[0], 30)
+            engines = ["agent3d"]
+            if find_library("vulkan") and (shutil.which("glslc") or shutil.which("glslangValidator")):
+                engines.append("agent3d_gpu")
+            for engine in engines:
+                with self.subTest(engine=engine):
+                    doc["scene"]["render"]["engine"] = engine
+                    render_blend_photo(model, doc, photo, size="160x120", spp=8)
+                    with Image.open(photo) as result:
+                        self.assertGreater(result.getpixel((80, 30))[0], 150)
+                        self.assertLess(result.getpixel((80, 90))[0], 30)
 
     def test_mask_is_respected_in_reflections(self):
         mirror = _MeshObj(
@@ -255,10 +261,11 @@ class NativePhotoTests(unittest.TestCase):
                 },
             }
             execute_scene(proj, "apply", doc, expected=0)
-            res = execute_scene(proj, "render_photo", {"size": "160x120", "spp": 4}, expected=1)
+            res = execute_scene(proj, "render_photo", {"size": "160x120", "spp": 4, "transparent": True}, expected=1)
             self.assertEqual(res["engine"], "agent3d")
             with Image.open(res["file"]) as img:
                 self.assertEqual(img.size, (160, 120))
+                self.assertEqual(img.getchannel("A").getextrema(), (0, 255))
 
             server = subprocess.Popen(
                 [
@@ -281,7 +288,7 @@ class NativePhotoTests(unittest.TestCase):
                     {
                         "action": "render_photo",
                         "expected": 1,
-                        "data": {"size": "160x120", "spp": 4},
+                        "data": {"size": "160x120", "spp": 4, "transparent": True},
                     }
                 ).encode()
                 req = Request(
@@ -295,6 +302,9 @@ class NativePhotoTests(unittest.TestCase):
                     body = json.loads(resp.read())
                 self.assertEqual(body["size"], "160x120")
                 self.assertGreater(body["bytes"], 100)
+                with urlopen(url.rstrip("/") + body["url"], timeout=10) as response:
+                    with Image.open(io.BytesIO(response.read())) as img:
+                        self.assertEqual(img.getchannel("A").getextrema(), (0, 255))
             finally:
                 server.terminate()
                 server.wait(timeout=10)
@@ -458,15 +468,7 @@ class NativePhotoValidationTests(unittest.TestCase):
             glb = Path(td) / "ok.glb"
             self._simple_glb(glb)
             bad_docs = [
-                {"scene": {"camera": {**base_cam, "ortho": True}, "render": {"engine": "agent3d"}}},
                 {"scene": {"camera": {**base_cam, "look": [0, -3, 0]}, "render": {"engine": "agent3d"}}},
-                {
-                    "scene": {
-                        "camera": base_cam,
-                        "lights": [{"kind": "spot", "at": [0, -2, 2], "power": 50}],
-                        "render": {"engine": "agent3d"},
-                    }
-                },
                 {
                     "scene": {
                         "camera": base_cam,
@@ -510,3 +512,42 @@ class NativePhotoValidationTests(unittest.TestCase):
             write_glb(bad_tex, blob, p)
             with self.assertRaises(ValueError):
                 _write_scene(io.BytesIO(), p, ok_doc, None)
+
+    def test_supports_sun_spot_ortho_and_transparent(self):
+        import numpy as np
+        from agent3d.native_photo import render_native
+
+        with tempfile.TemporaryDirectory() as td:
+            glb = Path(td) / "card.glb"
+            self._simple_glb(glb)
+            for light in (
+                {"kind": "sun", "at": [0, -2, 3], "look": [0, 0, 0], "power": 2.5},
+                {"kind": "spot", "at": [0, -2, 1], "look": [0, 0, 0], "power": 40.0, "size": 0.7},
+            ):
+                doc = {
+                    "scene": {
+                        "world": {"color": "#000000", "strength": 0.0},
+                        "camera": {"at": [0, -2.2, 0], "look": [0, 0, 0], "fov": 40},
+                        "lights": [light],
+                        "render": {"engine": "agent3d"},
+                    }
+                }
+                out = Path(td) / f"{light['kind']}.png"
+                render_native(glb, doc, out, 128, 96, 4, None, 60)
+                arr = np.asarray(Image.open(out).convert("RGB"))
+                self.assertGreater(float(arr[48, 64].mean()), 20.0, f"{light['kind']} light did not illuminate card")
+
+            ortho_doc = {
+                "scene": {
+                    "world": {"color": "#20242a", "strength": 0.5},
+                    "camera": {"at": [0, -2.2, 0], "look": [0, 0, 0], "fov": 45, "ortho": True},
+                    "lights": [{"kind": "area", "at": [0, -2, 1], "look": [0, 0, 0], "power": 60, "size": 1.0}],
+                    "render": {"engine": "agent3d"},
+                }
+            }
+            rgba_out = Path(td) / "ortho_rgba.png"
+            render_native(glb, ortho_doc, rgba_out, 128, 96, 4, None, 60, transparent=True)
+            rgba = np.asarray(Image.open(rgba_out))
+            self.assertEqual(rgba.shape, (96, 128, 4))
+            self.assertEqual(int(rgba[0, 0, 3]), 0)
+            self.assertEqual(int(rgba[48, 64, 3]), 255)

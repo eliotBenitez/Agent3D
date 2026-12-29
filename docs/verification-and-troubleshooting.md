@@ -27,13 +27,13 @@ Every write through `assembly` automatically validates the exported `.glb`:
 | `Stale revision` | `expected` does not match `len(assembly.json)` | Call `query()` / `scene.summary()` and retry with the current revision |
 | `Damaged revision` | Manual edit broke an `assembly-NNN.glb` SHA-256 | Never edit saved `.glb` files; use `rollback` or publish a new revision |
 | `forbidden surface intersection` | Two objects in `avoid` touch or overlap | Offset by at least `0.0002–0.001` m or adjust `avoid` |
-| `Invalid size WxH` | `bob_common.py` requires 3–4 digits per dimension (`\d{3,4}x\d{3,4}`) | Use at least `"160x120"`, not `"64x48"` or `"80x50"` |
+| `Invalid size WxH` | `scene_common.py` requires 3–4 digits per dimension (`\d{3,4}x\d{3,4}`) | Use at least `"160x120"`, not `"64x48"` or `"80x50"` |
 | `Топологическую правку edit нужно выполнять до создания shape_key` | Object already has a `shape_key` | Order `blender_ops` with topological `edit` (except `smooth`) **before** `shape_key` |
-| `Unknown light kind` / missing light in `agent3d` | Native path tracer supports `area` and `point` only | Replace `spot`/`sun` with `area`/`point` (or render via Bob) |
+| `Unknown light kind` | Native path tracer supports `point`, `area`, `sun`, and `spot` | Check light `kind` spelling |
 | Over-saturated / dark frame in `agent3d` | Default `tonemap` is `"aces"` | Set `render.tonemap = "agx"` and `render.look = "AgX - Medium High Contrast"` for Cycles parity |
 | Missing specular highlight or caustic from a lamp | `visible_glossy: false` or `visible_transmission: false` | Remove the flag or set it to `true` |
 | Dark sky or weak mist behind glazing | Unset `volume_bounces` or open glass mesh | Ensure glass is closed with outward normals; set `volume_bounces: 0` for single scattering |
-| Missing Bob executable | Binary absent from `.runtime/bob/dist/bob-linux-x86_64` | Export `BOB=/abs/path/to/bob` |
+| Missing C++ render dependencies | `g++`, `embree4`, `OpenImageDenoise 2`, or `glm` absent | Install system dev packages; 4-view previews fall back to `embreex` |
 | `native_photo.cpp` compile error | Missing `g++` (OpenMP), `glm`, `embree4`, or `OpenImageDenoise 2` | Install system dev packages; binary caches under `$XDG_CACHE_HOME/agent3d` |
 | Missing MuJoCo error in `factory_live` | Optional `contacts` extras not installed | Run `uv pip install -e '.[contacts]'` |
 | `404` timeout loading a PNG in `lodge_compare.html` | `/renders/` allowlist in `src/agent3d/studio.py` | Add the new file/suffix to the regex in `studio.py` |

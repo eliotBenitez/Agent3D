@@ -82,12 +82,19 @@ def quat_zup_to_gltf(q_wxyz):
     return [qn[0], qn[1], qn[2], qn[3]]
 
 
-def read_glb(path_or_bytes):
-    raw = (
-        path_or_bytes
-        if isinstance(path_or_bytes, (bytes, bytearray))
-        else Path(path_or_bytes).read_bytes()
-    )
+def read_glb(path_or_bytes, *, mapped=False):
+    """Return a zero-copy, file-backed BIN view when mapped=True for a path."""
+    if isinstance(path_or_bytes, (bytes, bytearray)):
+        raw = path_or_bytes
+    elif mapped:
+        import mmap
+
+        with Path(path_or_bytes).open("rb") as stream:
+            if stream.seek(0, 2) < 20:
+                raise ValueError("Invalid GLB header")
+            raw = memoryview(mmap.mmap(stream.fileno(), 0, access=mmap.ACCESS_READ))
+    else:
+        raw = Path(path_or_bytes).read_bytes()
     if len(raw) < 20 or raw[:4] != b"glTF":
         raise ValueError("Invalid GLB header")
     magic, ver, total = struct.unpack_from("<4sII", raw, 0)
@@ -99,12 +106,12 @@ def read_glb(path_or_bytes):
     while pos + 8 <= total:
         clen, ctype = struct.unpack_from("<I4s", raw, pos)
         pos += 8
-        chunk = bytes(raw[pos : pos + clen])
+        chunk = raw[pos : pos + clen]
         pos += clen
         if ctype == b"JSON":
-            gltf = json.loads(chunk.decode("utf-8"))
+            gltf = json.loads(bytes(chunk).decode("utf-8"))
         elif ctype == b"BIN\x00":
-            bin_bytes = chunk
+            bin_bytes = chunk if mapped else bytes(chunk)
     if gltf is None:
         raise ValueError("GLB missing JSON chunk")
     return gltf, bin_bytes
@@ -150,7 +157,7 @@ def read_accessor(gltf, bin_bytes, acc_idx):
     fmt_c, sz = _COMP_FMT[ctype]
     n_comp = _TYPE_N[atype]
     count = acc.get("count", 0)
-    if type(count) is not int or not (0 <= count <= 2_000_000):
+    if type(count) is not int or not (0 <= count <= 12_000_000):
         raise ValueError(f"Accessor count out of bounds: {count}")
     base = bv.get("byteOffset", 0) + acc.get("byteOffset", 0)
     item_sz = sz * n_comp
@@ -679,21 +686,28 @@ def inspect_glb(glb_path, solid=True):
             }
         return result
 
+    _inspect_mesh_cache = {}
     for ni, node in enumerate(nodes):
         if "mesh" not in node:
             continue
         name = node.get("name", "")
         if not name.startswith("p_"):
             continue
+        mi = node["mesh"]
         info = extract_mesh_zup(gltf, bin_bytes, ni, wms[ni])
         verts = info["verts"]
         faces = info["faces"]
         if not faces:
             raise ValueError(name + " has no faces")
         allow_open = bool(info["extras"].get("a3d_open"))
-        is_open, comps, genus, vol, area = _topology_stats(verts, faces)
-        if not allow_open and is_open:
-            raise ValueError(name + " not an oriented closed mesh")
+        cached = _inspect_mesh_cache.get(mi)
+        if cached is None:
+            is_open, comps, genus, vol, area = _topology_stats(verts, faces)
+            if not allow_open and is_open:
+                raise ValueError(name + " not an oriented closed mesh")
+            _inspect_mesh_cache[mi] = (is_open, comps, genus, vol, area)
+        else:
+            is_open, comps, genus, vol, area = cached
         xs, ys, zs = zip(*verts)
         aabb = (min(xs), max(xs), min(ys), max(ys), min(zs), max(zs))
         mesh_data[name] = (verts, faces, aabb)
@@ -710,11 +724,16 @@ def inspect_glb(glb_path, solid=True):
             "open": allow_open,
             "uv_layers": ["UVMap"] if info["uvs"] else [],
             "shape_keys": info["shape_keys"],
+            **({"modifiers": info["extras"]["modifierHistory"]} if "modifierHistory" in info["extras"] else {}),
             "material": info["mat"]["name"],
         }
 
     names = list(result.keys())
     hits_map = {n: [] for n in names}
+    if len(nodes) > 250:
+        for nm in result:
+            result[nm]["surface_hits"] = []
+        return result
     for i in range(len(names)):
         na = names[i]
         va, fa, ba = mesh_data[na]
@@ -847,7 +866,7 @@ def _export_glb_tex_to_png(gltf, bin_bytes, tex_idx, dest_path, channel=None):
 
 def export_glb_to_obj_dir(glb_path, out_dir, prefix=None):
     """Export mesh nodes from GLB to individual Z-up OBJ files with sanitized identifiers."""
-    from agent3d.bob_common import sanitize_bob_ident
+    from agent3d.scene_common import sanitize_ident
 
     out_dir = Path(out_dir).resolve()
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -868,7 +887,7 @@ def export_glb_to_obj_dir(glb_path, out_dir, prefix=None):
         faces = info["faces"]
         if not verts or not faces:
             continue
-        safe_nm = sanitize_bob_ident(raw_nm, f"obj_{ni}")
+        safe_nm = sanitize_ident(raw_nm, f"obj_{ni}")
         if safe_nm in meta:
             safe_nm = f"{safe_nm[:40]}_{ni}"
         obj_path = (out_dir / f"{safe_nm}.obj").resolve()
@@ -953,7 +972,7 @@ def _compute_vertex_normals(verts, faces):
 def write_scene_glb(objs_list, out_glb, extra_gltf=None, extra_bin=b"", preserve_anims=None):
     """Serialize mesh objects (plus optional extra glTF nodes & preserved animations) to GLB 2.0."""
     gltf = {
-        "asset": {"version": "2.0", "generator": "Agent3D-PureBob"},
+        "asset": {"version": "2.0", "generator": "Agent3D"},
         "scene": 0,
         "scenes": [{"nodes": []}],
         "nodes": [],
@@ -968,6 +987,9 @@ def write_scene_glb(objs_list, out_glb, extra_gltf=None, extra_bin=b"", preserve
     textures = []
     samplers = []
     node_idx_by_name = {}
+    proto_mesh_idx = {}  # optional prototype key -> glTF mesh index for shared instancing
+    _img_by_hash = {}  # sha256(bytes) -> global image index
+    _tex_by_key = {}  # (source_idx, canonical sampler tuple) -> global texture index
     buf = bytearray()
 
     def pad4():
@@ -1012,12 +1034,12 @@ def write_scene_glb(objs_list, out_glb, extra_gltf=None, extra_bin=b"", preserve
         gltf["accessors"].append(acc)
         return idx
 
-    def add_vec4_acc(pts):
+    def add_vec4_acc(pts, target=None):
         flat = []
         for x, y, z, w in pts:
             flat.extend((float(x), float(y), float(z), float(w)))
         raw = struct.pack(f"<{len(flat)}f", *flat)
-        bv_i = add_bv(raw, target=None)
+        bv_i = add_bv(raw, target=target)
         acc = {"bufferView": bv_i, "componentType": 5126, "count": len(pts), "type": "VEC4"}
         idx = len(gltf["accessors"])
         gltf["accessors"].append(acc)
@@ -1076,74 +1098,117 @@ def write_scene_glb(objs_list, out_glb, extra_gltf=None, extra_bin=b"", preserve
         return idx
 
     for mo in objs_list:
-        normals_z = _compute_vertex_normals(mo.verts, mo.faces)
-        pos_g = [zup_to_gltf(*v) for v in mo.verts]
-        nrm_g = [zup_to_gltf(*n) for n in normals_z]
-        attrs = {
-            "POSITION": add_vec3_acc(pos_g, include_minmax=True),
-            "NORMAL": add_vec3_acc(nrm_g, include_minmax=False),
-        }
-        if mo.uvs:
-            attrs["TEXCOORD_0"] = add_vec2_acc(mo.uvs)
+        proto_key = getattr(mo, "prototype", None)
         skin_data = getattr(mo, "skin_data", None)
-        if skin_data:
-            attrs["JOINTS_0"] = add_joints_acc(skin_data["joints"])
-            attrs["WEIGHTS_0"] = add_weights_acc(skin_data["weights"])
-        idx_acc = add_indices_acc(mo.faces)
-        mat_out = deepcopy(mo.mat)
-        pbr_bundle = getattr(mo, "pbr_bundle", None)
-        if pbr_bundle:
-            sampler_base = len(samplers)
-            samplers.extend(deepcopy(pbr_bundle.get("samplers") or []))
-            img_base = len(images)
-            for img in pbr_bundle.get("images") or []:
-                bv_i = add_bv(img["bytes"], target=None)
-                images.append({"bufferView": bv_i, "mimeType": img["mimeType"]})
-            tex_base = len(textures)
-            for tex in pbr_bundle.get("textures") or []:
-                nt = deepcopy(tex)
-                if "source" in nt:
-                    nt["source"] += img_base
-                if "sampler" in nt:
-                    nt["sampler"] += sampler_base
-                textures.append(nt)
-            pbr_cfg = mat_out.get("pbrMetallicRoughness")
-            if isinstance(pbr_cfg, dict):
-                for slot in ("baseColorTexture", "metallicRoughnessTexture"):
-                    if isinstance(pbr_cfg.get(slot), dict) and "index" in pbr_cfg[slot]:
-                        pbr_cfg[slot]["index"] += tex_base
-            for slot in ("normalTexture", "occlusionTexture", "emissiveTexture"):
-                if isinstance(mat_out.get(slot), dict) and "index" in mat_out[slot]:
-                    mat_out[slot]["index"] += tex_base
-        mat_i = len(gltf["materials"])
-        gltf["materials"].append(mat_out)
-
-        prim = {"attributes": attrs, "indices": idx_acc, "material": mat_i}
-        mesh_dict = {"name": mo.name, "primitives": [prim]}
-
         sk_names = list(mo.shape_keys.keys())
-        if sk_names:
-            targets = []
-            for skn in sk_names:
-                coords = mo.shape_keys[skn]
-                deltas_g = [zup_to_gltf(c[0] - b[0], c[1] - b[1], c[2] - b[2]) for b, c in zip(mo.verts, coords)]
-                targets.append({"POSITION": add_vec3_acc(deltas_g, include_minmax=True)})
-            prim["targets"] = targets
-            mesh_dict["weights"] = [float(mo.sk_values.get(skn, 0.0)) for skn in sk_names]
-            mesh_dict["extras"] = {"targetNames": sk_names}
+        if proto_key is not None and proto_key in proto_mesh_idx:
+            mesh_i = proto_mesh_idx[proto_key]
+        else:
+            normals_z = getattr(mo, "normals", None)
+            if normals_z is None or len(normals_z) != len(mo.verts):
+                normals_z = _compute_vertex_normals(mo.verts, mo.faces)
+            pos_g = [zup_to_gltf(*v) for v in mo.verts]
+            nrm_g = [zup_to_gltf(*n) for n in normals_z]
+            attrs = {
+                "POSITION": add_vec3_acc(pos_g, include_minmax=True),
+                "NORMAL": add_vec3_acc(nrm_g, include_minmax=False),
+            }
+            if mo.uvs:
+                attrs["TEXCOORD_0"] = add_vec2_acc(mo.uvs)
+            elif "KHR_materials_anisotropy" in mo.mat.get("extensions", {}):
+                # UV derivatives are undefined on untextured surfaces. Provide the
+                # same reference tangent as the native integrator to glTF viewers.
+                tangents = []
+                for n in normals_z:
+                    t = _cross((0, 0, 1) if abs(n[2]) < .9 else (0, 1, 0), n)
+                    length = math.hypot(*t)
+                    axis = zup_to_gltf(*(x / length for x in t)) if length else (1, 0, 0)
+                    tangents.append((*axis, 1))
+                attrs["TANGENT"] = add_vec4_acc(tangents, target=34962)
+            if skin_data:
+                attrs["JOINTS_0"] = add_joints_acc(skin_data["joints"])
+                attrs["WEIGHTS_0"] = add_weights_acc(skin_data["weights"])
+            idx_acc = add_indices_acc(mo.faces)
+            mat_out = deepcopy(mo.mat)
+            pbr_bundle = getattr(mo, "pbr_bundle", None)
+            if pbr_bundle:
+                sampler_base = len(samplers)
+                local_smp_keys = {}
+                for si, smp in enumerate(pbr_bundle.get("samplers") or []):
+                    local_smp_keys[si] = tuple(sorted((k, v) for k, v in smp.items() if isinstance(v, (int, float, str, bool))))
+                    samplers.append(deepcopy(smp))
+                local_img_map = {}
+                for ii, img in enumerate(pbr_bundle.get("images") or []):
+                    ih = hashlib.sha256(img["bytes"]).digest()
+                    if ih in _img_by_hash:
+                        local_img_map[ii] = _img_by_hash[ih]
+                    else:
+                        bv_i = add_bv(img["bytes"], target=None)
+                        g_ii = len(images)
+                        images.append({"bufferView": bv_i, "mimeType": img["mimeType"]})
+                        _img_by_hash[ih] = g_ii
+                        local_img_map[ii] = g_ii
+                local_tex_map = {}
+                for ti, tex in enumerate(pbr_bundle.get("textures") or []):
+                    nt = deepcopy(tex)
+                    if "source" in nt:
+                        nt["source"] = local_img_map[nt["source"]]
+                    smp_key = None
+                    if "sampler" in nt:
+                        smp_key = local_smp_keys.get(nt["sampler"])
+                        nt["sampler"] += sampler_base
+                    tkey = (nt.get("source"), smp_key)
+                    if tkey in _tex_by_key:
+                        local_tex_map[ti] = _tex_by_key[tkey]
+                    else:
+                        g_ti = len(textures)
+                        textures.append(nt)
+                        _tex_by_key[tkey] = g_ti
+                        local_tex_map[ti] = g_ti
+                from .mesh_io import _iter_mat_texture_refs
+                for slot in _iter_mat_texture_refs(mat_out):
+                    if slot["index"] in local_tex_map:
+                        slot["index"] = local_tex_map[slot["index"]]
+            mat_i = len(gltf["materials"])
+            gltf["materials"].append(mat_out)
 
-        mesh_i = len(gltf["meshes"])
-        gltf["meshes"].append(mesh_dict)
+            prim = {"attributes": attrs, "indices": idx_acc, "material": mat_i}
+            mesh_dict = {"name": proto_key or mo.name, "primitives": [prim]}
+
+            if sk_names:
+                targets = []
+                for skn in sk_names:
+                    coords = mo.shape_keys[skn]
+                    deltas_g = [zup_to_gltf(c[0] - b[0], c[1] - b[1], c[2] - b[2]) for b, c in zip(mo.verts, coords)]
+                    targets.append({"POSITION": add_vec3_acc(deltas_g, include_minmax=True)})
+                prim["targets"] = targets
+                mesh_dict["weights"] = [float(mo.sk_values.get(skn, 0.0)) for skn in sk_names]
+                mesh_dict["extras"] = {"targetNames": sk_names}
+
+            mesh_i = len(gltf["meshes"])
+            gltf["meshes"].append(mesh_dict)
+            if proto_key is not None:
+                proto_mesh_idx[proto_key] = mesh_i
 
         node_i = len(gltf["nodes"])
         node = {
             "name": mo.name,
             "mesh": mesh_i,
-            "translation": list(zup_to_gltf(*mo.translation)),
-            "rotation": quat_zup_to_gltf(mo.rotation),
         }
-        if mo.extras:
-            node["extras"] = mo.extras
+        scale_z = getattr(mo, "scale", None)
+        if scale_z is not None:
+            # Z-up (sx, sy, sz) -> glTF Y-up (sx, sz, sy)
+            node["translation"] = list(zup_to_gltf(*mo.translation))
+            node["rotation"] = quat_zup_to_gltf(mo.rotation)
+            node["scale"] = [float(scale_z[0]), float(scale_z[2]), float(scale_z[1])]
+        else:
+            node["translation"] = list(zup_to_gltf(*mo.translation))
+            node["rotation"] = quat_zup_to_gltf(mo.rotation)
+        extras = dict(mo.extras) if mo.extras else {}
+        if proto_key is not None:
+            extras.setdefault("prototype", proto_key)
+        if extras:
+            node["extras"] = extras
         gltf["nodes"].append(node)
         gltf["scenes"][0]["nodes"].append(node_i)
         node_idx_by_name[mo.name] = node_i
@@ -1260,6 +1325,8 @@ def write_scene_glb(objs_list, out_glb, extra_gltf=None, extra_bin=b"", preserve
                     out_acc = add_vec3_acc(vs, False, target=None)
                 elif path == "rotation":
                     out_acc = add_vec4_acc(vs)
+                elif path == "scale":
+                    out_acc = add_vec3_acc(vs, False, target=None)
                 else:
                     continue
                 samplers.append({"input": in_acc, "output": out_acc, "interpolation": "LINEAR"})

@@ -2,14 +2,12 @@ import argparse
 import hashlib
 import json
 import math
-import os
 import shutil
-import subprocess
 import tempfile
 from pathlib import Path
 
-from agent3d.model import SUPPORT, parts, recipe, transforms
-from agent3d.platform_utils import file_lock, resolve_bob
+from agent3d.model import SUPPORT, parts, transforms
+from agent3d.platform_utils import file_lock
 
 HERE = Path(__file__).resolve().parents[2]
 WORK = HERE / ".runtime"
@@ -125,19 +123,6 @@ def execute(root, action, height=None, expected=None):
         with tempfile.TemporaryDirectory(dir=root) as tmp:
             d = Path(tmp)
 
-            def run(*cmd, input=None):
-                p = subprocess.run(
-                    cmd,
-                    check=False,
-                    input=input,
-                    text=True,
-                    capture_output=True,
-                    timeout=60,
-                )
-                if p.returncode:
-                    raise RuntimeError((p.stdout + p.stderr)[-1500:])
-                return p.stdout
-
             def inspect(path):
                 from agent3d.glb_tools import inspect_glb
 
@@ -154,24 +139,58 @@ def execute(root, action, height=None, expected=None):
                 from agent3d.glb_tools import read_glb, write_glb
 
                 if action == "init":
-                    raw_glb = d / "desk.glb"
-                    run(
-                        resolve_bob(WORK),
-                        "eval",
-                        "--strict",
-                        "--scene",
-                        "--out",
-                        raw_glb,
-                        input=recipe(),
+                    from types import SimpleNamespace
+                    from agent3d.glb_tools import write_scene_glb
+                    from agent3d.mesh_io import build_mat_dict
+
+                    colors = {"oak": "#c78342", "graphite": "#282e39", "teal": "#168e98"}
+                    box_faces = (
+                        (0, 2, 1), (0, 3, 2),
+                        (4, 5, 6), (4, 6, 7),
+                        (0, 1, 5), (0, 5, 4),
+                        (2, 3, 7), (2, 7, 6),
+                        (1, 2, 6), (1, 6, 5),
+                        (3, 0, 4), (3, 4, 7),
                     )
-                    gltf, bin_bytes = read_glb(raw_glb)
-                    for node in gltf.get("nodes") or []:
-                        nm = node.get("name", "")
-                        if nm in SUPPORT:
-                            node.setdefault("extras", {}).update(
-                                {"agent_id": nm, "supported_by": ",".join(SUPPORT[nm])}
+                    objs = []
+                    for nm, (dims, center, mat_name) in parts(0.75).items():
+                        hx, hy, hz = dims[0] * 0.5, dims[1] * 0.5, dims[2] * 0.5
+                        if nm.startswith("leg"):
+                            ox, oy, oz = center[0], center[1], hz
+                            trans = (0.0, 0.0, 0.0)
+                        else:
+                            ox, oy, oz = 0.0, 0.0, 0.0
+                            trans = (float(center[0]), float(center[1]), float(center[2]))
+                        verts = [
+                            (ox - hx, oy - hy, oz - hz),
+                            (ox + hx, oy - hy, oz - hz),
+                            (ox + hx, oy + hy, oz - hz),
+                            (ox - hx, oy + hy, oz - hz),
+                            (ox - hx, oy - hy, oz + hz),
+                            (ox + hx, oy - hy, oz + hz),
+                            (ox + hx, oy + hy, oz + hz),
+                            (ox - hx, oy + hy, oz + hz),
+                        ]
+                        mat_dict = build_mat_dict(mat_name, {"color": colors[mat_name], "metallic": 0.0, "roughness": 0.5})
+                        mat_dict["name"] = mat_name
+                        objs.append(
+                            SimpleNamespace(
+                                name=nm,
+                                verts=verts,
+                                faces=list(box_faces),
+                                mat=mat_dict,
+                                uvs=[],
+                                extras={"agent_id": nm, "supported_by": ",".join(SUPPORT[nm])},
+                                shape_keys={},
+                                sk_values={},
+                                sk_anims={},
+                                anim_t=[],
+                                anim_r=[],
+                                translation=trans,
+                                rotation=(1.0, 0.0, 0.0, 0.0),
                             )
-                    write_glb(gltf, bin_bytes, out_path=candidate)
+                        )
+                    write_scene_glb(objs, candidate)
                 else:
                     before = inspect(source(current))
                     old = current["height_m"]

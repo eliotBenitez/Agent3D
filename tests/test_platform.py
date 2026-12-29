@@ -7,11 +7,9 @@ from unittest.mock import patch
 
 from agent3d.native_photo import _compile_command
 from agent3d.platform_utils import (
-    bob_candidates,
     cache_dir,
     file_lock,
     popen_session_kwargs,
-    resolve_bob,
 )
 
 
@@ -24,35 +22,13 @@ class PlatformUtilsTests(unittest.TestCase):
             with file_lock(lock_path):
                 self.assertTrue(lock_path.is_file())
 
-    def test_resolve_bob_env_override(self):
-        with patch.dict("os.environ", {"BOB": "/custom/bob"}):
-            self.assertEqual(resolve_bob(), "/custom/bob")
-
-    def test_resolve_bob_platform_candidates(self):
-        self.assertEqual(bob_candidates("linux", "x86_64")[0], "bob-linux-x86_64")
-        self.assertEqual(bob_candidates("linux", "aarch64")[0], "bob-linux-aarch64")
-        self.assertEqual(bob_candidates("darwin", "arm64")[0], "bob-macos-arm64")
-        self.assertEqual(bob_candidates("darwin", "x86_64")[0], "bob-macos-x86_64")
-        self.assertEqual(bob_candidates("win32", "AMD64")[0], "bob-windows-x86_64.exe")
-        self.assertEqual(bob_candidates("win32", "ARM64")[0], "bob-windows-arm64.exe")
-
-        with tempfile.TemporaryDirectory() as td:
-            work = Path(td)
-            dist = work / "bob" / "dist"
-            dist.mkdir(parents=True)
-            bundled = dist / "bob-macos-arm64"
-            bundled.write_bytes(b"")
-            with patch.dict("os.environ", {}, clear=False):
-                import os
-
-                os.environ.pop("BOB", None)
-                got = resolve_bob(
-                    work_dir=work,
-                    plat="darwin",
-                    arch="arm64",
-                    which=lambda _: "/usr/local/bin/bob",
-                )
-            self.assertEqual(got, str(bundled))
+    def test_zero_bob_references_in_src(self):
+        src_dir = Path(__file__).resolve().parents[1] / "src" / "agent3d"
+        forbidden = ("resolve_bob", "bob_candidates", "bob_common", "bob_fx", "bob_views", "compile_bob", "render_bob")
+        for py_file in sorted(src_dir.glob("*.py")):
+            text = py_file.read_text(encoding="utf-8")
+            for token in forbidden:
+                self.assertNotIn(token, text, f"Unexpected {token!r} left in {py_file.name}")
 
     def test_cache_dir_platforms(self):
         with patch.dict("os.environ", {"XDG_CACHE_HOME": "/tmp/xdg-cache"}, clear=False):

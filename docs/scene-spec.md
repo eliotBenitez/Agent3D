@@ -97,7 +97,7 @@ Invoke `assembly("add_asset", data={"asset": "<id>", ...}, expected=rev)`. Optio
 
 ## 7. Hybrid Operations (`blender_ops` / `action: "blender_op"`)
 
-Executed by the pure Python/NumPy `mesh_stage` (zero Blender) over Bob geometry and imports:
+Executed by the pure Python/NumPy `mesh_stage` (zero Blender, zero Bob) over native geometry and imports:
 
 | `op` | Key Fields & Constraints |
 |---|---|

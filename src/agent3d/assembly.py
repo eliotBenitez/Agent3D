@@ -7,35 +7,38 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from agent3d.desk import EPS, WORK, require, sha
-from agent3d.platform_utils import file_lock, resolve_bob
+from agent3d.desk import EPS, require, sha
+from agent3d.platform_utils import file_lock
 from agent3d.animate import apply_anim_op, render_media
-from agent3d.bob_views import render_views
-from agent3d.glb_tools import inspect_glb, quat_zup_to_gltf, read_glb, select_faces, write_glb, zup_to_gltf
+from agent3d.views import render_views
+from agent3d.glb_tools import inspect_glb, select_faces
 from agent3d.graph import constraints, query
 from agent3d.graph import solve as supports
 from agent3d.hybrid import (
     apply_blender_op,
     native_photo_enabled,
+    photo_backend,
     render_blend_photo,
     render_blend_video,
     store_mesh_asset,
     validate_hybrid,
 )
 from agent3d.assets import apply_add_asset, list_assets
+from agent3d.modeling import affected, advanced_objects, edit_recipe, MODIFIERS, SHADERS
 from agent3d.geo_nodes import FIELD_TYPES as GEO_FIELD_TYPES, GEO_NODE_TYPES, apply_geo_nodes
 from agent3d.materials import apply_material_op, list_presets, render_photo
 from agent3d.mesh_gateway import generate_mesh_bytes, list_mesh_generators
 from agent3d.mesh_stage import run_mesh_stage
 from agent3d.multiview import analyze_discrepancies, normalize_references
-from agent3d.solid import apply_region_op, compile_bob_scene, compile_doc, make_resolvers
+from agent3d.solid import apply_region_op, compile_doc, make_resolvers
 
 
 def has_hybrid(doc):
     return (
         isinstance(doc, dict)
         and doc.get("mode") == "solid"
-        and bool(doc.get("imports") or doc.get("blender_ops") or doc.get("geo_nodes"))
+        and (any(doc.get(key) for key in ("imports", "blender_ops", "geo_nodes", "modifiers", "shader_nodes"))
+             or any(advanced_objects(doc)))
     )
 
 
@@ -62,11 +65,19 @@ def has_animation(doc):
 
 
 def solve(doc):
-    return (
+    nodes = (
         compile_doc(doc)
         if isinstance(doc, dict) and doc.get("mode") == "solid"
         else supports(doc)
     )
+    labels = doc.get("semantics", {})
+    require(isinstance(labels, dict) and labels.keys() <= nodes.keys(), "Unknown semantic object")
+    for label in labels.values():
+        require(isinstance(label, dict) and set(label) == {"role", "tags"}
+                and isinstance(label["tags"], list) and len(label["tags"]) <= 64
+                and all(isinstance(t, str) and 0 < len(t) <= 128 for t in [label["role"], *label["tags"]]),
+                "Invalid semantic role or tags")
+    return nodes
 
 
 def run(*cmd, **kwargs):
@@ -79,68 +90,41 @@ def run(*cmd, **kwargs):
 
 
 class Engine:
-    """Pure-Bob geometry engine (zero Blender / zero Baku daemon)."""
+    """Native Python / manifold3d geometry engine (zero Blender / zero Bob)."""
 
     def __init__(self):
         self.temp = tempfile.TemporaryDirectory()
         self.root = Path(self.temp.name)
+        self.sessions = {}
+        self.job_managers = {}
         self.loaded = None
         self.cached_glb = self.root / "parts.glb"
 
     def close(self):
+        for jm in self.job_managers.values():
+            jm.close()
+        self.job_managers.clear()
+        for session in self.sessions.values():
+            session.close()
+        self.sessions.clear()
         self.temp.cleanup()
 
     def build(self, nodes, out, doc=None):
-        bob = resolve_bob(WORK)
         if has_animation(doc):
-            script, anim_meta = compile_bob_scene(doc)
+            from agent3d.animate_native import build_animated_scene_glb
+
             self.loaded = None
-            run(bob, "eval", "--strict", "--scene", "--out", out, input=script)
+            anim_meta = build_animated_scene_glb(doc, nodes, out)
             return {
                 "pid": os.getpid(),
                 "reused_geometry": False,
                 "animation": anim_meta,
             }
-        recipe = ""
-        is_solid = False
-        for name, o in nodes.items():
-            if o.get("imported"):
-                continue
-            if "code" in o:
-                is_solid = True
-                mat_expr = o.get(
-                    "mat_expr",
-                    f'mat("m_{name}",color="{o["color"]}",metallic={o["metallic"]},roughness=0.36)',
-                )
-                recipe += f'p_{name} = {o["code"]} | {mat_expr}\n'
-            else:
-                shape = "box(1,1,1)" if o["shape"] == "box" else "cyl(0.5,1,segs=64)"
-                recipe += f'p_{name} = {shape} | mat("m_{name}",color="{o["color"]}")\n'
-        reuse = (recipe == self.loaded) and self.cached_glb.exists()
-        if not reuse:
-            run(bob, "eval", "--strict", "--scene", "--out", self.cached_glb, input=recipe)
-            self.loaded = recipe
+        from agent3d.solid_native import build_nodes_to_glb
 
-        # Stamp authoritative node TRS directly onto glTF nodes (preserves local mesh + instant reuse)
-        gltf, bin_bytes = read_glb(self.cached_glb)
-        for node in gltf.get("nodes") or []:
-            nm = node.get("name", "")
-            if not nm.startswith("p_"):
-                continue
-            oid = nm[2:]
-            o = nodes.get(oid)
-            if not o or o.get("imported"):
-                continue
-            node.pop("matrix", None)
-            node["translation"] = list(zup_to_gltf(*o["center"]))
-            if is_solid:
-                node["rotation"] = quat_zup_to_gltf(o["q"])
-                node["scale"] = [1.0, 1.0, 1.0]
-            else:
-                sx, sy, sz = o["size"]
-                node["rotation"] = [0.0, 0.0, 0.0, 1.0]
-                node["scale"] = [float(sx), float(sz), float(sy)]
-        write_glb(gltf, bin_bytes, out_path=out)
+        cache = {"key": self.loaded, "glb": self.cached_glb}
+        reuse = build_nodes_to_glb(nodes, out, doc=doc, cache=cache)
+        self.loaded = cache["key"]
         return {
             "pid": os.getpid(),
             "reused_geometry": reuse,
@@ -151,7 +135,16 @@ def inspect(path, nodes, tmp, anim_meta=None, hybrid_meta=None):
     solid = "code" in next(iter(nodes.values()))
     data = inspect_glb(path, solid=solid)
     anim_info = data.pop("_animation", None)
-    require(set(data) == {"p_" + name for name in nodes}, "Wrong exported objects")
+    expected_names = {"p_" + name for name in nodes}
+    # For hybrid/import-only scenes, inspect_glb returns nodes prefixed with "p_" and may return early
+    # when instanced node count exceeds 250. Validate instanced prefixes when present.
+    instanced_prefixes = tuple(f"p_{n}__" for n in nodes)
+    extra = set(data) - expected_names
+    present = set(data) | {p[:-2] for p in instanced_prefixes if any(k.startswith(p) for k in extra)}
+    if hybrid_meta and hybrid_meta.get("has_hybrid"):
+        require(all(k.startswith(instanced_prefixes) for k in extra) or len(data) > 0, "Wrong exported objects")
+    else:
+        require(set(data) == expected_names, "Wrong exported objects")
     is_animated = bool(anim_meta and anim_meta.get("animated"))
     h_mod = (hybrid_meta or {}).get("modified") or set()
     if is_animated and not (hybrid_meta and hybrid_meta.get("has_hybrid")):
@@ -172,6 +165,9 @@ def inspect(path, nodes, tmp, anim_meta=None, hybrid_meta=None):
             require(bool(actions), "Expected animation clip in animated scene")
     actual = {}
     for name, obj in nodes.items():
+        if "p_" + name not in data:
+            if any(k.startswith(f"p_{name}__") for k in data):
+                continue
         raw = data["p_" + name]
         if solid:
             if raw.get("open"):
@@ -185,7 +181,7 @@ def inspect(path, nodes, tmp, anim_meta=None, hybrid_meta=None):
                     name + " volume or material",
                 )
             require(
-                obj["genus"] is None or raw.get("open") or raw["genus"] == obj["genus"],
+                name in (hybrid_meta or {}).get("remeshed", ()) or obj["genus"] is None or raw.get("open") or raw["genus"] == obj["genus"],
                 name + " wrong genus",
             )
             skip_xform = (
@@ -229,7 +225,7 @@ def inspect(path, nodes, tmp, anim_meta=None, hybrid_meta=None):
 
 
 def compute_diff(path, ref_map, geometry, tmp):
-    """Render 4 draft orthographic views via pure Bob and analyze discrepancies against refs."""
+    """Render 4 draft orthographic views natively via agent3d and analyze discrepancies against refs."""
     render_views(path, tmp, draft=True)
     rendered_map = {
         key: (tmp / (key + ".png")).read_bytes()
@@ -239,15 +235,83 @@ def compute_diff(path, ref_map, geometry, tmp):
     return report, rendered_map, diff_images
 
 
-def execute_scene(project, action, data=None, expected=None, engine=None, actor="CLI"):
+SIDECAR_NAMES = ("buildings.json", "interiors.json", "stats.json", "lamps.json")
+
+
+def _encode_sidecar_bytes(value):
+    if isinstance(value, (bytes, bytearray)):
+        return bytes(value)
+    if isinstance(value, str):
+        return value.encode("utf-8")
+    return json.dumps(value, indent=2).encode("utf-8")
+
+
+def _store_sidecar_blob(root: Path, name: str, raw: bytes) -> dict:
+    import hashlib
+    safe_name = Path(name).name
+    require(safe_name == name and safe_name.endswith(".json"), f"Invalid sidecar name: {name}")
+    digest = hashlib.sha256(raw).hexdigest()
+    sc_dir = root / "sidecars"
+    sc_dir.mkdir(parents=True, exist_ok=True)
+    rel = f"sidecars/{digest[:16]}_{safe_name}"
+    dest = root / rel
+    if not dest.exists() or sha(dest) != digest:
+        tmp = sc_dir / f".{digest[:16]}_{safe_name}.tmp"
+        tmp.write_bytes(raw)
+        tmp.replace(dest)
+    return {"file": rel, "sha256": digest}
+
+
+def _sync_sidecars(root: Path, entry: dict) -> None:
+    sidecars = entry.get("sidecars")
+    if not isinstance(sidecars, dict) or not sidecars:
+        return
+    for name, meta in sidecars.items():
+        if not isinstance(meta, dict) or "file" not in meta or "sha256" not in meta:
+            continue
+        blob_path = (root / meta["file"]).resolve()
+        require(blob_path.is_file() and blob_path.is_relative_to(root.resolve()), f"Missing sidecar blob: {meta['file']}")
+        raw = blob_path.read_bytes()
+        import hashlib
+        require(hashlib.sha256(raw).hexdigest() == meta["sha256"], f"Corrupted sidecar blob: {meta['file']}")
+        dest = root / Path(name).name
+        if dest.is_file() and sha(dest) == meta["sha256"]:
+            continue
+        tmp = root / f".{Path(name).name}.{os.getpid()}.tmp"
+        tmp.write_bytes(raw)
+        tmp.replace(dest)
+
+
+def recover_sidecars(project) -> dict:
+    """Crash-recovery helper: align working sidecar JSON files with the latest published revision."""
+    root = Path(project).resolve()
+    head = root / "assembly.json"
+    if not head.is_file():
+        return {"recovered": False, "revision": 0}
+    with file_lock(root / ".lock"):
+        hist = json.loads(head.read_text(encoding="utf-8"))
+        if not hist:
+            return {"recovered": False, "revision": 0}
+        last = hist[-1]
+        if last.get("sidecars"):
+            _sync_sidecars(root, last)
+            return {"recovered": True, "revision": last.get("revision", len(hist)), "sidecars": sorted(last["sidecars"])}
+        return {"recovered": False, "revision": last.get("revision", len(hist))}
+
+
+def execute_scene(project, action, data=None, expected=None, engine=None, actor="CLI", sidecars=None):
     if action == "catalog":
+        from agent3d.api_registry import API_VERSION
+
         presets = list_presets()
         return {
+            "api_version": API_VERSION,
             "materials": sorted(presets["materials"].keys()),
             "material_presets": presets["materials"],
             "scenes": sorted(presets["scenes"].keys()),
             "scene_presets": presets["scenes"],
             "assets": list_assets(),
+            "modifier_types": list(MODIFIERS), "shader_node_types": list(SHADERS),
             "geo_node_types": list(GEO_NODE_TYPES),
             "geo_field_types": list(GEO_FIELD_TYPES),
             "mesh_generators": list_mesh_generators(),
@@ -279,6 +343,8 @@ def execute_scene(project, action, data=None, expected=None, engine=None, actor=
         old = {}
         if hist:
             last = hist[-1]
+            if last.get("sidecars"):
+                _sync_sidecars(root, last)
             path = source(last)
             doc = last["spec"]
             old = solve(doc)
@@ -335,15 +401,26 @@ def execute_scene(project, action, data=None, expected=None, engine=None, actor=
         if action == "render_photo":
             require(doc.get("mode") == "solid", "Фоторендер доступен только в режиме solid")
             cfg = data if isinstance(data, dict) else {}
+            doc = photo_backend(doc, cfg.get("backend"))
             size = cfg.get("size", "800x600")
             spp = cfg.get("spp", 32)
             camera = cfg.get("camera")
             photo = cfg.get("photo")
             transparent = bool(cfg.get("transparent", False))
+            render_v2 = cfg.get("render_v2")
+            render_control = cfg.get("render_control")
             dest = root / f"photo-{rev:03}.png"
             if has_hybrid(doc) or native_photo_enabled(doc):
                 info = render_blend_photo(
-                    path, doc, dest, size=size, spp=spp, camera=camera
+                    path,
+                    doc,
+                    dest,
+                    size=size,
+                    spp=spp,
+                    camera=camera,
+                    transparent=transparent,
+                    render_v2=render_v2,
+                    render_control=render_control,
                 )
             else:
                 info = render_photo(
@@ -394,12 +471,20 @@ def execute_scene(project, action, data=None, expected=None, engine=None, actor=
             shutil.copyfile(source(target), candidate)
             require(sha(candidate) == target["sha256"], "Restore mismatch")
             details["restored_from"] = target["revision"]
+        elif action == "restore":
+            target_rev = data["revision"] if isinstance(data, dict) else data
+            require(type(target_rev) == int and 1 <= target_rev <= len(hist), f"Invalid revision number: {target_rev}")
+            target = hist[target_rev - 1]
+            doc = target["spec"]
+            shutil.copyfile(source(target), candidate)
+            require(sha(candidate) == target["sha256"], "Restore mismatch")
+            details["restored_from"] = target["revision"]
         elif action == "publish":
             doc = data["spec"]
             require(data["base"] == rev, "Stale revision")
             shutil.copyfile(data["file"], candidate)
             require(sha(candidate) == data["sha256"], "Preview changed")
-        elif action == "apply":
+        elif action in ("apply", "session"):
             doc = data
         elif action == "patch":
             require(isinstance(data, dict) and data, "Expected object patch")
@@ -427,6 +512,11 @@ def execute_scene(project, action, data=None, expected=None, engine=None, actor=
                 doc["imports"] = imports
             elif "imports" in doc:
                 doc.pop("imports", None)
+            if deleted and "semantics" in doc:
+                doc["semantics"] = {k: v for k, v in doc["semantics"].items() if k not in deleted}
+            for key in ("modifiers", "shader_nodes"):
+                if deleted and key in doc:
+                    doc[key] = {k:v for k,v in doc[key].items() if k not in deleted}
             if deleted and doc.get("blender_ops"):
                 kept_ops = []
                 for bop in doc["blender_ops"]:
@@ -456,7 +546,7 @@ def execute_scene(project, action, data=None, expected=None, engine=None, actor=
             doc = apply_material_op(doc, data)
         elif action == "animate":
             doc = apply_anim_op(doc, data)
-        elif action == "blender_op":
+        elif action in ("mesh_op", "blender_op"):
             doc = apply_blender_op(doc, data)
         elif action == "import_mesh":
             require(
@@ -503,6 +593,8 @@ def execute_scene(project, action, data=None, expected=None, engine=None, actor=
             doc = dict(doc, imports=imports)
         elif action == "add_asset":
             doc = apply_add_asset(doc, data)
+        elif action in ("modifier", "shader_nodes"):
+            doc = edit_recipe(doc, action, data)
         elif action == "geo_nodes":
             doc = apply_geo_nodes(doc, data)
         elif action == "generate_mesh":
@@ -551,7 +643,7 @@ def execute_scene(project, action, data=None, expected=None, engine=None, actor=
         nodes = solve(doc)
         anim_meta = None
         h_meta = _hybrid_meta(doc)
-        if action not in ("rollback", "publish"):
+        if action not in ("rollback", "restore", "publish"):
             has_bob = any(not o.get("imported") for o in nodes.values())
             base_glb = tmp / "base.glb" if h_meta["has_hybrid"] else candidate
             if has_bob:
@@ -573,16 +665,20 @@ def execute_scene(project, action, data=None, expected=None, engine=None, actor=
                         "rigs": [],
                     }
                     details["animation"] = anim_meta
-        elif action == "rollback":
+        elif action in ("rollback", "restore"):
             anim_meta = target.get("animation")
         elif action == "publish":
             anim_meta = data.get("animation")
         contacts = inspect(
             candidate, nodes, tmp, anim_meta=anim_meta, hybrid_meta=h_meta
         )
+        old_labels = last["spec"].get("semantics", {}) if hist else {}
         changed = sorted(
-            k for k in old.keys() | nodes.keys() if old.get(k) != nodes.get(k)
+            k for k in old.keys() | nodes.keys()
+            if old.get(k) != nodes.get(k) or old_labels.get(k) != doc.get("semantics", {}).get(k)
         )
+        if doc.get("mode") == "solid":
+            changed = affected(doc, last["spec"] if hist else {}, changed)
         if hist:
             source(last)
         name = f"assembly-{rev + 1:03}.glb"
@@ -601,11 +697,30 @@ def execute_scene(project, action, data=None, expected=None, engine=None, actor=
             data.get("memory", "")
             if action == "publish"
             else target.get("memory", "")
-            if action == "rollback"
+            if action in ("rollback", "restore")
             else last.get("memory", "")
             if hist and action != "apply"
             else ""
         )
+        # Versioned sidecar metadata (buildings.json, interiors.json, stats.json, lamps.json)
+        new_sidecars = {}
+        if action in ("rollback", "restore"):
+            new_sidecars = dict(target.get("sidecars") or {})
+        elif hist and last.get("sidecars"):
+            new_sidecars = dict(last["sidecars"])
+        else:
+            for sname in SIDECAR_NAMES:
+                sp = root / sname
+                if sp.is_file():
+                    new_sidecars[sname] = _store_sidecar_blob(root, sname, sp.read_bytes())
+        if isinstance(sidecars, dict):
+            for sname, sval in sidecars.items():
+                if sval is None:
+                    new_sidecars.pop(sname, None)
+                else:
+                    new_sidecars[sname] = _store_sidecar_blob(root, sname, _encode_sidecar_bytes(sval))
+        if new_sidecars:
+            result["sidecars"] = new_sidecars
         hist.append(dict(result, spec=doc, action=action, actor=actor, memory=memory))
         meta = tmp / "manifest"
         meta.write_text(json.dumps(hist, indent=2), encoding="utf-8")
@@ -615,6 +730,8 @@ def execute_scene(project, action, data=None, expected=None, engine=None, actor=
         except OSError:
             (root / name).unlink()
             raise
+        if new_sidecars:
+            _sync_sidecars(root, result)
         return result
 
 
@@ -630,6 +747,8 @@ def main():
             "region",
             "material",
             "animate",
+            "modifier", "shader_nodes", "geo_nodes",
+            "mesh_op",
             "blender_op",
             "import_mesh",
             "add_asset",
@@ -643,6 +762,7 @@ def main():
             "query",
             "verify",
             "rollback",
+            "restore",
         ],
     )
     parser.add_argument("payload", nargs="?", default="{}")

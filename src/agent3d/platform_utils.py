@@ -1,10 +1,8 @@
-"""Cross-platform helpers for file locking, Bob lookup, cache dirs, and subprocesses."""
+"""Cross-platform helpers for file locking, cache dirs, and subprocesses."""
 
 from contextlib import contextmanager
 import os
 from pathlib import Path
-import platform
-import shutil
 import signal
 import subprocess
 import sys
@@ -38,42 +36,6 @@ def file_lock(path):
                 yield fh
             finally:
                 fcntl.flock(fh.fileno(), fcntl.LOCK_UN)
-
-
-def bob_candidates(plat=None, arch=None):
-    """Return ordered Bob executable filenames for the given OS and architecture."""
-    p = (plat if plat is not None else sys.platform).lower()
-    a = (arch if arch is not None else platform.machine()).lower()
-    is_arm = a in ("arm64", "aarch64")
-    if p.startswith("win"):
-        if is_arm:
-            return ["bob-windows-arm64.exe", "bob-windows-x86_64.exe", "bob.exe"]
-        return ["bob-windows-x86_64.exe", "bob-win-x86_64.exe", "bob.exe"]
-    if p == "darwin":
-        if is_arm:
-            return ["bob-macos-arm64", "bob-darwin-arm64", "bob"]
-        return ["bob-macos-x86_64", "bob-darwin-x86_64", "bob"]
-    if is_arm:
-        return ["bob-linux-aarch64", "bob-linux-arm64", "bob"]
-    return ["bob-linux-x86_64", "bob"]
-
-
-def resolve_bob(work_dir=None, plat=None, arch=None, which=shutil.which):
-    """Locate the Bob CLI binary via $BOB, bundled .runtime/bob/dist, or PATH."""
-    env_bob = os.getenv("BOB")
-    if env_bob:
-        return env_bob
-    base = Path(work_dir) if work_dir is not None else Path(__file__).resolve().parents[2] / ".runtime"
-    dist = base / "bob" / "dist"
-    candidates = bob_candidates(plat=plat, arch=arch)
-    for name in candidates:
-        candidate = dist / name
-        if candidate.is_file():
-            return str(candidate)
-    found = which("bob")
-    if found:
-        return found
-    return str(dist / candidates[0])
 
 
 def cache_dir(app_name="agent3d", plat=None):

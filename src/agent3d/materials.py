@@ -1,13 +1,10 @@
 """PBR materials, procedural shaders, fur, scene lighting, and path-traced photo renderer."""
 
-import os
 import re
-import subprocess
 from copy import deepcopy
 from pathlib import Path
 
-from agent3d.desk import WORK, require
-from agent3d.platform_utils import resolve_bob
+from agent3d.desk import require
 
 SHADERS = (
     "checker",
@@ -291,6 +288,7 @@ _UNIT_FIELDS = (
     "dirt",
     "grime",
     "aniso",
+    "iridescence", "coat_roughness", "dispersion", "subsurface_radius",
     "alpha",
 )
 _COLOR_FIELDS = ("color", "color2", "emissive")
@@ -446,23 +444,27 @@ def validate_scene_cfg(scene_cfg, num_fn, vec_fn):
         return
     require(isinstance(scene_cfg, dict), "Expected scene object")
     require(
-        set(scene_cfg) <= {"lights", "world", "camera", "camera_track", "ground", "render"},
+        set(scene_cfg) <= {"lights", "light_profile", "world", "camera", "cameras", "camera_track", "ground", "render", "weather", "lod"},
         "Unknown scene field",
     )
     if "lights" in scene_cfg:
         lights = scene_cfg["lights"]
-        require(isinstance(lights, list) and len(lights) <= 16, "Expected up to 16 lights")
+        profile = scene_cfg.get("light_profile", "scalable")
+        max_lights = 16 if profile == "legacy" else 2048
+        require(isinstance(lights, list) and len(lights) <= max_lights, f"Expected up to {max_lights} lights")
         for lt in lights:
             require(isinstance(lt, dict), "Expected light object")
             require(
                 set(lt)
                 <= {
+                    "id",
                     "kind",
                     "at",
                     "look",
                     "dir",
                     "color",
                     "power",
+                    "base_power",
                     "size",
                     "angle",
                     "blend",
@@ -482,7 +484,7 @@ def validate_scene_cfg(scene_cfg, num_fn, vec_fn):
                 _check_hex(lt["color"], "light.color")
             if "power" in lt:
                 pv = lt["power"]
-                require(type(pv) in (int, float) and 0.1 <= pv <= 50000, "Light power out of range")
+                require(type(pv) in (int, float) and 0.0 <= pv <= 50000, "Light power out of range")
             if "size" in lt:
                 require(0.05 <= num_fn(lt["size"]) <= 50, "Light size out of range")
             if "angle" in lt:
@@ -603,9 +605,12 @@ def validate_scene_cfg(scene_cfg, num_fn, vec_fn):
         require(isinstance(rd, dict), "Expected render object")
         require(
             set(rd) <= {"photo", "spp", "tonemap", "exposure", "bloom", "lens", "round", "transparent", "engine", "look", "adaptive_threshold", "water_material",
-                        "caustic_photons", "caustic_radius", "volume_bounces"},
+                        "caustic_photons", "caustic_radius", "volume_bounces", "seed"},
             "Unknown render field",
         )
+        if "seed" in rd:
+            sd = rd["seed"]
+            require(type(sd) is int and 0 <= sd <= 0xFFFFFFFF, "Invalid render.seed: expected uint32")
         if "volume_bounces" in rd:
             vb = rd["volume_bounces"]
             require(type(vb) is int and 0 <= vb <= 8, "Invalid volume_bounces: expected 0..8")
@@ -640,97 +645,6 @@ def validate_scene_cfg(scene_cfg, num_fn, vec_fn):
             require(0 <= num_fn(rd["round"]) <= 0.05, "Round out of range 0..0.05")
         if "transparent" in rd:
             require(isinstance(rd["transparent"], bool), "Expected boolean render.transparent")
-
-
-def emit_scene_cfg(scene_cfg, num_fn, vec_fn, camera_override=None, render_override=None):
-    """Emit Bob-Pipe world/light/camera/ground/render statements."""
-    cfg = scene_cfg or {}
-    lines = []
-    if cfg.get("world"):
-        w = cfg["world"]
-        args = []
-        for k in ("physical", "sun_strength", "strength", "fog", "fog_height"):
-            if k in w:
-                args.append(f"{k}={num_fn(w[k])}")
-        if "sun" in w:
-            args.append(f"sun={tuple(vec_fn(w['sun'], 3))}")
-        for k in ("top", "horizon", "bottom", "color"):
-            if k in w:
-                args.append(f'{k}="{w[k]}"')
-        lines.append(f"world({','.join(args)})")
-        mist = w.get("mist")
-        if isinstance(mist, dict) and float(mist.get("density", 0.0)) > 0:
-            amt = min(0.04, float(mist["density"]) * 0.75)
-            lines.append(f"fog(amount={amt:.4f},height=2.2)")
-    for lt in cfg.get("lights") or []:
-        args = [f'"{lt["kind"]}"']
-        for k in ("at", "look", "dir"):
-            if k in lt:
-                args.append(f"{k}={tuple(vec_fn(lt[k], 3))}")
-        if "color" in lt:
-            args.append(f'color="{lt["color"]}"')
-        if "power" in lt:
-            args.append(f"power={float(lt['power'])}")
-        for k in ("size", "angle", "blend"):
-            if k in lt:
-                args.append(f"{k}={num_fn(lt[k])}")
-        lines.append(f"light({','.join(args)})")
-    if camera_override is not None:
-        validate_scene_cfg({"camera": camera_override}, num_fn, vec_fn)
-    cam = camera_override or cfg.get("camera")
-    cam_track = cfg.get("camera_track") if not camera_override else None
-    if cam_track and len(cam_track) >= 2:
-        at_k = ",".join(f'({float(k["t"]):.4f},{tuple(vec_fn(k["at"], 3))})' for k in cam_track)
-        lk_k = ",".join(f'({float(k["t"]):.4f},{tuple(vec_fn(k["look"], 3))})' for k in cam_track)
-        c_args = [f'keys(t,[{at_k}],ease="smooth")', f'keys(t,[{lk_k}],ease="smooth")']
-        fovs = [float(k.get("fov", 40)) for k in cam_track]
-        c_args.append(f"fov={round(sum(fovs)/len(fovs), 2)}")
-        ap = max((float(k.get("aperture", 0)) for k in cam_track), default=0.0)
-        if ap > 0:
-            c_args.append(f"aperture={round(ap, 4)}")
-        lines.append(f"camera({','.join(c_args)})")
-    elif cam:
-        at = tuple(round(v, 5) for v in vec_fn(cam["at"], 3))
-        look = tuple(round(v, 5) for v in vec_fn(cam["look"], 3))
-        c_args = [str(at), str(look)]
-        if "fov" in cam:
-            c_args.append(f"fov={round(num_fn(cam['fov']), 2)}")
-        if "aperture" in cam:
-            c_args.append(f"aperture={num_fn(cam['aperture'])}")
-        if "focus" in cam:
-            c_args.append(f"focus={num_fn(cam['focus'])}")
-        if cam.get("ortho"):
-            c_args.append("ortho=true")
-        lines.append(f"camera({','.join(c_args)})")
-    gr = cfg.get("ground")
-    ground_false = gr is False
-    if isinstance(gr, dict) and gr:
-        g_args = []
-        if "color" in gr:
-            g_args.append(f'color="{gr["color"]}"')
-        if "roughness" in gr:
-            g_args.append(f"roughness={num_fn(gr['roughness'])}")
-        if "shader" in gr:
-            g_args.append(f'shader="{gr["shader"]}"')
-        lines.append(f"ground({','.join(g_args)})")
-    rd = {**(cfg.get("render") or {}), **(render_override or {})}
-    if ground_false:
-        rd["ground"] = False
-    r_args = []
-    use_photo = bool(rd.pop("photo", False))
-    for k in ("spp", "exposure", "bloom", "lens", "round"):
-        if k in rd and rd[k] is not None:
-            r_args.append(f"{k}={num_fn(rd[k])}")
-    if "tonemap" in rd:
-        r_args.append(f'tonemap="{rd["tonemap"]}"')
-    if "ground" in rd:
-        r_args.append(f"ground={'true' if rd['ground'] else 'false'}")
-    if rd.get("transparent"):
-        r_args.append("transparent=true")
-    if use_photo or r_args:
-        fn = "photo" if use_photo else "render"
-        lines.append(f"{fn}({','.join(r_args)})")
-    return lines
 
 
 def apply_material_op(doc, data):
@@ -813,7 +727,7 @@ def render_photo(
     photo=None,
     transparent=False,
 ):
-    """Render a path-traced still PNG of any solid scene using Bob."""
+    """Render a path-traced still PNG of any solid scene natively with agent3d (zero Bob)."""
     require(
         isinstance(doc, dict) and doc.get("mode") == "solid",
         "Фоторендер доступен только в режиме solid",
@@ -823,33 +737,35 @@ def render_photo(
     require(160 <= w <= 1920 and 120 <= h <= 1920, "Size out of range 160..1920")
     require(type(spp) == int and 4 <= spp <= 256, "spp must be 4..256")
 
-    from agent3d.solid import compile_bob_scene
+    import tempfile
+    from agent3d.assembly import Engine
+    from agent3d.mesh_stage import run_mesh_stage
+    from agent3d.native_photo import render_native
+    from agent3d.session import has_hybrid
+    from agent3d.solid import compile_doc
 
-    render_override = {"spp": spp}
-    if photo is not None:
-        render_override["photo"] = bool(photo)
-    if transparent:
-        render_override["transparent"] = True
-    script, _ = compile_bob_scene(
-        doc,
-        include_scene=True,
-        include_fur=True,
-        camera_override=camera,
-        render_override=render_override,
-    )
-    bob = resolve_bob(WORK)
     out = Path(out_path)
     out.parent.mkdir(parents=True, exist_ok=True)
-    proc = subprocess.run(
-        [bob, "eval", "--strict", "--size", size, "--spp", str(spp), "--render", str(out)],
-        input=script,
-        text=True,
-        capture_output=True,
-        timeout=120,
-        check=False,
-    )
-    if proc.returncode:
-        raise RuntimeError((proc.stderr + proc.stdout)[-800:])
+    engine_name = ((doc.get("scene") or {}).get("render") or {}).get("engine", "agent3d")
+    vulkan = engine_name == "agent3d_gpu"
+
+    with tempfile.TemporaryDirectory() as td:
+        td_p = Path(td)
+        nodes = compile_doc(doc)
+        eng = Engine()
+        try:
+            hybrid = has_hybrid(doc)
+            base_glb = td_p / "base.glb"
+            final_glb = td_p / "scene.glb" if hybrid else base_glb
+            has_solids = any(not o.get("imported") for o in nodes.values())
+            if has_solids:
+                eng.build(nodes, base_glb, doc=doc)
+            if hybrid:
+                run_mesh_stage(td_p, doc, base_glb if has_solids else None, final_glb)
+        finally:
+            eng.close()
+        render_native(final_glb, doc, out, w, h, spp, camera, 600, vulkan=vulkan, transparent=transparent)
+
     raw = out.read_bytes()
     require(len(raw) > 100 and raw[:4] == b"\x89PNG", "Invalid rendered PNG")
     return {"file": str(out), "size": size, "spp": spp, "bytes": len(raw)}

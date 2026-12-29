@@ -1,0 +1,30 @@
+#version 450
+layout(local_size_x=128) in;
+struct Particle { vec4 position; vec4 velocity; vec4 force; };
+layout(std430, binding=0) buffer State { Particle particles[]; };
+layout(push_constant) uniform Params {
+    uint count; float dt; float drag; float bounce;
+    vec4 accelerationVortex;
+    vec4 centerAttraction;
+    vec4 ground;
+} params;
+
+void main() {
+    uint i = gl_GlobalInvocationID.x;
+    if (i >= params.count) return;
+    vec3 p = particles[i].position.xyz;
+    vec3 v = particles[i].velocity.xyz;
+    vec3 offset = p - params.centerAttraction.xyz;
+    vec3 a = params.accelerationVortex.xyz + particles[i].force.xyz;
+    a -= params.centerAttraction.w * offset / max(length(offset), 1e-12);
+    a += params.accelerationVortex.w * vec3(-offset.y, offset.x, 0);
+    v = (v + params.dt*a) * exp(-params.drag*params.dt);
+    p += params.dt*v;
+    bool hit = params.ground.y > 0 && p.z < params.ground.x;
+    if (hit) {
+        p.z = params.ground.x;
+        v.z = abs(v.z)*params.bounce;
+    }
+    particles[i].position = vec4(p, hit ? 1 : 0);
+    particles[i].velocity = vec4(v, 0);
+}

@@ -3,7 +3,7 @@
 # Agent3D Studio
 
 **Локальная транзакционная 3D-студия, нативный CPU path tracer и MCP-движок для AI-агентов.**<br/>
-Работает на Python 3.12+, WebGL 2, Bob 1.2.1, Embree 4 + OIDN 2 и MuJoCo без Blender.
+Работает на Python 3.12+, `manifold3d`, WebGL 2, Embree 4 + OIDN 2 / Vulkan и MuJoCo — без Blender и без Bob.
 
 [![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-3776AB?style=flat-square&logo=python&logoColor=white)](pyproject.toml)
 [![License: GPL-3.0](https://img.shields.io/badge/License-GPL--3.0-2E7D32?style=flat-square)](LICENSE)
@@ -29,7 +29,7 @@
 |---|---|
 | **Транзакционные ревизии glTF 2.0** | Канонический формат `.glb`, история ревизий с SHA-256, оптимистическая блокировка по `expected`, автоматическая проверка геометрии и топологии, файловая блокировка и откат. |
 | **Интерфейсы для AI-агентов** | MCP stdio-сервер (`assembly`, `run_code`, `desk`), Code Mode Python SDK (`Scene`), CLI и локальный HTTP API Studio. |
-| **Работа без Blender** | Параметрический CSG (`mode=solid`), процедурные ассеты, импорт мешей, UV/Edit/Sculpt/Shape Keys и анимация через встроенный движок Bob 1.2.1 (переопределяется переменной `BOB`). |
+| **Работа без Blender** | Параметрический CSG (`mode=solid`), процедурные ассеты, импорт мешей, UV/Edit/Sculpt/Shape Keys, Geometry Nodes, скульптинг, риггинг и анимация на чистом Python + `manifold3d` и нативных C++/Vulkan-рендерерах. |
 | **Нативные CPU и Vulkan GPU path tracers** | Опциональный C++ CPU-рендерер (`render.engine = "agent3d"`, Embree 4 + OIDN 2: `AgX`, HDRI, стекло, туман, каустики) и кроссплатформенный Vulkan 1.1+ Compute GPU-рендерер (`render.engine = "agent3d_gpu"`). |
 | **Geometry Nodes, скульптинг и скиннинг** | JSON DAG на чистом Python (`geo_nodes`: 21 тип узлов, 6 полей), скульптинг на 10 кистей (`symmetry`, `mask`, конформный `detail_size`) и glTF 2.0 `skins` (`JOINTS_0`, `WEIGHTS_0`, 2-bone pole IK, FABRIK, констрейнты) без Blender и Bob. |
 | **Живая физика MuJoCo** | Симуляция сервоприводов и контактов в реальном времени на 576 Гц прямо в Studio: испытания с упором, ползунки сопротивления, трения и гравитации, готовые сценарии. |
@@ -70,7 +70,6 @@ uv pip install -r requirements-dev.txt
   - Windows: MSVC (`cl.exe`) или MSYS2/MinGW (`clang++`/`g++`), `glm`, `embree4` и `OpenImageDenoise 2` (при необходимости задайте `EMBREE_DIR` и `OIDN_DIR`).
   - Свой компилятор и флаги: `CXX`, `AGENT3D_CXXFLAGS`, `AGENT3D_LDFLAGS`.
 - **Экспорт MP4**: требуется `ffmpeg`.
-- **Бинарник Bob**: ищется через `BOB`, платформенный путь `.runtime/bob/dist/bob-<os>-<arch>` (`.exe` на Windows) или `bob` в `PATH`.
 
 ---
 
@@ -84,7 +83,7 @@ uv pip install -r requirements-dev.txt
 - **Geometry Nodes** ([examples/geo_nodes_garden.json](examples/geo_nodes_garden.json)): 21 тип узлов (примитивы, кривые Безье и Catmull-Rom, модификаторы, Poisson-рассеивание и инстансинг) и 6 процедурных полей с привязками `$param`.
 - **Апгрейд скульптинга** ([examples/sculpted_bust.json](examples/sculpted_bust.json)): 10 кистей (`inflate`, `grab`, `smooth`, `flatten`, `pinch`, `draw`, `clay`, `crease`, `scrape`, `snake_hook`), симметрия X/Y/Z, маски вершин, `spacing` и конформное локальное подразделение (`detail_size`).
 - **Скиннинг и риггинг glTF 2.0** ([examples/rigged_arm.json](examples/rigged_arm.json)): нативные `skins`, `JOINTS_0`/`WEIGHTS_0`, `inverseBindMatrices`, авто-веса `capsule`/`rigid`, аналитический 2-bone pole IK, FABRIK и констрейнты.
-- **Vulkan GPU path tracer** (`render.engine = "agent3d_gpu"`): кроссплатформенный Vulkan 1.1+ compute-шейдер (`src/agent3d/gpu_photo.comp`) с BVH, PBR metallic/roughness, стеклом Снеллиуса/Френеля, эмиссивными материалами, прямым светом NEE (`point`/`sun`/`area`), прогрессивными батчами SPP и тонемаппингом `AgX`/`ACES`/`Filmic`.
+- **Vulkan GPU path tracer** (`render.engine = "agent3d_gpu"`) рассчитывает пути лучей, материалы, прямое и непрямое освещение, стекло, туман, каустики и диагностические слои на GPU в `src/agent3d/rays.comp`. На совместимых устройствах движок использует аппаратную трассировку через Vulkan Ray Query. Свечение и преобразование цвета выполняет Vulkan. SVGF в постоянной сессии учитывает движение камеры и объектов, накапливает историю и раздельно фильтрует диффузный и зеркальный свет на Vulkan. Для возврата к OIDN задайте `AGENT3D_DENOISER=oidn`. [Требования и сравнение с CPU](docs/modeling.md).
 
 ---
 
@@ -108,7 +107,6 @@ uv pip install -r requirements-dev.txt
 > ```sh
 > .venv/bin/python examples/lodge.py demos/lodge .runtime/lodge --fetch
 > ```
-> Путь к бинарнику Bob задаётся переменной `BOB=/path/to/bob`.
 
 **Сравнение с Cycles (MAE по каналам RGB, шкала 0–255).** Скрипт [examples/lodge_compare.py](examples/lodge_compare.py) приводит кадры Agent3D к разрешению эталона фильтром Lanczos и считает среднее абсолютное отклонение (меньше значит ближе; метрика чувствительна к экспозиции и сама по себе не оценивает физическую точность):
 
@@ -285,11 +283,11 @@ src/agent3d/
 │                         # Параметрический CSG (mode=solid), граф опор и солвер
 ├── glb_tools.py / mesh_io.py / mesh_stage.py / physics.py
 │                         # Нативный glTF 2.0 I/O и проверка, UV/Edit/Sculpt/Shape Keys, Rigid Body и Cloth
-├── materials.py          # 29 PBR-пресетов, 8 сцен света, процедурные шейдеры, фоторендер Bob
+├── materials.py          # 29 PBR-пресетов, 8 сцен света, процедурные шейдеры, нативный фоторендер
 ├── assets.py             # Библиотека процедурных ассетов (add_asset)
 ├── mesh_gateway.py       # Офлайн- и HTTP-шлюз генерации 3D-мешей (generate_mesh)
-├── bob_fx.py / bob_views.py / bob_common.py / animate.py
-│                         # Процедурные сцены, ортографические/изометрические виды, анимация и видео
+├── solid_native.py / animate_native.py / fx_stage.py / views.py
+│                         # CSG-компилятор manifold3d, анимация/риги, процедурные FX и 4-видовый рендер
 ├── native_photo.py / native_photo.cpp
 │                         # Опциональный CPU path tracer (Embree 4 + OIDN 2 + OpenMP)
 ├── gpu_photo.py / gpu_photo.cpp / gpu_photo.comp
@@ -297,7 +295,7 @@ src/agent3d/
 ├── geo_nodes.py          # Движок Geometry Nodes DAG и процедурные поля на чистом Python
 ├── rigging.py            # Скиннинг glTF 2.0, авто-веса, 2-bone pole IK, FABRIK и констрейнты
 ├── sculpt.py             # Скульптинг: 10 кистей, симметрия, маски и конформный detail_size
-├── platform_utils.py     # Кроссплатформенные блокировки, поиск Bob, кэш и процессы
+├── platform_utils.py     # Кроссплатформенные блокировки, кэш и процессы
 ├── factory_live.py / factory_physics.py / factory_drives.py
 │                         # Менеджер сеансов, физика MuJoCo и модели приводов фабрики роботов
 ├── studio.py             # Локальный HTTP-сервер (проекты, пресеты, история, превью, GLB/GIF/MP4)
@@ -313,7 +311,7 @@ tests/                    # Модульные тесты, Playwright E2E и б�
 web/                      # Фронтенд студии (WebGL 2 / Three.js)
 ```
 
-> Поля JSON-схемы `blender_ops` и действие `blender_op` сохранены для обратной совместимости и полностью исполняются в Python + Bob.
+> Поля JSON-схемы `blender_ops` и действие `blender_op` сохранены для обратной совместимости и полностью исполняются в Python + `manifold3d`.
 
 ---
 

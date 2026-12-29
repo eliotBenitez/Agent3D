@@ -1,0 +1,283 @@
+#version 450
+// Linear HDR input. The six separable bloom passes mirror native_photo.cpp.
+layout(local_size_x=8,local_size_y=8) in;
+struct FilmPixel { vec4 rgba; uvec4 guide; };
+layout(std430,binding=0) buffer Source { FilmPixel filmData[]; };
+layout(std430,binding=1) buffer Horizontal { vec4 ping[]; };
+layout(std430,binding=2) buffer Vertical { vec4 pong[]; };
+layout(std430,binding=3) readonly buffer Display { vec4 lut[]; };
+layout(std430,binding=4) writeonly buffer Packed { uint rgba[]; };
+struct Record { uvec4 lobes; uvec4 geom; };
+layout(std430,binding=5) readonly buffer Motion { Record repro[]; };
+layout(std430,binding=6) readonly buffer History { Record history[]; };
+layout(std430,binding=7) buffer NextHistory { Record current[]; };
+layout(push_constant) uniform Settings {
+    int width, height, stage, tonemap;
+    float bloom, exposure, contrast, saturation;
+    int cube, spp, svgf, historyValid, moved;
+} cfg;
+
+vec3 srgb(vec3 x) {
+    x=clamp(x,0.,1.);
+    return mix(1.055*pow(x,vec3(1./2.4))-.055,12.92*x,lessThanEqual(x,vec3(.0031308)));
+}
+vec3 agxLook(vec3 x) {
+    if(abs(cfg.contrast-1)<1e-5 && abs(cfg.saturation-1)<1e-5) return x;
+    vec3 inset=x*mat3(.5448148,.3737874,.0813978, .1404169,.7541375,.1054454,
+                       .0888104,.1788718,.7323178);
+    vec3 v=(log2(max(inset,vec3(1e-10)))+12.47393)/25.;
+    v=(v-.4)*cfg.contrast+.4;
+    v=mix(vec3(dot(v,vec3(.2126,.7152,.0722))),v,cfg.saturation);
+    return max(vec3(0),exp2(v*25.-12.47393)*mat3(2.1144733,-1.0273785,-.0870950,
+                -.3705042,1.5529262,-.1824218, -.1659314,-.2547156,1.4206469));
+}
+vec3 agx(vec3 x) {
+    vec3 inset=x*mat3(.5950638,.3167112,.0882250, .1194990,.7662847,.1142163,
+                      .0916019,.1832822,.7251158);
+    vec3 u=clamp((log2(max(inset,vec3(1e-10)))+12.47393)/16.5,0.,1.);
+    const float xp=10./16.5,yp=pow(.18,1./2.4);
+    const float lo=2.4*xp/pow(pow(2.4*xp/yp,1.5)-1.,1./1.5);
+    const float hi=2.4*(1.-xp)/pow(pow(2.4*(1.-xp)/(1.-yp),1.5)-1.,1./1.5);
+    vec3 t=2.4*(u-xp);
+    vec3 y=yp+t/pow(1.+pow(abs(t)/mix(vec3(hi),vec3(lo),lessThan(u,vec3(xp))),vec3(1.5)),vec3(1./1.5));
+    return srgb(pow(max(y,vec3(0)),vec3(2.4))*mat3(1.7329029,-.5951284,-.1377745,
+                -.2091671,1.2510052,-.0418381, -.1727607,-.2562102,1.4289709));
+}
+vec3 plane(int i,vec2 f) {
+    return mix(mix(lut[i].rgb,lut[i+1].rgb,f.x),
+               mix(lut[i+cfg.cube].rgb,lut[i+cfg.cube+1].rgb,f.x),f.y);
+}
+vec3 film(vec3 x) {
+    if(cfg.cube>0) {
+        vec3 p=clamp(log2(1.+4096.*x)/24.,0.,1.)*(cfg.cube-1);
+        ivec3 cell=min(ivec3(p),ivec3(cfg.cube-2));
+        int i=cell.x+cfg.cube*(cell.y+cfg.cube*cell.z);
+        vec3 f=p-vec3(cell);
+        return mix(plane(i,f.xy),plane(i+cfg.cube*cfg.cube,f.xy),f.z);
+    }
+    if(cfg.tonemap==1) return agx(agxLook(x));
+    if(cfg.tonemap==2) return agx(x);
+    if(cfg.tonemap==3) return srgb(x);
+    return pow(clamp(x*(2.51*x+.03)/(x*(2.43*x+.59)+.14),0.,1.),vec3(1./2.2));
+}
+// Variance-guided à trous wavelet filter. The ray batches share a full-frame
+// film, so the kernel can cross dispatch boundaries without tile seams.
+float luma(vec3 x) { return dot(x,vec3(.2126,.7152,.0722)); }
+vec4 sampleAt(int i) {
+    if(cfg.stage==-3) return vec4(filmData[i].rgba.rgb,uintBitsToFloat(filmData[i].guide.w));
+    return cfg.stage==-2 ? ping[i] : pong[i];
+}
+void guides(int i,out vec3 albedo,out vec3 normal) {
+    uvec3 g=filmData[i].guide.xyz;
+    vec2 middle=unpackHalf2x16(g.y);
+    albedo=vec3(unpackHalf2x16(g.x),middle.x);
+    normal=vec3(middle.y,unpackHalf2x16(g.z));
+}
+void denoise(ivec2 p,int i) {
+    int stepSize=1<<(cfg.stage+3);
+    vec4 center=sampleAt(i);
+    vec3 a,n;
+    guides(i,a,n);
+    float y=luma(center.rgb);
+    float variance=center.w;
+    // At low sample counts the guides are noisy as well. Tighten the
+    // feature weights as the estimates converge.
+    float detail=smoothstep(4.,16.,float(cfg.spp));
+    // Keep an estimate of local noise when few paths hit the light.
+    if(cfg.stage==-3) {
+        float local=0.;
+        for(int dy=-1;dy<=1;dy++) for(int dx=-1;dx<=1;dx++) {
+            ivec2 q=clamp(p+ivec2(dx,dy),ivec2(0),ivec2(cfg.width-1,cfg.height-1));
+            local+=min(sampleAt(q.y*cfg.width+q.x).w,mix(12.*center.w+2.*y*y+.01,4.*center.w+.25*y*y+.0001,detail));
+        }
+        variance=max(variance,local/9.);
+    }
+    vec4 sum=vec4(0);
+    float total=0.;
+    const float kernel[3]=float[3](1.,.6666667,.1666667);
+    for(int dy=-2;dy<=2;dy++) for(int dx=-2;dx<=2;dx++) {
+        ivec2 q=p+ivec2(dx,dy)*stepSize;
+        if(q.x<0 || q.x>=cfg.width || q.y<0 || q.y>=cfg.height) continue;
+        int j=q.y*cfg.width+q.x;
+        vec4 v=sampleAt(j);
+        vec3 b,m;
+        guides(j,b,m);
+        vec3 da=a-b,dn=n-m;
+        float z=luma(v.rgb);
+        float sigma=mix(2.,4.,detail)*(variance+v.w)+mix(.005,.0004,detail)*(y*y+z*z)+1e-9;
+        float edge=mix(9.,28.,detail)*dot(da,da)+mix(3.,12.,detail)*dot(dn,dn);
+        float weight=kernel[abs(dx)]*kernel[abs(dy)]*
+                     exp2(-edge-(y-z)*(y-z)/sigma);
+        // Keep rare bright samples from spreading into dark neighbours.
+        float limit=(max(y,0.)+3.*sqrt(variance)+.005)/(max(z,0.)+.005);
+        weight*=mix(1.,min(1.,limit),detail);
+        sum+=vec4(weight*v.rgb,weight*weight*v.w);
+        total+=weight;
+    }
+    vec4 result=sum/vec4(vec3(total),total*total);
+    if(cfg.stage==-3) ping[i]=result;
+    else if(cfg.stage==-2) pong[i]=result;
+    // Only the guide field is read from the film in this last pass.
+    else filmData[i].rgba.rgb=result.rgb;
+}
+// History stores the two linear RGB means, RMS luminances and surface
+// identity. RMS instead of the squared moment extends the range of FP16.
+vec4 unpackPairs(uvec2 v) { return vec4(unpackHalf2x16(v.x),unpackHalf2x16(v.y)); }
+uvec2 packPairs(vec4 v) {
+    v=clamp(v,vec4(0),vec4(65504));
+    return uvec2(packHalf2x16(v.xy),packHalf2x16(v.zw));
+}
+vec3 geometricNormal(uint n) { return unpackSnorm4x8(n).xyz; }
+void temporal(ivec2 p,int i) {
+    uvec4 g=repro[i].geom,l=repro[i].lobes;
+    vec2 mv=unpackHalf2x16(l.w);
+    vec4 s=unpackPairs(l.xy);
+    vec3 d=max(filmData[i].rgba.rgb-s.rgb,vec3(0));
+    vec2 mean=vec2(luma(d),luma(s.rgb));
+    vec2 variance=vec2(uintBitsToFloat(l.z),s.w*s.w);
+    vec2 second=mean*mean+variance;
+    vec3 oldD=vec3(0),oldS=vec3(0);
+    vec2 oldMoment=vec2(0);
+    float age=0.,total=0.;
+    if(cfg.historyValid!=0) {
+        vec2 uv=vec2(p)+mv;
+        ivec2 base=ivec2(floor(uv));
+        vec2 f=fract(uv);
+        float expected=uintBitsToFloat(g.w);
+        for(int y=0;y<2;y++) for(int x=0;x<2;x++) {
+            ivec2 q=base+ivec2(x,y);
+            if(q.x<0 || q.x>=cfg.width || q.y<0 || q.y>=cfg.height) continue;
+            Record h=history[q.y*cfg.width+q.x];
+            if(h.geom.x!=g.x || abs(uintBitsToFloat(h.geom.z)-expected)>.002+.02*expected) continue;
+            if(g.x!=0 && dot(geometricNormal(g.y),geometricNormal(h.geom.y))<.88) continue;
+            float w=(x==0?1.-f.x:f.x)*(y==0?1.-f.y:f.y);
+            vec4 a=unpackPairs(h.lobes.xy),b=unpackPairs(h.lobes.zw);
+            oldD+=w*a.rgb;
+            oldS+=w*b.rgb;
+            oldMoment+=w*vec2(a.w*a.w,b.w*b.w);
+            age+=w*float(h.geom.w);
+            total+=w;
+        }
+    }
+    if(total>.1) {
+        oldD/=total;
+        oldS/=total;
+        oldMoment/=total;
+        age=min(31.,age/total);
+        // Reject stale illumination around disocclusions and moving shadows.
+        // Specular highlights are view dependent and need a shorter history.
+        float motion=length(mv);
+        if(motion>.05 || cfg.moved!=0) {
+            vec3 lo=vec3(1e30),hi=vec3(0);
+            for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++) {
+                ivec2 q=clamp(p+ivec2(x,y),ivec2(0),ivec2(cfg.width-1,cfg.height-1));
+                vec3 c=filmData[q.y*cfg.width+q.x].rgba.rgb;
+                lo=min(lo,c); hi=max(hi,c);
+            }
+            vec3 c=oldD+oldS;
+            vec3 clipped=clamp(c,lo*.75,hi*1.25+.001);
+            if(length(clipped-c)>.05*(length(c)+.01)) {
+                vec3 scale=clipped/max(c,vec3(1e-6));
+                oldD*=scale;
+                oldS*=scale;
+                age=min(age,1.);
+                oldMoment=min(oldMoment,vec2(luma(clipped)*luma(clipped)));
+            }
+            if(cfg.moved!=0) age=min(age,5.);
+        }
+        vec2 alpha=max(vec2(1./(1.+age)),vec2(.04,min(.65,.08+.08*motion)));
+        d=mix(oldD,d,alpha.x);
+        s.rgb=mix(oldS,s.rgb,alpha.y);
+        second=mix(oldMoment,second,alpha);
+        mean=vec2(luma(d),luma(s.rgb));
+        variance=max(vec2(0),second-mean*mean)*alpha;
+    } else age=0.;
+    current[i].lobes=uvec4(packPairs(vec4(d,sqrt(second.x))),packPairs(vec4(s.rgb,sqrt(second.y))));
+    current[i].geom=uvec4(g.xyz,uint(age+.5)+1);
+    ping[2*i]=vec4(d,variance.x);
+    ping[2*i+1]=vec4(s.rgb,variance.y);
+}
+vec4 channel(int i) { return (cfg.stage&1)==0 ? ping[i] : pong[i]; }
+void wavelet(ivec2 p,int i) {
+    int stepSize=1<<(cfg.stage+4);
+    vec4 d=channel(2*i),s=channel(2*i+1);
+    vec2 mean=vec2(luma(d.rgb),luma(s.rgb)),variance=vec2(d.w,s.w);
+    float age=float(current[i].geom.w);
+    // Bootstrap low-history variance locally, including one-sample previews.
+    if(cfg.stage==-4 && age<4.) {
+        vec2 m=vec2(0),m2=vec2(0),noise=vec2(0);
+        float samples=0.;
+        for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++) {
+            ivec2 q=clamp(p+ivec2(x,y),ivec2(0),ivec2(cfg.width-1,cfg.height-1));
+            int j=q.y*cfg.width+q.x;
+            if(repro[j].geom.x!=repro[i].geom.x) continue;
+            vec4 a=channel(2*j),b=channel(2*j+1);
+            vec2 v=vec2(luma(a.rgb),luma(b.rgb));
+            m+=v; m2+=v*v; samples++;
+            noise+=min(vec2(a.w,b.w),12.*variance+2.*mean*mean+.01);
+        }
+        m/=samples;
+        variance=max(variance,noise/samples);
+        if(cfg.spp==1) variance=max(variance,m2/samples-m*m);
+    }
+    vec3 a,n;
+    guides(i,a,n);
+    float depth=uintBitsToFloat(repro[i].geom.z);
+    float detail=smoothstep(4.,24.,age*float(cfg.spp));
+    vec4 sumD=vec4(0),sumS=vec4(0);
+    vec2 total=vec2(0);
+    const float k[3]=float[3](1.,.6666667,.1666667);
+    for(int y=-2;y<=2;y++) for(int x=-2;x<=2;x++) {
+        ivec2 q=p+ivec2(x,y)*stepSize;
+        if(q.x<0 || q.x>=cfg.width || q.y<0 || q.y>=cfg.height) continue;
+        int j=q.y*cfg.width+q.x;
+        vec4 u=channel(2*j),v=channel(2*j+1);
+        vec3 b,m;
+        guides(j,b,m);
+        vec3 da=a-b,dn=n-m;
+        float dz=abs(depth-uintBitsToFloat(repro[j].geom.z))/(.001+.025*depth*stepSize);
+        float edge=min(dz,1.8)+mix(9.,25.,detail)*dot(da,da)+mix(3.,10.,detail)*dot(dn,dn);
+        vec2 z=vec2(luma(u.rgb),luma(v.rgb));
+        vec2 sigma=mix(2.,4.,detail)*(variance+vec2(u.w,v.w))+mix(.006,.001,detail)*(mean*mean+z*z)+1e-9;
+        vec2 weights=k[abs(x)]*k[abs(y)]*exp2(-edge*vec2(1.,1.4)-(mean-z)*(mean-z)/sigma);
+        // Avoid smearing sharp highlights across a wide support.
+        if(stepSize>2 && j!=i) weights.y*=.15;
+        weights*=mix(vec2(1),min(vec2(1),(mean+3.*sqrt(variance)+.005)/(z+.005)),detail);
+        sumD+=vec4(u.rgb*weights.x,u.w*weights.x*weights.x);
+        sumS+=vec4(v.rgb*weights.y,v.w*weights.y*weights.y);
+        total+=weights;
+    }
+    sumD/=vec4(vec3(total.x),total.x*total.x);
+    sumS/=vec4(vec3(total.y),total.y*total.y);
+    if(cfg.stage==-1) filmData[i].rgba.rgb=sumD.rgb+sumS.rgb;
+    else if((cfg.stage&1)==0) { pong[2*i]=sumD; pong[2*i+1]=sumS; }
+    else { ping[2*i]=sumD; ping[2*i+1]=sumS; }
+}
+void main() {
+    ivec2 p=ivec2(gl_GlobalInvocationID.xy);
+    if(p.x>=cfg.width || p.y>=cfg.height) return;
+    int i=p.y*cfg.width+p.x;
+    if(cfg.stage<0) {
+        if(cfg.svgf==0) denoise(p,i);
+        else if(cfg.stage==-5) temporal(p,i);
+        else wavelet(p,i);
+        return;
+    }
+    if(cfg.stage<6) {
+        bool vertical=(cfg.stage&1)!=0;
+        int r=max(2,cfg.height/130);
+        vec3 sum=vec3(0);
+        for(int k=-r;k<=r;k++) {
+            int j=vertical?clamp(p.y+k,0,cfg.height-1)*cfg.width+p.x:
+                           p.y*cfg.width+clamp(p.x+k,0,cfg.width-1);
+            sum+=cfg.stage==0?max(vec3(0),filmData[j].rgba.rgb-1.):
+                              (vertical?ping[j].rgb:pong[j].rgb);
+        }
+        vec4 value=vec4(sum/float(2*r+1),0.);
+        if(vertical) pong[i]=value; else ping[i]=value;
+    } else {
+        vec4 color=filmData[i].rgba;
+        if(cfg.bloom>0) color.rgb+=cfg.bloom*pong[i].rgb;
+        rgba[i]=packUnorm4x8(vec4(film(max(vec3(0),cfg.exposure*color.rgb)),color.a));
+    }
+}

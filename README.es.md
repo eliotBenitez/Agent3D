@@ -3,7 +3,7 @@
 # Agent3D Studio
 
 **Estudio 3D transaccional y verificado, trazador de rayos CPU nativo y motor MCP para agentes de IA.**<br/>
-Impulsado por Python 3.12+, WebGL 2, Bob 1.2.1, Embree 4 + OIDN 2 y MuJoCo — sin dependencia de Blender.
+Impulsado por Python 3.12+, `manifold3d`, WebGL 2, Embree 4 + OIDN 2 / Vulkan y MuJoCo — sin dependencia de Blender ni de Bob.
 
 [![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-3776AB?style=flat-square&logo=python&logoColor=white)](pyproject.toml)
 [![License: GPL-3.0](https://img.shields.io/badge/License-GPL--3.0-2E7D32?style=flat-square)](LICENSE)
@@ -29,7 +29,7 @@ Impulsado por Python 3.12+, WebGL 2, Bob 1.2.1, Embree 4 + OIDN 2 y MuJoCo — s
 |---|---|
 | **Revisiones transaccionales glTF 2.0** | Historial canónico en `.glb` con sumas SHA-256, bloqueo optimista `expected`, verificación automática de geometría/topología, bloqueo de archivos y reversión inmediata. |
 | **Interfaces nativas para IA** | Servidor MCP stdio (`assembly`, `run_code`, `desk`), SDK Python de Code Mode (`Scene`), CLI y API HTTP local de Studio. |
-| **Cero dependencia de Blender** | CSG paramétrico (`mode=solid`), recursos procedimentales, importación de mallas, UV/Edit/Sculpt/Shape Keys y animación compilados con Bob 1.2.1 (configurable mediante `BOB`). |
+| **Cero dependencia de Blender** | CSG paramétrico (`mode=solid`), recursos procedimentales, importación de mallas, UV/Edit/Sculpt/Shape Keys, Geometry Nodes, escultura, rigging y animación compilados en Python + `manifold3d` y renderizadores nativos C++/Vulkan. |
 | **Trazadores CPU y Vulkan GPU nativos** | Renderizador CPU opcional en C++ (`render.engine = "agent3d"`, Embree 4 + OIDN 2: `AgX`, HDRI, vidrio, niebla, cáusticas) y renderizador GPU Vulkan 1.1+ Compute multiplataforma (`render.engine = "agent3d_gpu"`). |
 | **Geometry Nodes, escultura y skinning** | DAG JSON en Python puro (`geo_nodes`: 21 tipos de nodos, 6 campos), escultura con 10 pinceles (`symmetry`, `mask`, `detail_size` conforme) y `skins` glTF 2.0 (`JOINTS_0`, `WEIGHTS_0`, IK de 2 huesos con `pole`, FABRIK y restricciones) sin Blender ni Bob. |
 | **Física MuJoCo en vivo** | Simulación en tiempo real a 576 Hz con servomotores y contactos en Studio, pruebas de bloqueo con tope, controles deslizantes de resistencia/fricción/gravedad y escenarios predefinidos. |
@@ -70,7 +70,6 @@ Abrir directamente una demostración incluida:
   - Windows: MSVC (`cl.exe`) o MSYS2/MinGW (`clang++`/`g++`), `glm`, `embree4` y `OpenImageDenoise 2` (define `EMBREE_DIR` / `OIDN_DIR` si es necesario).
   - Compilador y banderas personalizadas: `CXX`, `AGENT3D_CXXFLAGS`, `AGENT3D_LDFLAGS`.
 - **Exportación MP4**: requiere `ffmpeg`.
-- **Binario Bob**: se busca en `BOB`, `.runtime/bob/dist/bob-<os>-<arch>` (`.exe` en Windows) o `bob` en `PATH`.
 
 ---
 
@@ -84,7 +83,7 @@ Construido y renderizado sin dependencia de Blender ni de Bob:
 - **Geometry Nodes** ([examples/geo_nodes_garden.json](examples/geo_nodes_garden.json)): 21 tipos de nodos (primitivas, barridos Bezier/Catmull-Rom, modificadores, dispersión Poisson e instanciado) y 6 campos procedimentales con enlaces `$param`.
 - **Escultura mejorada** ([examples/sculpted_bust.json](examples/sculpted_bust.json)): 10 pinceles (`inflate`, `grab`, `smooth`, `flatten`, `pinch`, `draw`, `clay`, `crease`, `scrape`, `snake_hook`), simetría X/Y/Z, máscaras de vértices, `spacing` y subdivisión local conforme (`detail_size`).
 - **Skinning y rigging glTF 2.0** ([examples/rigged_arm.json](examples/rigged_arm.json)): `skins` nativos, `JOINTS_0`/`WEIGHTS_0`, `inverseBindMatrices`, pesos automáticos `capsule`/`rigid`, IK analítico de 2 huesos con `pole`, FABRIK y restricciones.
-- **Trazador GPU Vulkan** (`render.engine = "agent3d_gpu"`): shader compute Vulkan 1.1+ multiplataforma (`src/agent3d/gpu_photo.comp`) con BVH, PBR metálico/rugosidad, vidrio Snell/Fresnel, materiales emisivos, iluminación directa NEE (`point`/`sun`/`area`), lotes progresivos de SPP y mapeo tonal `AgX`/`ACES`/`Filmic`.
+- **Trazador GPU Vulkan** (`render.engine = "agent3d_gpu"`) calcula materiales, iluminación directa e indirecta, vidrio, niebla, cáusticas y pases de diagnóstico en la GPU con `src/agent3d/rays.comp`. Vulkan utiliza consultas de rayos en dispositivos compatibles y procesa el resplandor y el color. SVGF reproyecta el historial de la sesión y filtra la iluminación difusa y especular por separado en Vulkan. Usa `AGENT3D_DENOISER=oidn` para activar OIDN.
 
 ---
 
@@ -108,7 +107,6 @@ Ejecuta `./start.sh demos/lodge`. Los tres botones inferiores alternan entre el 
 > ```sh
 > .venv/bin/python examples/lodge.py demos/lodge .runtime/lodge --fetch
 > ```
-> Define `BOB=/path/to/bob` si Bob está fuera de `.runtime/bob/dist/bob-linux-x86_64`.
 
 **Paridad con Cycles (MAE RGB, escala 0–255)** — medida por [examples/lodge_compare.py](examples/lodge_compare.py) tras reescalar con Lanczos cada imagen de Agent3D a la resolución de referencia guardada de Cycles (menor es más cercano; sensible a la exposición):
 
@@ -285,11 +283,11 @@ src/agent3d/
 │                         # CSG paramétrico (mode=solid), grafo de soportes y solver
 ├── glb_tools.py / mesh_io.py / mesh_stage.py / physics.py
 │                         # E/S y checks glTF 2.0 nativos, UV/Edit/Sculpt/Shape Keys, Rigid Body y Cloth
-├── materials.py          # 29 presets PBR, 8 presets de luz, shaders y render de foto Bob
+├── materials.py          # 29 presets PBR, 8 presets de luz, shaders y render de foto nativo
 ├── assets.py             # Biblioteca procedimental de recursos (add_asset)
 ├── mesh_gateway.py       # Pasarela offline y HTTP de generación de mallas (generate_mesh)
-├── bob_fx.py / bob_views.py / bob_common.py / animate.py
-│                         # Escenas procedimentales, vistas orto/iso, animación y exportación de video
+├── solid_native.py / animate_native.py / fx_stage.py / views.py
+│                         # Compilador CSG manifold3d, animación/rigs, FX procedimentales y vistas 4-up
 ├── native_photo.py / native_photo.cpp
 │                         # Trazador CPU opcional (Embree 4 + OIDN 2 + OpenMP)
 ├── gpu_photo.py / gpu_photo.cpp / gpu_photo.comp
@@ -297,7 +295,7 @@ src/agent3d/
 ├── geo_nodes.py          # Motor Geometry Nodes DAG y campos procedimentales en Python puro
 ├── rigging.py            # Skinning glTF 2.0, pesos automáticos, IK de 2 huesos, FABRIK y restricciones
 ├── sculpt.py             # Escultura con 10 pinceles, simetría, máscaras y subdivisión local conforme
-├── platform_utils.py     # Bloqueo, búsqueda de Bob, cachés y procesos multiplataforma
+├── platform_utils.py     # Bloqueo, cachés y procesos multiplataforma
 ├── factory_live.py / factory_physics.py / factory_drives.py
 │                         # Gestor de sesión MuJoCo en vivo, mundo físico y modelos de actuadores
 ├── studio.py             # Servidor HTTP local (proyectos, presets, historial, vistas, GLB/GIF/MP4)
@@ -313,7 +311,7 @@ tests/                    # Pruebas unitarias, E2E con Playwright y benchmark LL
 web/                      # Frontend de Studio (WebGL 2 / Three.js)
 ```
 
-> Los campos `blender_ops` y la acción `blender_op` se mantienen por compatibilidad y se ejecutan íntegramente en Python + Bob.
+> Los campos `blender_ops` y la acción `blender_op` se mantienen por compatibilidad y se ejecutan íntegramente en Python + `manifold3d`.
 
 ---
 

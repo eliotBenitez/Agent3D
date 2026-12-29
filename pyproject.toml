@@ -4,19 +4,36 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "agent3d"
-version = "2.1.0"
-description = "Transactional, verified parametric 3D studio and MCP engine powered by Python and Bob."
+version = "3.4.0"
+description = "Transactional, verified parametric 3D studio and MCP engine powered by Python."
 readme = "README.md"
 license = "GPL-3.0-or-later"
 keywords = ["3d", "cad", "gltf", "mcp", "path-tracing", "robotics", "ai-agents"]
 requires-python = ">=3.12"
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Science/Research",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Multimedia :: Graphics :: 3D Modeling",
+    "Topic :: Multimedia :: Graphics :: 3D Rendering",
+    "Topic :: Scientific/Engineering",
+]
 dependencies = [
     "mcp==2.4.1",
     "pillow==13.0.0",
+    "numpy>=2",
+    "manifold3d>=3",
+    "trimesh>=4.5",
+    "shapely>=2",
+    "scipy>=1.13",
 ]
 
 [project.optional-dependencies]
 contacts = ["mujoco==3.3.7", "numpy==2.5.5"]
+agents = ["numpy>=2", "trimesh>=4.5", "embreex>=4", "rtree>=1.3", "scipy>=1.13", "python-fcl>=0.7", "OpenEXR>=3.3", "mmh3>=5", "shapely>=2", "networkx>=3"]
+modeling = ["agent3d[agents]", "manifold3d>=3", "meshoptimizer==0.2.30a0", "scikit-image>=0.25", "xatlas>=0.0.9"]
 dev = [
     "playwright==1.66.1",
 ]
@@ -31,4 +48,4 @@ agent3d-desk = "agent3d.desk:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-agent3d = ["native_photo.cpp", "gpu_photo.cpp", "gpu_photo.comp"]
+agent3d = ["openvdb_bridge.cpp", "particle_step.cpp", "particle_step.comp", "native_photo.cpp", "gpu_photo.cpp", "gpu_photo.comp", "rays.comp", "ray_query.hpp", "post.comp", "gpu_post.hpp", "wavefront.hpp", "light_tree.hpp", "vulkan_common.hpp", "inspector.html"]

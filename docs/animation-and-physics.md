@@ -15,6 +15,8 @@ Allowed fields:
 
 Allowed keys: `move`, `rotate`, `scale`, `follow`.
 
+Native GLB export sets the default object pose to the first animation sample, so still renders and frame zero use the same transforms. Static placement comes before animated scale, rotation and translation. To rotate several parts around one pivot, place each part at its local offset with `at` and give the parts the same `animate.rotate` and `animate.move` tracks. Rebuild previously exported GLBs to update their default pose.
+
 ### Keyframe Tracks
 ```json
 {
@@ -51,7 +53,7 @@ Update animations or rigs via `assembly("animate", data={...}, expected=rev)` or
 
 ### glTF 2.0 Skinning (`skin_rig` / `scene.skin_rig(...)`)
 
-Pure-Python skeletal skinning (`src/agent3d/rigging.py`) writes real glTF 2.0 `skins` (`JOINTS_0`, `WEIGHTS_0`, `inverseBindMatrices`, joint node hierarchies, and skeletal animation channels) for Bob solids, imported meshes, and `geo_nodes` outputs:
+Pure-Python skeletal skinning (`src/agent3d/rigging.py`) writes real glTF 2.0 `skins` (`JOINTS_0`, `WEIGHTS_0`, `inverseBindMatrices`, joint node hierarchies, and skeletal animation channels) for native solids, imported meshes, and `geo_nodes` outputs:
 
 - **Presets**: `biped`, `quadruped`, `arm`, `tentacle` (or custom `bones`: `[{name, head, tail, parent}]`).
 - **Auto-weights**: `mode: "capsule"` (inverse distance falloff, top 4 influences normalized to `1.0`) or `"rigid"`.
@@ -67,7 +69,7 @@ scene.render_video(fmt="mp4", frames=24, size="480x360", clip="walk")
 - Formats: `"gif"` and `"mp4"` (MP4 requires `ffmpeg` on `PATH`).
 - Written to `<project>/anim-NNN.<fmt>`.
 - For hybrid scenes (`imports`/`blender_ops`), frame count is capped at 24 per `render_video` call.
-- The native `agent3d` engine renders static stills only (`render_photo`); Bob renders video/animation.
+- The native `agent3d` engine renders both static stills (`render_photo`) and video/GIF animations (`render_video` via `animate_native.render_glb_video`).
 
 ## 5. Hybrid Physics (`blender_ops`)
 

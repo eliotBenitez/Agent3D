@@ -233,7 +233,7 @@ class Job:
                         self.check()
                         entry = execute_scene(dest, "apply", doc, 0, studio.engine)
                     self.event("Рендер · общий вид, верх, фронт, справа")
-                    from agent3d.bob_views import render_views
+                    from agent3d.views import render_views
 
                     render_views(dest / entry["file"], dest, draft=True)
                     view_keys = ("iso", "top", "front", "side")
